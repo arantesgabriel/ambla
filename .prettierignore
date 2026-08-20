@@ -1,0 +1,9 @@
+.next
+.scratch
+.turbo
+*.md
+coverage
+docs
+dist
+node_modules
+pnpm-lock.yaml

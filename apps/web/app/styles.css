@@ -1,0 +1,46 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  background: #f7f3eb;
+  color: #24211d;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  display: grid;
+  min-height: 100svh;
+  align-content: center;
+  gap: 0.75rem;
+  width: min(100% - 2rem, 48rem);
+  margin-inline: auto;
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: clamp(3rem, 12vw, 7rem);
+  letter-spacing: -0.06em;
+  line-height: 0.9;
+}
+
+.eyebrow {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.tagline {
+  color: #5d574f;
+  font-size: clamp(1.125rem, 3vw, 1.5rem);
+}
