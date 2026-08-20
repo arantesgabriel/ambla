@@ -220,6 +220,8 @@ const apiEnvironmentSchema = z
     HOST: z.string().min(1).default("0.0.0.0"),
     PORT: positiveInteger.max(65_535).default(3001),
     AUTH_SECRET: optionalString,
+    API_PUBLIC_URL: optionalUrl,
+    WEB_APP_URL: optionalUrl,
     CORS_ORIGINS: optionalString,
     DB_READINESS_TIMEOUT_MS: readinessTimeout,
   })
@@ -231,6 +233,14 @@ const apiEnvironmentSchema = z
         code: "custom",
         message: "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be configured together",
         path: [hasGoogleClientId ? "GOOGLE_CLIENT_SECRET" : "GOOGLE_CLIENT_ID"],
+      });
+    }
+
+    if (environment.NODE_ENV === "production" && !environment.AUTH_SECRET) {
+      context.addIssue({
+        code: "custom",
+        message: "must be set in production",
+        path: ["AUTH_SECRET"],
       });
     }
 
@@ -299,7 +309,11 @@ function parseEnvironment<T>(schema: z.ZodType<T>, environment: RuntimeEnvironme
   throw new ConfigValidationError(variables);
 }
 
+const DEVELOPMENT_AUTH_SECRET = "ambla-development-auth-secret-not-for-production";
+
 export interface ApiConfig {
+  readonly apiPublicUrl: string;
+  readonly authDevMailbox: boolean;
   readonly authSecret: string | undefined;
   readonly corsOrigins: readonly string[];
   readonly databaseReadinessTimeoutMs: number;
@@ -319,15 +333,22 @@ export interface ApiConfig {
   readonly port: number;
   readonly sentryDsn: string | undefined;
   readonly sentryEnvironment: string | undefined;
+  readonly webAppUrl: string | undefined;
 }
 
 export function parseApiConfig(environment: RuntimeEnvironment): ApiConfig {
   const parsed = parseEnvironment(apiEnvironmentSchema, environment) as z.infer<
     typeof apiEnvironmentSchema
   >;
+  const corsOrigins = normalizeCorsOrigins(parsed.CORS_ORIGINS);
+  const authSecret =
+    parsed.AUTH_SECRET ??
+    (parsed.NODE_ENV === "production" ? undefined : DEVELOPMENT_AUTH_SECRET);
   return {
-    authSecret: parsed.AUTH_SECRET,
-    corsOrigins: normalizeCorsOrigins(parsed.CORS_ORIGINS),
+    apiPublicUrl: parsed.API_PUBLIC_URL ?? `http://localhost:${String(parsed.PORT)}`,
+    authDevMailbox: parsed.NODE_ENV !== "production",
+    authSecret,
+    corsOrigins,
     databaseReadinessTimeoutMs: parsed.DB_READINESS_TIMEOUT_MS,
     databaseUrl: parsed.DATABASE_URL,
     enableAmblaComplex: parsed.ENABLE_AMBLA_COMPLEX,
@@ -345,6 +366,7 @@ export function parseApiConfig(environment: RuntimeEnvironment): ApiConfig {
     port: parsed.PORT,
     sentryDsn: parsed.SENTRY_DSN,
     sentryEnvironment: parsed.SENTRY_ENVIRONMENT,
+    webAppUrl: parsed.WEB_APP_URL ?? corsOrigins[0],
   };
 }
 

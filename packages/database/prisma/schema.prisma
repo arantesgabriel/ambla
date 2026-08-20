@@ -10,10 +10,231 @@ datasource db {
 }
 
 /// Technical marker proving that migrations reconstructed this database.
-/// Product/domain tables are introduced only by their vertical slices.
 model SchemaMetadata {
   id            Int      @id @default(1) @db.SmallInt
   initializedAt DateTime @default(now()) @db.Timestamptz(6)
 
   @@map("_ambla_schema_metadata")
+}
+
+/// Better Auth registered identity. Not an AMBLA User or TripParticipant.
+model AuthUser {
+  id            String         @id
+  name          String
+  email         String
+  emailVerified Boolean
+  image         String?
+  createdAt     DateTime       @db.Timestamptz(6)
+  updatedAt     DateTime       @db.Timestamptz(6)
+  sessions      AuthSession[]
+  accounts      AuthAccount[]
+  user          User?
+
+  @@unique([email])
+  @@map("auth_users")
+}
+
+model AuthSession {
+  id        String   @id
+  expiresAt DateTime @db.Timestamptz(6)
+  token     String
+  createdAt DateTime @db.Timestamptz(6)
+  updatedAt DateTime @db.Timestamptz(6)
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      AuthUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("auth_sessions")
+}
+
+model AuthAccount {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  AuthUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  issuer                String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime? @db.Timestamptz(6)
+  refreshTokenExpiresAt DateTime? @db.Timestamptz(6)
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @db.Timestamptz(6)
+  updatedAt             DateTime  @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("auth_accounts")
+}
+
+model AuthVerification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime @db.Timestamptz(6)
+  createdAt  DateTime @db.Timestamptz(6)
+  updatedAt  DateTime @db.Timestamptz(6)
+
+  @@index([identifier])
+  @@map("auth_verifications")
+}
+
+/// AMBLA registered User. Distinct from AuthUser and TripParticipant.
+model User {
+  id           String            @id
+  displayName  String
+  locale       String?
+  authUserId   String            @unique
+  authUser     AuthUser          @relation(fields: [authUserId], references: [id], onDelete: Restrict)
+  createdAt    DateTime          @db.Timestamptz(6)
+  updatedAt    DateTime          @db.Timestamptz(6)
+  participants TripParticipant[]
+
+  @@index([authUserId])
+  @@map("users")
+}
+
+enum TripAdministrativeState {
+  OPEN
+  ARCHIVED
+  CANCELLED
+}
+
+enum ParticipantAccessLevel {
+  VIEW
+  PARTICIPATE
+  EDIT
+}
+
+enum ParticipantState {
+  ACTIVE
+  LEFT
+  REMOVED
+}
+
+enum TripItemType {
+  PLACE
+  RESTAURANT
+  LODGING
+  ACTIVITY
+  EVENT
+  TRANSPORT
+  CUSTOM
+  FREE_TIME
+}
+
+enum TripItemStatus {
+  IDEA
+  PLANNED
+  CONFIRMED
+  COMPLETED
+  SKIPPED
+}
+
+model Trip {
+  id                   String                   @id
+  name                 String
+  defaultCurrency      String                   @db.Char(3)
+  startDate            DateTime?                @db.Date
+  endDate              DateTime?                @db.Date
+  administrativeState  TripAdministrativeState
+  ownerParticipantId   String
+  revision             Int
+  createdAt            DateTime                 @db.Timestamptz(6)
+  updatedAt            DateTime                 @db.Timestamptz(6)
+  archivedAt           DateTime?                @db.Timestamptz(6)
+  cancelledAt          DateTime?                @db.Timestamptz(6)
+  participants         TripParticipant[]
+  destinations         TripDestination[]
+  days                 TripDay[]
+  items                TripItem[]
+
+  @@index([administrativeState, updatedAt])
+  @@map("trips")
+}
+
+model TripParticipant {
+  id          String                 @id
+  tripId      String
+  trip        Trip                   @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User                   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  displayName String
+  accessLevel ParticipantAccessLevel
+  isOwner     Boolean
+  state       ParticipantState
+  joinedAt    DateTime               @db.Timestamptz(6)
+  leftAt      DateTime?              @db.Timestamptz(6)
+  removedAt   DateTime?              @db.Timestamptz(6)
+
+  @@unique([tripId, userId])
+  @@index([userId, state])
+  @@index([tripId, state])
+  @@map("trip_participants")
+}
+
+model TripDestination {
+  id            String    @id
+  tripId        String
+  trip          Trip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  name          String
+  placeId       String?
+  order         Int
+  arrivalDate   DateTime? @db.Date
+  departureDate DateTime? @db.Date
+  notes         String?
+  days          TripDay[]
+  items         TripItem[]
+
+  @@index([tripId, order])
+  @@map("trip_destinations")
+}
+
+model TripDay {
+  id                   String           @id
+  tripId               String
+  trip                 Trip             @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  ordinal              Int
+  date                 DateTime?        @db.Date
+  primaryDestinationId String?
+  primaryDestination   TripDestination? @relation(fields: [primaryDestinationId], references: [id], onDelete: SetNull)
+  title                String?
+  notes                String?
+  items                TripItem[]
+
+  @@unique([tripId, ordinal])
+  @@index([tripId, date])
+  @@map("trip_days")
+}
+
+model TripItem {
+  id                     String           @id
+  tripId                 String
+  trip                   Trip             @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  type                   TripItemType
+  status                 TripItemStatus
+  title                  String
+  notes                  String?
+  dayId                  String?
+  day                    TripDay?         @relation(fields: [dayId], references: [id], onDelete: SetNull)
+  destinationId          String?
+  destination            TripDestination? @relation(fields: [destinationId], references: [id], onDelete: SetNull)
+  placeId                String?
+  createdByParticipantId String
+  position               Int
+  scheduledDate          DateTime?        @db.Date
+  startTime              String?          @db.Char(5)
+  endTime                String?          @db.Char(5)
+  durationMinutes        Int?
+  createdAt              DateTime         @db.Timestamptz(6)
+  updatedAt              DateTime         @db.Timestamptz(6)
+  deletedAt              DateTime?        @db.Timestamptz(6)
+
+  @@index([tripId, dayId, position])
+  @@index([tripId, deletedAt])
+  @@map("trip_items")
 }

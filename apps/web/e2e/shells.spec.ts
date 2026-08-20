@@ -31,7 +31,7 @@ test("visible shell navigation is keyboard operable and named", async ({ page })
 
   const navigation = page.getByRole("navigation", { name: "Global navigation" });
   await expect(navigation).toBeVisible();
-  await expect(navigation.getByRole("link", { name: "Trips" })).toHaveAttribute(
+  await expect(navigation.getByRole("link", { name: "Home" })).toHaveAttribute(
     "aria-current",
     "page",
   );

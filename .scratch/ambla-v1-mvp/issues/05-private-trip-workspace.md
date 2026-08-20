@@ -1,6 +1,6 @@
 # 05 — Create, reopen, and manage a private Trip workspace
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ Server-side ownership, opaque IDs, indexed queries, migration from prior schema.
 
 ## Acceptance criteria
 
-- [ ] Saving a draft creates a private Trip and active owner atomically.
-- [ ] Owner lists/reopens the Trip after refresh; outsider cannot read it.
-- [ ] Undated Trip is Planning; archive is not cancel.
-- [ ] Removing/leaving cannot create zero or multiple active owners.
+- [x] Saving a draft creates a private Trip and active owner atomically.
+- [x] Owner lists/reopens the Trip after refresh; outsider cannot read it.
+- [x] Undated Trip is Planning; archive is not cancel.
+- [x] Removing/leaving cannot create zero or multiple active owners.
 
 ## Tests
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+Implemented 2026-08-20. POST `/v1/trips` creates Trip + owner in one transaction. Home is contextual GlobalShell, not a dashboard. Outsiders receive 403. A unique partial index enforces one active owner.
 

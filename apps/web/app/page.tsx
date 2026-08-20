@@ -1,68 +1,77 @@
-import { Button, Link, StatusLabel, TripShell } from "@ambla/ui";
+"use client";
 
+import { GlobalShell, Link, StatusLabel } from "@ambla/ui";
+import type { HomeContextContract } from "@ambla/contracts";
+import { useEffect, useState } from "react";
+
+import { requestJson } from "../lib/api";
 import styles from "./page.module.css";
 
 export default function HomePage() {
-  return (
-    <TripShell
-      activeTrip="overview"
-      headerActions={
-        <>
-          <Button variant="tertiary">Search</Button>
-          <Button variant="secondary">Share</Button>
-        </>
+  const [home, setHome] = useState<HomeContextContract>({ context: "empty" });
+
+  useEffect(() => {
+    void requestJson<HomeContextContract>("/v1/home").then((result) => {
+      if (result.ok) {
+        setHome(result.data);
       }
-      tripContext="May 12–18 · 3 travelers"
-      tripName="Lisbon together"
-    >
+    });
+  }, []);
+
+  const trip = home.trip;
+
+  return (
+    <GlobalShell activeGlobal="home">
       <div className={styles.page}>
-        <section className={styles.introduction} aria-labelledby="overview-title">
-          <div className={styles.introCopy}>
-            <StatusLabel tone="neutral">Private trip</StatusLabel>
-            <h1 className={styles.title} id="overview-title">
-              A week with room to wander.
-            </h1>
-            <p className={styles.lede}>
-              Keep the reservations that matter, shape the days together, and leave space for the
-              city to surprise you.
-            </p>
-          </div>
-          <div className={styles.introActions}>
-            <Button>Continue planning</Button>
-            <Link href="/trips/current/itinerary">View itinerary</Link>
-          </div>
-        </section>
-
-        <section className={styles.tripFacts} aria-label="Trip summary">
-          <div>
-            <p className={styles.factLabel}>Where</p>
-            <p className={styles.factValue}>Lisbon, Portugal</p>
-          </div>
-          <div>
-            <p className={styles.factLabel}>When</p>
-            <p className={styles.factValue}>May 12–18</p>
-          </div>
-          <div>
-            <p className={styles.factLabel}>Travelers</p>
-            <p className={styles.factValue}>You, Ana and Leo</p>
-          </div>
-        </section>
-
-        <section className={styles.nextSection} aria-labelledby="next-title">
-          <div>
-            <h2 className={styles.sectionTitle} id="next-title">
-              Start with what is already certain
-            </h2>
-            <p className={styles.sectionCopy}>
-              Add confirmed bookings first. They become anchors without making every part of the
-              trip fixed.
-            </p>
-          </div>
-          <Link href="/trips/current/bookings" variant="button">
-            Add a booking
-          </Link>
-        </section>
+        {trip ? (
+          <section className={styles.introduction} aria-labelledby="home-title">
+            <div className={styles.introCopy}>
+              <StatusLabel tone="neutral">
+                {home.context === "active"
+                  ? "Active"
+                  : home.context === "upcoming"
+                    ? "Upcoming"
+                    : home.context === "past"
+                      ? "Past"
+                      : "Planning"}
+              </StatusLabel>
+              <h1 className={styles.title} id="home-title">
+                {trip.name}
+              </h1>
+              <p className={styles.lede}>
+                {trip.destinationName ?? "Destination still open"}
+                {trip.startDate || trip.endDate
+                  ? ` · ${trip.startDate ?? "Dates not set"}–${trip.endDate ?? "open"}`
+                  : " · Dates not set"}
+              </p>
+            </div>
+            <div className={styles.introActions}>
+              <Link href={`/trips/${trip.id}/itinerary`} variant="button">
+                Continue planning
+              </Link>
+            </div>
+          </section>
+        ) : (
+          <section className={styles.introduction} aria-labelledby="home-title">
+            <div className={styles.introCopy}>
+              <StatusLabel tone="neutral">Private trips</StatusLabel>
+              <h1 className={styles.title} id="home-title">
+                Where do you want to go next?
+              </h1>
+              <p className={styles.lede}>
+                Start with a name and anything you already know. AMBLA stays useful even before an
+                account, a map, or Ambla.
+              </p>
+            </div>
+            <div className={styles.introActions}>
+              <Link href="/trips/new" variant="button">
+                Plan a trip
+              </Link>
+              <Link href="/trips">Your trips</Link>
+            </div>
+          </section>
+        )}
       </div>
-    </TripShell>
+    </GlobalShell>
   );
 }

@@ -28,9 +28,9 @@
 
 ## Current ready frontier
 
-1. `04-intent-value-account-auth.md`
+1. `08-participant-policy-profiles.md`
 
-Tickets 01–03 are Done. M0 is closed. Ticket 04 is HIGH risk and is the next blockers-first slice.
+Tickets 01–07 are Done. M0 and M1 are closed. Ticket 08 is the next blockers-first slice.
 
 ## Critical spine
 

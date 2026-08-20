@@ -8,6 +8,7 @@ const stylesheets = [
   "layout/layout.module.css",
   "primitives/primitives.module.css",
   "shells/shells.module.css",
+  "timeline/timeline.module.css",
 ];
 
 await Promise.all(

@@ -32,10 +32,17 @@ describe("runtime configuration", () => {
     expect(config.corsOrigins).toEqual(["https://app.ambla.example", "http://localhost:3000"]);
   });
 
-  it("requires a non-empty valid CORS allowlist in production", () => {
+  it("requires a non-empty valid CORS allowlist and auth secret in production", () => {
     expect(() => parseApiConfig({ DATABASE_URL: databaseUrl, NODE_ENV: "production" })).toThrow(
-      /CORS_ORIGINS/,
+      /AUTH_SECRET|CORS_ORIGINS/,
     );
+    expect(() =>
+      parseApiConfig({
+        AUTH_SECRET: "production-auth-secret-not-a-real-credential",
+        DATABASE_URL: databaseUrl,
+        NODE_ENV: "production",
+      }),
+    ).toThrow(/CORS_ORIGINS/);
     expect(() =>
       parseApiConfig({
         CORS_ORIGINS: "https://allowed.example,not-a-url",

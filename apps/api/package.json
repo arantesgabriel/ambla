@@ -10,16 +10,21 @@
     "lint": "eslint .",
     "start": "node --env-file-if-exists=../../.env dist/server.js",
     "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts'",
-    "test:integration": "vitest run src/app.integration.test.ts",
+    "test:integration": "vitest run src/app.integration.test.ts src/auth.integration.test.ts src/trips.integration.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@ambla/application": "workspace:*",
     "@ambla/config": "workspace:*",
+    "@ambla/contracts": "workspace:*",
     "@ambla/database": "workspace:*",
+    "@ambla/domain": "workspace:*",
     "@fastify/cors": "^11.3.0",
+    "better-auth": "^1.4.18",
     "fastify": "^5.6.1"
   },
   "devDependencies": {
+    "@testcontainers/postgresql": "^12.1.0",
     "prisma": "^7.9.1",
     "tsx": "^4.20.6"
   }

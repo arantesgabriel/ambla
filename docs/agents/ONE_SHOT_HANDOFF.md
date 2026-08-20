@@ -207,19 +207,36 @@ Use `CI=true` em comandos pnpm não interativos. Sem isso, o pnpm pode abortar a
 
 ## M0 fechado
 
-Tickets 02 e 03 estão `done`. A ready frontier aponta para o ticket 04.
+Tickets 02 e 03 estão `done`.
+
+## M1 fechado
+
+Tickets 04–07 estão `done`. A ready frontier aponta para o ticket 08.
+
+Um viajante registrado consegue:
+
+```text
+rascunho pré-auth
+→ Google ou Magic Link
+→ salvar Trip privado
+→ Home/Trips
+→ reabrir
+→ editar itinerário e Free Time
+→ Timeline
+```
+
+Checkpoint humano não bloqueante: credenciais de produção Google OAuth e email transacional. O mailbox de desenvolvimento cobre Magic Link. O botão Google só aparece quando ambos os secrets existem.
 
 Residual não bloqueante:
 
 - Firefox/WebKit e VoiceOver no ticket 32.
 - Validação duplicada de `DATABASE_URL` em config/Prisma.
 - Medição dedicada do budget público 180 KB gzip no ticket 32, se o shell autenticado crescer.
+- Hydration warning em `/trips/new` quando sessionStorage já tem rascunho.
 
-Reauditoria de 02 e 03 concluída. Findings bloqueantes corrigidos. Não iniciar M1 sem orientação explícita.
+## Escopo que ainda falta: M2–M8
 
-## Escopo que ainda falta: M1–M8
-
-### M1 — Private manual Trip, auth e Timeline
+### M1 — Private manual Trip, auth e Timeline — feito
 
 - 04 — Intent/value/account e autenticação Google + Magic Link, sem password.
 - 05 — Criar, reabrir e administrar Trip privado com exatamente um owner ativo.

@@ -15,8 +15,10 @@
   },
   "dependencies": {
     "@ambla/config": "workspace:*",
+    "@ambla/contracts": "workspace:*",
     "@ambla/ui": "workspace:*",
     "@sentry/nextjs": "^10.70.0",
+    "better-auth": "^1.4.18",
     "next": "^16.0.0",
     "react": "19.2.0",
     "react-dom": "19.2.0"

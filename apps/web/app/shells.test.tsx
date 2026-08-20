@@ -48,7 +48,7 @@ describe("application shell contracts", () => {
 
   it("marks the active Trip destination without turning Ambla into navigation", async () => {
     const { container } = render(
-      <TripShell activeTrip="bookings" tripName="Lisbon together">
+      <TripShell activeTrip="bookings" tripId="trip-lisbon" tripName="Lisbon together">
         <h1>Bookings</h1>
       </TripShell>,
     );

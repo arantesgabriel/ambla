@@ -10,6 +10,10 @@ import {
 import cors from "@fastify/cors";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from "fastify";
 
+import { registerAuthRoutes, type AuthRuntime } from "./auth.js";
+import { registerTripRoutes } from "./trips.js";
+import type { TripCommands } from "@ambla/application";
+
 const safeCorrelationId = /^[A-Za-z0-9._:-]{1,128}$/;
 
 function requestPathname(url: string): string {
@@ -22,11 +26,13 @@ export interface ReadinessProbe {
 }
 
 export interface BuildApiOptions {
+  readonly auth?: AuthRuntime;
   readonly corsOrigins?: readonly string[];
   readonly logger?: false | FastifyBaseLogger;
   readonly readiness: ReadinessProbe;
   readonly readinessTimeoutMs?: number;
   readonly tracer?: RuntimeTracer;
+  readonly trips?: TripCommands;
 }
 
 export function buildApi(options: BuildApiOptions): FastifyInstance {
@@ -47,6 +53,7 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
 
   void api.register(cors, {
     credentials: true,
+    methods: ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST"],
     origin: [...(options.corsOrigins ?? [])],
   });
 
@@ -121,6 +128,13 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
       return reply.status(503).send({ checks: { database: "failed" }, status: "unavailable" });
     }
   });
+
+  if (options.auth) {
+    registerAuthRoutes(api, options.auth);
+    if (options.trips) {
+      registerTripRoutes(api, { auth: options.auth, trips: options.trips });
+    }
+  }
 
   return api;
 }

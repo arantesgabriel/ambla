@@ -101,20 +101,13 @@ export function GlobalShell({ activeGlobal, children, headerActions }: GlobalShe
 
 export type TripDestination = "overview" | "itinerary" | "ideas" | "inbox" | "bookings";
 
-const tripDestinations: ReadonlyArray<{ href: string; id: TripDestination; label: string }> = [
-  { href: "/trips/current", id: "overview", label: "Overview" },
-  { href: "/trips/current/itinerary", id: "itinerary", label: "Itinerary" },
-  { href: "/trips/current/ideas", id: "ideas", label: "Ideas" },
-  { href: "/trips/current/inbox", id: "inbox", label: "Inbox" },
-  { href: "/trips/current/bookings", id: "bookings", label: "Bookings" },
-];
-
 export interface TripShellProps {
   activeGlobal?: GlobalDestination;
   activeTrip: TripDestination;
   children?: ReactNode;
   headerActions?: ReactNode;
   tripContext?: ReactNode;
+  tripId: string;
   tripName: ReactNode;
 }
 
@@ -124,8 +117,16 @@ export function TripShell({
   children,
   headerActions,
   tripContext,
+  tripId,
   tripName,
 }: TripShellProps) {
+  const destinations: ReadonlyArray<{ href: string; id: TripDestination; label: string }> = [
+    { href: `/trips/${tripId}`, id: "overview", label: "Overview" },
+    { href: `/trips/${tripId}/itinerary`, id: "itinerary", label: "Itinerary" },
+    { href: `/trips/${tripId}/ideas`, id: "ideas", label: "Ideas" },
+    { href: `/trips/${tripId}/inbox`, id: "inbox", label: "Inbox" },
+    { href: `/trips/${tripId}/bookings`, id: "bookings", label: "Bookings" },
+  ];
   return (
     <GlobalShell activeGlobal={activeGlobal}>
       <div className={styles.tripShell}>
@@ -138,7 +139,7 @@ export function TripShell({
         </header>
         <nav className={styles.tripNavigation} aria-label="Trip navigation">
           <div className={styles.tripNavigationInner}>
-            {tripDestinations.map((destination) => (
+            {destinations.map((destination) => (
               <AriaLink
                 className={styles.tripNavLink}
                 href={destination.href}

@@ -1,9 +1,13 @@
+import { createTripCommands } from "@ambla/application";
 import { ConfigValidationError, parseApiConfig } from "@ambla/config";
 import { getRuntimeTracer } from "@ambla/config/observability";
 import { createDatabase, type DatabaseTracer } from "@ambla/database";
 
 import { buildApi } from "./app.js";
+import { createAuthRuntime, DevelopmentMailbox } from "./auth.js";
 import { createServiceLogger, initializeTelemetry } from "./observability.js";
+import { createPrismaTripWorkspace } from "./trip-repository.js";
+import { createPrismaUserRepository } from "./user-repository.js";
 
 async function start(): Promise<void> {
   const config = parseApiConfig(process.env);
@@ -19,12 +23,29 @@ async function start(): Promise<void> {
     tracer: tracer as DatabaseTracer,
     url: config.databaseUrl,
   });
+  if (!config.authSecret) {
+    throw new ConfigValidationError(["AUTH_SECRET"]);
+  }
+  const auth = createAuthRuntime({
+    apiPublicUrl: config.apiPublicUrl,
+    authSecret: config.authSecret,
+    corsOrigins: config.corsOrigins,
+    database: database.client,
+    ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}),
+    ...(config.googleClientSecret ? { googleClientSecret: config.googleClientSecret } : {}),
+    ...(config.authDevMailbox ? { mailbox: new DevelopmentMailbox() } : {}),
+    nodeEnv: config.nodeEnv,
+    users: createPrismaUserRepository(database.client),
+    ...(config.webAppUrl ? { webAppUrl: config.webAppUrl } : {}),
+  });
   const api = buildApi({
+    auth,
     corsOrigins: config.corsOrigins,
     logger,
     readiness: database,
     readinessTimeoutMs: config.databaseReadinessTimeoutMs,
     tracer,
+    trips: createTripCommands({ workspace: createPrismaTripWorkspace(database.client) }),
   });
 
   api.addHook("onClose", async () => {

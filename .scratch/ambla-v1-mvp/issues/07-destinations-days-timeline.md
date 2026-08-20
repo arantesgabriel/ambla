@@ -1,6 +1,6 @@
 # 07 — Navigate destinations and days through the signature Timeline
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ Timeline articulates time/order/place/state/commitments; mobile focus; preserve 
 
 ## Acceptance criteria
 
-- [ ] Repeated destinations and undated days are representable.
-- [ ] Timeline reflects current structured truth after mutations/refetch.
-- [ ] Deep links and back navigation preserve selected day/item context.
-- [ ] Timeline remains fully usable with no provider code loaded.
+- [x] Repeated destinations and undated days are representable.
+- [x] Timeline reflects current structured truth after mutations/refetch.
+- [x] Deep links and back navigation preserve selected day/item context.
+- [x] Timeline remains fully usable with no provider code loaded.
 
 ## Tests
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+Implemented 2026-08-20. Timeline is a projection of days, destinations and items. Query `?day=&item=` preserves selection. No map or Places provider is loaded.
 
