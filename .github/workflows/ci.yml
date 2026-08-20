@@ -17,6 +17,10 @@ jobs:
     name: Correctness gates
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # Prisma Client generation validates configuration but does not connect during install.
+      DATABASE_URL: postgresql://ambla:ci-only@127.0.0.1:5432/ambla_ci_test
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:3001
 
     steps:
       - name: Checkout

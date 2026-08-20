@@ -16,6 +16,7 @@
   "dependencies": {
     "@ambla/config": "workspace:*",
     "@ambla/database": "workspace:*",
+    "@fastify/cors": "^11.3.0",
     "fastify": "^5.6.1"
   },
   "devDependencies": {

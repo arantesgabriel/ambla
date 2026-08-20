@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 
 import { defineConfig } from "prisma/config";
 
+import { requireDatabaseUrl } from "./src/prisma-environment.js";
+
 const rootEnvironmentFile = fileURLToPath(new URL("../../.env", import.meta.url));
 if (existsSync(rootEnvironmentFile)) {
   process.loadEnvFile(rootEnvironmentFile);
@@ -10,10 +12,10 @@ if (existsSync(rootEnvironmentFile)) {
 
 export default defineConfig({
   datasource: {
-    url: process.env.DATABASE_URL ?? "postgresql://ambla:ambla@localhost:5432/ambla",
+    url: requireDatabaseUrl(process.env),
   },
   migrations: {
-    path: "prisma/migrations",
+    path: process.env.AMBLA_MIGRATIONS_PATH ?? "prisma/migrations",
   },
   schema: "prisma/schema.prisma",
 });

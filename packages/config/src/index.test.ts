@@ -14,12 +14,35 @@ describe("runtime configuration", () => {
     expect(parseApiConfig({ DATABASE_URL: databaseUrl })).toEqual(
       expect.objectContaining({
         databaseUrl,
+        databaseReadinessTimeoutMs: 1_000,
         host: "0.0.0.0",
         nodeEnv: "development",
         port: 3001,
         sentryDsn: undefined,
       }),
     );
+  });
+
+  it("normalizes an explicit CORS allowlist", () => {
+    const config = parseApiConfig({
+      CORS_ORIGINS: "https://app.ambla.example/, http://localhost:3000 ",
+      DATABASE_URL: databaseUrl,
+    });
+
+    expect(config.corsOrigins).toEqual(["https://app.ambla.example", "http://localhost:3000"]);
+  });
+
+  it("requires a non-empty valid CORS allowlist in production", () => {
+    expect(() => parseApiConfig({ DATABASE_URL: databaseUrl, NODE_ENV: "production" })).toThrow(
+      /CORS_ORIGINS/,
+    );
+    expect(() =>
+      parseApiConfig({
+        CORS_ORIGINS: "https://allowed.example,not-a-url",
+        DATABASE_URL: databaseUrl,
+        NODE_ENV: "production",
+      }),
+    ).toThrow(/CORS_ORIGINS/);
   });
 
   it("parses worker limits and feature gates as typed values", () => {

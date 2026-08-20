@@ -28,6 +28,14 @@ describe("safe structured observability", () => {
     });
 
     logger.info({
+      deeply: {
+        nested: {
+          arbitrary: {
+            sessionToken: "NESTED-TOKEN-SECRET",
+            url: "https://ambla.example/join?shareToken=URL-TOKEN-SECRET&safe=value",
+          },
+        },
+      },
       operationId: "operation-123",
       req: {
         body: {
@@ -43,17 +51,24 @@ describe("safe structured observability", () => {
         headers: { authorization: "Bearer AUTH-SECRET", cookie: "session=COOKIE-SECRET" },
       },
     });
+    logger.info(
+      { sessionToken: "CROSS-ARG-SECRET" },
+      "A second argument repeated CROSS-ARG-SECRET",
+    );
 
     const output = destination.chunks.join("");
     for (const secret of [
       "AUTH-SECRET",
       "BOOK-SECRET",
       "COOKIE-SECRET",
+      "CROSS-ARG-SECRET",
       "GUEST-SECRET",
       "MAGIC-SECRET",
+      "NESTED-TOKEN-SECRET",
       "PAYMENT-SECRET",
       "PRIVATE-PROMPT",
       "SHARE-SECRET",
+      "URL-TOKEN-SECRET",
       "-23.5505",
       "-46.6333",
     ]) {
@@ -110,5 +125,44 @@ describe("safe structured observability", () => {
 
     expect(telemetry.enabled).toBe(false);
     expect(() => telemetry.captureException(new Error("not sent"))).not.toThrow();
+  });
+
+  it("scrubs exception messages, token-bearing URLs, breadcrumbs and request data before Sentry transport", async () => {
+    const envelopes: unknown[] = [];
+    const telemetry = initializeTelemetry({
+      dsn: "https://public@example.invalid/1",
+      environment: "test",
+      service: "ambla-api",
+      transport: () => ({
+        flush: async () => true,
+        send: async (envelope: unknown) => {
+          envelopes.push(envelope);
+          return {};
+        },
+      }),
+    });
+    telemetry.addBreadcrumb({
+      data: { request: { deep: { guestSessionToken: "BREADCRUMB-SECRET" } } },
+      message: "https://ambla.example/join?token=BREADCRUMB-URL-SECRET",
+    });
+
+    telemetry.captureException(
+      new Error(
+        "Magic Link token=MESSAGE-SECRET at https://ambla.example/callback?token=EXCEPTION-URL-SECRET",
+      ),
+    );
+    await telemetry.flush();
+
+    const transported = JSON.stringify(envelopes);
+    expect(envelopes).toHaveLength(1);
+    for (const secret of [
+      "BREADCRUMB-SECRET",
+      "BREADCRUMB-URL-SECRET",
+      "EXCEPTION-URL-SECRET",
+      "MESSAGE-SECRET",
+    ]) {
+      expect(transported).not.toContain(secret);
+    }
+    await telemetry.close();
   });
 });

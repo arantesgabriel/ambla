@@ -1,5 +1,6 @@
 import { ConfigValidationError, parseApiConfig } from "@ambla/config";
-import { createDatabase } from "@ambla/database";
+import { getRuntimeTracer } from "@ambla/config/observability";
+import { createDatabase, type DatabaseTracer } from "@ambla/database";
 
 import { buildApi } from "./app.js";
 import { createServiceLogger, initializeTelemetry } from "./observability.js";
@@ -12,8 +13,19 @@ async function start(): Promise<void> {
     environment: config.sentryEnvironment ?? config.nodeEnv,
     service: "ambla-api",
   });
-  const database = createDatabase({ url: config.databaseUrl });
-  const api = buildApi({ logger, readiness: database });
+  const tracer = getRuntimeTracer("ambla-api");
+  const database = createDatabase({
+    readinessTimeoutMs: config.databaseReadinessTimeoutMs,
+    tracer: tracer as DatabaseTracer,
+    url: config.databaseUrl,
+  });
+  const api = buildApi({
+    corsOrigins: config.corsOrigins,
+    logger,
+    readiness: database,
+    readinessTimeoutMs: config.databaseReadinessTimeoutMs,
+    tracer,
+  });
 
   api.addHook("onClose", async () => {
     await database.disconnect();

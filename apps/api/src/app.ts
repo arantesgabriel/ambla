@@ -1,20 +1,33 @@
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 
+import { scrubSensitiveTelemetry } from "@ambla/config";
+import {
+  SpanStatusCode,
+  getRuntimeTracer,
+  type RuntimeSpan,
+  type RuntimeTracer,
+} from "@ambla/config/observability";
+import cors from "@fastify/cors";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from "fastify";
 
 const safeCorrelationId = /^[A-Za-z0-9._:-]{1,128}$/;
 
 export interface ReadinessProbe {
-  check(): Promise<void>;
+  check(correlation?: { operationId?: string; requestId?: string }): Promise<void>;
 }
 
 export interface BuildApiOptions {
+  readonly corsOrigins?: readonly string[];
   readonly logger?: false | FastifyBaseLogger;
   readonly readiness: ReadinessProbe;
+  readonly readinessTimeoutMs?: number;
+  readonly tracer?: RuntimeTracer;
 }
 
 export function buildApi(options: BuildApiOptions): FastifyInstance {
+  const tracer = options.tracer ?? getRuntimeTracer("ambla-api");
+  const spans = new WeakMap<object, { ended: boolean; operationId: string; span: RuntimeSpan }>();
   const commonOptions = {
     genReqId(request: IncomingMessage) {
       const suppliedId = request.headers["x-request-id"];
@@ -28,8 +41,48 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
     ? Fastify({ ...commonOptions, loggerInstance: logger })
     : Fastify({ ...commonOptions, logger: false });
 
+  void api.register(cors, {
+    credentials: true,
+    origin: [...(options.corsOrigins ?? [])],
+  });
+
   api.addHook("onRequest", async (request, reply) => {
+    const suppliedOperationId = request.headers["x-operation-id"];
+    const operationId =
+      typeof suppliedOperationId === "string" && safeCorrelationId.test(suppliedOperationId)
+        ? suppliedOperationId
+        : request.id;
+    const span = tracer.startSpan("http.server.request", {
+      attributes: {
+        "ambla.operation.id": operationId,
+        "ambla.request.id": request.id,
+        "http.request.method": request.method,
+        "url.path": scrubSensitiveTelemetry(request.url) as string,
+      },
+    });
+    spans.set(request, { ended: false, operationId, span });
     void reply.header("x-request-id", request.id);
+    void reply.header("x-operation-id", operationId);
+  });
+
+  api.addHook("onError", async (request, _reply, error) => {
+    const state = spans.get(request);
+    state?.span.recordException(error);
+    state?.span.setStatus({ code: SpanStatusCode.ERROR, message: error.name });
+  });
+
+  api.addHook("onSend", async (request, reply, payload) => {
+    const state = spans.get(request);
+    if (!state || state.ended) {
+      return payload;
+    }
+    state.span.setAttribute("http.response.status_code", reply.statusCode);
+    state.span.setStatus({
+      code: reply.statusCode >= 500 ? SpanStatusCode.ERROR : SpanStatusCode.OK,
+    });
+    state.span.end();
+    state.ended = true;
+    return payload;
   });
 
   api.get("/", async () => ({ service: "ambla-api", status: "ok" }));
@@ -38,7 +91,26 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
 
   api.get("/health/ready", async (request, reply) => {
     try {
-      await options.readiness.check();
+      const state = spans.get(request);
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          options.readiness.check({
+            ...(state?.operationId ? { operationId: state.operationId } : {}),
+            requestId: request.id,
+          }),
+          new Promise<never>((_resolve, reject) => {
+            timeout = setTimeout(
+              () => reject(new Error("Database readiness probe timed out")),
+              options.readinessTimeoutMs ?? 1_000,
+            );
+          }),
+        ]);
+      } finally {
+        if (timeout) {
+          clearTimeout(timeout);
+        }
+      }
       return { checks: { database: "ok" }, status: "ok" };
     } catch {
       request.log.warn({ event: "database_readiness_failed" }, "Database readiness check failed");

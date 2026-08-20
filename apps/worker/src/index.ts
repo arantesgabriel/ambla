@@ -1,6 +1,10 @@
 import { ConfigValidationError, parseWorkerConfig } from "@ambla/config";
-import { createServiceLogger, initializeTelemetry } from "@ambla/config/observability";
-import { createDatabase } from "@ambla/database";
+import {
+  createServiceLogger,
+  getRuntimeTracer,
+  initializeTelemetry,
+} from "@ambla/config/observability";
+import { createDatabase, type DatabaseTracer } from "@ambla/database";
 
 export const workerRuntime = { service: "ambla-worker" } as const;
 
@@ -12,7 +16,12 @@ async function start(): Promise<void> {
     environment: config.sentryEnvironment ?? config.nodeEnv,
     service: workerRuntime.service,
   });
-  const database = createDatabase({ url: config.databaseUrl });
+  const tracer = getRuntimeTracer(workerRuntime.service);
+  const database = createDatabase({
+    readinessTimeoutMs: config.databaseReadinessTimeoutMs,
+    tracer: tracer as DatabaseTracer,
+    url: config.databaseUrl,
+  });
 
   try {
     await database.check();

@@ -49,7 +49,54 @@ export const SENSITIVE_LOG_PATHS = [
 const sensitiveTelemetryKey =
   /authorization|cookie|token|secret|confirmation|payment|latitude|longitude|prompt|output|response/i;
 
-export function scrubSensitiveTelemetry(value: unknown, seen = new WeakSet<object>()): unknown {
+const sensitiveQueryParameter =
+  /([?&](?:access_token|auth(?:orization)?|code|confirmation(?:Code)?|guestSessionToken|magicLinkToken|shareToken|token)=)[^&#\s]*/gi;
+const sensitiveMessageValue =
+  /\b((?:access[ _-]?)?token|authorization|booking confirmation code|confirmation code|cookie|guest session token|magic link token|password|payment data|secret|share token)\s*[:=]\s*[^\s,;]+/gi;
+
+function collectSensitiveStringValues(
+  value: unknown,
+  values = new Set<string>(),
+  seen = new WeakSet<object>(),
+): Set<string> {
+  if (!value || typeof value !== "object" || seen.has(value)) {
+    return values;
+  }
+  seen.add(value);
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      collectSensitiveStringValues(item, values, seen);
+    }
+    return values;
+  }
+  for (const [key, item] of Object.entries(value)) {
+    if (sensitiveTelemetryKey.test(key) && typeof item === "string" && item.length >= 4) {
+      values.add(item);
+    } else {
+      collectSensitiveStringValues(item, values, seen);
+    }
+  }
+  return values;
+}
+
+function scrubSensitiveString(value: string, sensitiveValues: ReadonlySet<string>): string {
+  let scrubbed = value
+    .replace(sensitiveQueryParameter, `$1${REDACTED_LOG_VALUE}`)
+    .replace(sensitiveMessageValue, `$1=${REDACTED_LOG_VALUE}`);
+  for (const sensitiveValue of sensitiveValues) {
+    scrubbed = scrubbed.replaceAll(sensitiveValue, REDACTED_LOG_VALUE);
+  }
+  return scrubbed;
+}
+
+export function scrubSensitiveTelemetry(
+  value: unknown,
+  seen = new WeakSet<object>(),
+  sensitiveValues: ReadonlySet<string> = collectSensitiveStringValues(value),
+): unknown {
+  if (typeof value === "string") {
+    return scrubSensitiveString(value, sensitiveValues);
+  }
   if (!value || typeof value !== "object") {
     return value;
   }
@@ -59,13 +106,23 @@ export function scrubSensitiveTelemetry(value: unknown, seen = new WeakSet<objec
   seen.add(value);
 
   if (Array.isArray(value)) {
-    return value.map((item) => scrubSensitiveTelemetry(item, seen));
+    return value.map((item) => scrubSensitiveTelemetry(item, seen, sensitiveValues));
+  }
+
+  if (value instanceof Error) {
+    return {
+      message: scrubSensitiveString(value.message, sensitiveValues),
+      name: value.name,
+      stack: value.stack ? scrubSensitiveString(value.stack, sensitiveValues) : undefined,
+    };
   }
 
   return Object.fromEntries(
     Object.entries(value).map(([key, item]) => [
       key,
-      sensitiveTelemetryKey.test(key) ? REDACTED_LOG_VALUE : scrubSensitiveTelemetry(item, seen),
+      sensitiveTelemetryKey.test(key)
+        ? REDACTED_LOG_VALUE
+        : scrubSensitiveTelemetry(item, seen, sensitiveValues),
     ]),
   );
 }
@@ -84,6 +141,7 @@ const booleanFromEnvironment = z
   .transform((value) => value === "true");
 const logLevel = z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]);
 const positiveInteger = z.coerce.number().int().positive();
+const readinessTimeout = positiveInteger.max(10_000).default(1_000);
 const databaseUrl = z
   .string()
   .min(1)
@@ -104,6 +162,32 @@ const optionalMoney = z.preprocess(
     .regex(/^\d+(?:\.\d{1,2})?$/, "must be a non-negative decimal amount")
     .optional(),
 );
+
+function normalizeCorsOrigin(origin: string): string {
+  const parsed = new URL(origin);
+  if (
+    (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+    parsed.username ||
+    parsed.password ||
+    parsed.pathname !== "/" ||
+    parsed.search ||
+    parsed.hash
+  ) {
+    throw new Error("invalid origin");
+  }
+  return parsed.origin;
+}
+
+function normalizeCorsOrigins(value: string | undefined): string[] {
+  return [
+    ...new Set(
+      (value?.split(",") ?? [])
+        .map((origin) => origin.trim())
+        .filter(Boolean)
+        .map(normalizeCorsOrigin),
+    ),
+  ];
+}
 
 const commonServerEnvironment = {
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -137,6 +221,7 @@ const apiEnvironmentSchema = z
     PORT: positiveInteger.max(65_535).default(3001),
     AUTH_SECRET: optionalString,
     CORS_ORIGINS: optionalString,
+    DB_READINESS_TIMEOUT_MS: readinessTimeout,
   })
   .superRefine((environment, context) => {
     const hasGoogleClientId = Boolean(environment.GOOGLE_CLIENT_ID);
@@ -148,6 +233,29 @@ const apiEnvironmentSchema = z
         path: [hasGoogleClientId ? "GOOGLE_CLIENT_SECRET" : "GOOGLE_CLIENT_ID"],
       });
     }
+
+    const corsOrigins = environment.CORS_ORIGINS?.split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean);
+    if (environment.NODE_ENV === "production" && !corsOrigins?.length) {
+      context.addIssue({
+        code: "custom",
+        message: "must contain at least one origin in production",
+        path: ["CORS_ORIGINS"],
+      });
+    }
+    for (const origin of corsOrigins ?? []) {
+      try {
+        normalizeCorsOrigin(origin);
+      } catch {
+        context.addIssue({
+          code: "custom",
+          message: "must contain only HTTP(S) origins",
+          path: ["CORS_ORIGINS"],
+        });
+        break;
+      }
+    }
   });
 
 const workerEnvironmentSchema = z.object({
@@ -155,6 +263,7 @@ const workerEnvironmentSchema = z.object({
   ...featureEnvironment,
   ...providerEnvironment,
   DATABASE_URL: databaseUrl,
+  DB_READINESS_TIMEOUT_MS: readinessTimeout,
   WORKER_CONCURRENCY: positiveInteger.max(32).default(2),
 });
 
@@ -193,6 +302,7 @@ function parseEnvironment<T>(schema: z.ZodType<T>, environment: RuntimeEnvironme
 export interface ApiConfig {
   readonly authSecret: string | undefined;
   readonly corsOrigins: readonly string[];
+  readonly databaseReadinessTimeoutMs: number;
   readonly databaseUrl: string;
   readonly enableAmblaComplex: boolean;
   readonly enableFuelPriceEnrichment: boolean;
@@ -217,7 +327,8 @@ export function parseApiConfig(environment: RuntimeEnvironment): ApiConfig {
   >;
   return {
     authSecret: parsed.AUTH_SECRET,
-    corsOrigins: parsed.CORS_ORIGINS?.split(",").map((origin) => origin.trim()) ?? [],
+    corsOrigins: normalizeCorsOrigins(parsed.CORS_ORIGINS),
+    databaseReadinessTimeoutMs: parsed.DB_READINESS_TIMEOUT_MS,
     databaseUrl: parsed.DATABASE_URL,
     enableAmblaComplex: parsed.ENABLE_AMBLA_COMPLEX,
     enableFuelPriceEnrichment: parsed.ENABLE_FUEL_PRICE_ENRICHMENT,
@@ -238,6 +349,7 @@ export function parseApiConfig(environment: RuntimeEnvironment): ApiConfig {
 }
 
 export interface WorkerConfig {
+  readonly databaseReadinessTimeoutMs: number;
   readonly databaseUrl: string;
   readonly enableAmblaComplex: boolean;
   readonly enableFuelPriceEnrichment: boolean;
@@ -256,6 +368,7 @@ export interface WorkerConfig {
 export function parseWorkerConfig(environment: RuntimeEnvironment): WorkerConfig {
   const parsed = parseEnvironment(workerEnvironmentSchema, environment);
   return {
+    databaseReadinessTimeoutMs: parsed.DB_READINESS_TIMEOUT_MS,
     databaseUrl: parsed.DATABASE_URL,
     enableAmblaComplex: parsed.ENABLE_AMBLA_COMPLEX,
     enableFuelPriceEnrichment: parsed.ENABLE_FUEL_PRICE_ENRICHMENT,
