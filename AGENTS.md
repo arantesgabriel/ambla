@@ -317,3 +317,13 @@ Agents may decide low-impact implementation details such as:
 - component internals inside approved behavior.
 
 Prefer the **simplest implementation that preserves approved semantics**.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs are tracked as local Markdown under `.scratch/`. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+This repository uses a single-context domain-document layout. See `docs/agents/domain.md`.

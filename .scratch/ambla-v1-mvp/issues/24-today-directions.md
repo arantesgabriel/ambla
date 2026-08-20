@@ -1,0 +1,65 @@
+# 24 — Use Today for Now, Next, changes, and Directions
+
+**Status:** ready-for-agent
+
+## Milestone
+
+M6
+
+## Parent spec
+
+`.scratch/ambla-v1-mvp/spec.md`
+
+## Blocked by
+
+23 — Planning completion; 20 — Proposal Apply/Undo
+
+## Source of truth
+
+- `CONTEXT.md` and `AGENTS.md`
+- Relevant root contracts and detailed canonical documents for M6
+- `docs/implementation/Implementation_Strategy.md`
+
+## User outcome
+
+On an active Trip day, a traveler sees immediate operational context and can reach Booking/address/Directions quickly.
+
+## What to build
+
+Implement Trip phase/date derivation, Today projection (Now/Next/Important Change/Rest of Day), low-attention TodayShell, Booking/address actions, external navigation deep links, contextual Ambla entry, and provider-free fallback.
+
+## Domain constraints
+
+Today is projection; completed is explicit, not inferred; Trip phase remains derived.
+
+## UX constraints
+
+52px primary actions, low attention, tabular time, no normal-itinerary filter masquerading as Today.
+
+## NFR constraints
+
+Cached/healthy display target, keyboard/touch/screen reader, directions URL safety.
+
+## Acceptance criteria
+
+- [ ] Active day orders Now/Next/change/rest correctly across time fixtures.
+- [ ] Booking/address detail and external Directions work without turn-by-turn implementation.
+- [ ] Today works with no Ambla/Maps/location.
+- [ ] No item auto-completes from time alone.
+
+## Tests
+
+Projection/timezone tests; API; UI/a11y; Playwright active-trip.
+
+## Out of scope
+
+Foreground location, background notifications.
+
+## Risk
+
+HIGH
+
+## Done when
+
+Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+

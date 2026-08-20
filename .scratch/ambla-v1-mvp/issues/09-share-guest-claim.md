@@ -1,0 +1,65 @@
+# 09 — Share a Trip with a guest and preserve identity through account claim
+
+**Status:** ready-for-agent
+
+## Milestone
+
+M2
+
+## Parent spec
+
+`.scratch/ambla-v1-mvp/spec.md`
+
+## Blocked by
+
+08 — Participant policy/profiles; 04 — Passwordless auth
+
+## Source of truth
+
+- `CONTEXT.md` and `AGENTS.md`
+- Relevant root contracts and detailed canonical documents for M2
+- `docs/implementation/Implementation_Strategy.md`
+
+## User outcome
+
+An owner shares a Trip by link/code; a guest joins without registration and later claims an account without losing contributions.
+
+## What to build
+
+Implement hashed TripShareLink token/code lifecycle, default PARTICIPATE permission, GuestIdentity, finite/revocable GuestSession cookie, join flow, revoke/expire behavior, and atomic guest-to-User claim.
+
+## Domain constraints
+
+ShareLink grants join permission, not identity; claim preserves TripParticipant ID and history.
+
+## UX constraints
+
+Guest resolves access then nickname; revoked/expired states are clear; auth later does not feel like rejoining.
+
+## NFR constraints
+
+High entropy, hashes at rest, Secure HttpOnly cookies, join rate limit, no raw-token logs, cross-Trip isolation.
+
+## Acceptance criteria
+
+- [ ] Guest joins by active link or code without account and returns as same participant.
+- [ ] Revoked/expired link and revoked session deny access safely.
+- [ ] Account claim keeps participant identity and contributions.
+- [ ] Viewer/participant cannot manage sharing; outsider tokens cannot cross Trips.
+
+## Tests
+
+Token/claim domain tests; real DB transactions; API security negatives; Playwright join/claim.
+
+## Out of scope
+
+Comments/activity feed, public links.
+
+## Risk
+
+HIGH
+
+## Done when
+
+Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
