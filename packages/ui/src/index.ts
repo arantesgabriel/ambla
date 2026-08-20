@@ -1,2 +1,3 @@
-/** Shared presentation boundary. Product components arrive with their first slice. */
-export {};
+export * from "./layout/index.js";
+export * from "./primitives/index.js";
+export * from "./shells/index.js";

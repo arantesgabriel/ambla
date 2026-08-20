@@ -1,6 +1,6 @@
 # 03 — Render accessible AMBLA design foundations and application shells
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 ## Milestone
 
@@ -61,4 +61,3 @@ MEDIUM
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
-

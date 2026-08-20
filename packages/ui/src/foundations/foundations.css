@@ -1,0 +1,153 @@
+@import "@fontsource-variable/instrument-sans/wght.css";
+
+:root {
+  color-scheme: light;
+
+  --ivory-50: #faf7f2;
+  --ivory-100: #f3ede4;
+  --sand-200: #eae1d5;
+  --sand-300: #d8cec0;
+  --sand-400: #b8ada0;
+  --charcoal-600: #6b655e;
+  --charcoal-700: #4d4944;
+  --charcoal-800: #34312e;
+  --charcoal-900: #262522;
+  --charcoal-950: #191816;
+  --terracotta-50: #fff5f1;
+  --terracotta-100: #fde8e1;
+  --terracotta-600: #b84e35;
+  --terracotta-700: #a94631;
+  --terracotta-800: #773327;
+  --sage-100: #e7eee2;
+  --sage-600: #526c43;
+  --sage-700: #425737;
+
+  --bg-canvas: #faf7f2;
+  --bg-surface: #fffdf9;
+  --bg-surface-strong: #ffffff;
+  --bg-subtle: #f3ede4;
+  --bg-selected: #eae1d5;
+  --text-primary: #262522;
+  --text-secondary: #6b655e;
+  --text-strong-secondary: #4d4944;
+  --text-inverse: #ffffff;
+  --border-default: #d8cec0;
+  --border-strong: #b8ada0;
+  --border-active: #b84e35;
+  --action-primary: #b84e35;
+  --action-primary-hover: #a94631;
+  --action-primary-pressed: #773327;
+  --action-primary-subtle: #fde8e1;
+  --action-secondary: #526c43;
+  --action-secondary-hover: #425737;
+  --status-success: #3f6b50;
+  --status-success-bg: #e7eee2;
+  --status-warning: #9a651f;
+  --status-warning-bg: #fff1d6;
+  --status-danger: #a7443d;
+  --status-danger-bg: #fbe7e4;
+  --status-info: #456c7a;
+  --status-info-bg: #e7f0f2;
+  --focus-ring: #456c7a;
+
+  --font-sans: "Instrument Sans Variable", "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --text-xs-size: 0.75rem;
+  --text-xs-leading: 1rem;
+  --text-sm-size: 0.875rem;
+  --text-sm-leading: 1.25rem;
+  --text-md-size: 1rem;
+  --text-md-leading: 1.5rem;
+  --text-lg-size: 1.125rem;
+  --text-lg-leading: 1.625rem;
+  --title-sm-size: 1.25rem;
+  --title-sm-leading: 1.75rem;
+  --title-md-size: 1.5rem;
+  --title-md-leading: 2rem;
+  --title-lg-size: 1.875rem;
+  --title-lg-leading: 2.375rem;
+  --display-sm-size: 2.25rem;
+  --display-sm-leading: 2.75rem;
+  --display-lg-size: 3rem;
+  --display-lg-leading: 3.5rem;
+
+  --space-0: 0;
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-full: 999px;
+  --control-sm: 36px;
+  --control-md: 44px;
+  --control-lg: 52px;
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 260ms;
+  --motion-rearrange: 320ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --shadow-xs: 0 1px 2px rgb(38 37 34 / 6%);
+  --shadow-sm: 0 4px 12px rgb(38 37 34 / 8%);
+  --shadow-md: 0 12px 32px rgb(38 37 34 / 12%);
+  --z-dropdown: 20;
+  --z-sticky: 30;
+  --z-modal-backdrop: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+  --z-tooltip: 70;
+  --page-gutter: 16px;
+  --content-readable: 720px;
+  --content-standard: 1120px;
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --page-gutter: 24px;
+  }
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --page-gutter: 32px;
+  }
+}
+
+@media (min-width: 90rem) {
+  :root {
+    --global-navigation-width: 216px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+    --motion-rearrange: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
