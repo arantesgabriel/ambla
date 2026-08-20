@@ -1,0 +1,425 @@
+# AMBLA V1 MVP — Guia de handoff da missão One-Shot
+
+**Snapshot:** 2026-08-20  
+**Repositório:** `/Users/aidcrusadergabrielarantes/Documents/Fontes/ambla`  
+**Branch de trabalho:** `feat/mvp-one-shot`  
+**Objetivo:** permitir que outro agente retome a implementação completa M0–M8 sem repetir trabalho, perder decisões ou declarar entregas prematuramente.
+
+Este arquivo é um guia operacional de retomada. Ele não substitui os documentos canônicos. Em caso de divergência, siga a precedência definida em `AGENTS.md` e `CONTEXT.md`.
+
+## Resumo executivo
+
+A missão One-Shot foi preparada, especificada e decomposta em 35 tickets. O monorepo e a fundação M0 foram implementados no branch `feat/mvp-one-shot`.
+
+Estado real:
+
+- Ticket 01 está concluído, revisado e marcado como `done`.
+- Tickets 02 e 03 estão implementados e passam os gates integrados, mas permanecem `claimed` porque ainda faltam gates formais de revisão.
+- O primeiro code review do ticket 02 encontrou gaps materiais; todos foram corrigidos e testados.
+- A reauditoria final do ticket 02 foi iniciada, mas interrompida quando este handoff foi solicitado. Ela deve ser refeita.
+- O ticket 03 ainda precisa da revisão paralela Standards + Spec. Ele não deve ser marcado como `done` antes disso.
+- Nenhuma feature de produto M1–M8 foi implementada. Ainda não existem autenticação, Trip persistido, TripItems, colaboração, providers, Ambla, Today ou Road Journey.
+- A próxima feature, depois de fechar formalmente M0, é o ticket 04: intent/value/account com autenticação passwordless.
+
+## Estado Git e checkpoints
+
+Antes da criação deste guia, o worktree estava limpo em `58f0dbb`.
+
+Commits relevantes, em ordem:
+
+```text
+2af4dee docs: add canonical AMBLA V1 documentation and agent guidance
+d98f429 chore: configure one-shot MVP implementation
+32f9a9c chore: bootstrap AMBLA monorepo
+06523d8 fix: harden bootstrap quality gates
+5d40471 chore: complete ticket 01
+93abfbd feat: establish typed PostgreSQL platform
+9e89581 feat: add accessible AMBLA UI foundations
+58f0dbb fix: harden M0 runtime boundaries
+```
+
+O branch ainda é local. Não há push ou PR registrado. A autenticação do GitHub CLI estava inválida; por isso o tracker oficial desta missão é Markdown local.
+
+## Artefatos de planejamento já produzidos
+
+- Especificação consolidada: `.scratch/ambla-v1-mvp/spec.md`
+- 35 tickets: `.scratch/ambla-v1-mvp/issues/01-*.md` até `35-*.md`
+- Grafo de dependências: `.scratch/ambla-v1-mvp/dependency-graph.md`
+- Convenção do tracker: `docs/agents/issue-tracker.md`
+- Convenção de domínio: `docs/agents/domain.md`
+- Contrato persistente dos agentes: `AGENTS.md`
+
+O grafo foi validado como acíclico. Entretanto, a seção `Current ready frontier` ainda está desatualizada e continua mostrando 02/03. Atualize-a somente depois que ambos passarem revisão e forem marcados como `done`.
+
+## Workflow e skills já configurados
+
+O setup `setup-matt-pocock-skills` foi executado uma vez neste repositório. As skills foram instaladas no ambiente local e utilizadas na seguinte cadeia:
+
+```text
+setup-matt-pocock-skills
+→ to-spec
+→ to-tickets
+→ implement
+→ tdd
+→ code-review
+```
+
+Para o frontend, a skill `impeccable` também foi usada. O contexto de produto dela foi lido antes do ticket 03.
+
+Não execute novamente o setup sem uma razão concreta. Ao retomar um ticket, leia integralmente a skill aplicável e siga o fluxo do `AGENTS.md`.
+
+## Leitura canônica já realizada
+
+Os documentos detalhados de Produto/UX, Domain/Architecture e Design/Integrations/NFR/Implementation foram lidos integralmente durante a especificação. A leitura total distribuída ultrapassou 21 mil linhas.
+
+Essa leitura não dispensa o próximo agente de reler, na ordem exigida pelo `AGENTS.md`, os documentos relevantes ao ticket que for executar.
+
+Não foi encontrada uma contradição canônica que bloqueie a missão inteira.
+
+### Decisões de interpretação já estabilizadas
+
+- Quando Ambla “executa”, isso significa raciocinar e produzir resposta/insight/proposta estruturada; não significa mutar Trip truth diretamente.
+- Mudanças importantes de Ambla seguem `proposal → validation → preview → traveler decision → apply → ChangeRecord/TripRevision`.
+- O atraso V1 é manual/contextual e pode usar localização somente em foreground; o comportamento urbano proativo fica fora de V1.
+- Weather e FX são capacidades opcionais e degradáveis; não existe fluxo meteorológico proativo obrigatório em V1.
+- Contexto básico de pedágio permanece em V1 conforme a missão/especificação mais recente.
+- Ambla não é uma aba de navegação primária.
+- Não há background location nem persistência de `LocationHistory` em V1.
+- Preserve sempre: `Booking ≠ TripItem`, `Confirmed ≠ Fixed`, `Flexible ≠ Unspecified`, `User ≠ GuestIdentity ≠ TripParticipant`, `SmartStopCandidate ≠ RouteStop`, `CurrentPositionContext ≠ LocationHistory`, `TripProposal ≠ Trip oficial` e `provider fact ≠ domain truth`.
+
+## O que foi implementado
+
+### Ticket 01 — Bootstrap do monorepo
+
+Status formal: `done`.
+
+Entregas:
+
+- Node 24 e pnpm 11.19.0 fixados.
+- Turborepo com TypeScript estrito.
+- Apps: `apps/web`, `apps/api`, `apps/worker`.
+- Packages: `domain`, `application`, `contracts`, `database`, `integrations`, `ui`, `config`, `test-support`.
+- Next.js, Fastify e worker com entrypoints executáveis.
+- ESLint, Prettier, Vitest, build e gates Turbo.
+- CI com lint, typecheck, unit, integration, build, architecture, secret scan e dependency audit.
+- Checker de boundary que impede frameworks/providers/infra em `packages/domain`, incluindo fixture negativo para import relativo que escapa do package.
+- Typecheck estrito dos próprios testes via `tsconfig.tests.json`.
+- Secret scanner determinístico baseline.
+- Lockfile e install frozen/offline validados.
+
+### Ticket 02 — Config, PostgreSQL, health e observabilidade
+
+Status formal: `claimed`; implementação e gates verdes; reauditoria final pendente.
+
+Entregas:
+
+- Contratos de ambiente tipados e separados para Web, API e Worker.
+- Erros de configuração seguros e acionáveis, sem expor valores.
+- PostgreSQL 18 com Prisma 7 e `@prisma/adapter-pg`.
+- `apps/api` como único migration owner.
+- Migration inicial e reconstrução de banco vazio.
+- Harness de upgrade que trata explicitamente a primeira migration sem predecessor e ativa staging/executação N−1 quando houver a segunda migration.
+- `/health/live` independente de providers.
+- `/health/ready` dependente somente do banco.
+- Readiness bounded no HTTP e no pool PostgreSQL.
+- CORS por allowlist explícita, normalizada e obrigatória em produção.
+- Correlation IDs de request, operation e job.
+- Pino com redaction recursiva/semântica de tokens, URLs e campos proibidos.
+- Sentry API/Worker no-op-safe sem DSN, sem PII padrão e com scrub semântico.
+- Spans OTel-semantic no-op-safe para request e database readiness.
+- Sentry Web client/server no-op-safe, com lazy import no client para preservar budget.
+- `compose.yaml`, `.env.example`, README operacional e envs de CI.
+- Override temporário `deepmerge-ts@8.0.1` para remover advisory transitivo do Prisma.
+- `@sentry/cli` está explicitamente com build script desabilitado em `pnpm-workspace.yaml`.
+- Prisma Client gerado em postinstall; `packages/database/src/generated/` é ignorado pelo Git.
+
+Primeiro code review do ticket 02 encontrou:
+
+- CORS configurado mas não aplicado.
+- Readiness sem timeout bounded.
+- Prisma config com fallback perigoso de `DATABASE_URL`.
+- Config Web definida mas não aplicada.
+- Redaction Pino insuficiente para nesting/URLs.
+- Scrub Sentry apenas por nome de chave.
+- Ausência de seam OTel-compatible.
+- Ausência de Sentry Web.
+- Harness “N−1” testando somente idempotência.
+
+Todos esses findings receberam correção TDD e gates verdes. Ainda assim, a reauditoria final Standards + Spec foi interrompida e deve ser refeita do zero.
+
+### Ticket 03 — Design foundations e shells
+
+Status formal: `claimed`; implementação e gates verdes; code review formal pendente.
+
+Entregas:
+
+- Tokens semânticos canônicos.
+- Instrument Sans, fallback e tipografia.
+- Motion/reduced-motion e focus ring visível.
+- Primitives React Aria: Button, IconButton, Link, TextField, FormField, Dialog, Sheet, Tabs, Menu, Popover e StatusLabel.
+- Primitives de layout: Container, Stack e Inline.
+- GlobalShell, TripShell e FocusShell mínimos.
+- Overview placeholder responsivo para demonstrar composição do shell.
+- Navegação global sem Ambla como aba.
+- Controles de 44px e navegação mobile de 64px.
+- Nenhuma implementação prematura de Timeline, Today ou Journey.
+
+Validação visual já executada:
+
+- Sem overflow horizontal em 320, 360, 390, 430, 768, 1024, 1280, 1440 e 1600px.
+- Keyboard smoke com target de 44px e focus ring de 2px.
+- Instrument Sans confirmada.
+- Navegação mobile com Home, Trips e New Trip.
+- Reduced-motion coberto por testes de token/CSS.
+- Bundle inicial após Sentry lazy: 232.653 bytes gzip, abaixo do limite de 250 KB.
+
+## Evidência de qualidade atual
+
+Última rodada integrada executada no commit `58f0dbb`:
+
+```bash
+CI=true \
+DATABASE_URL=postgresql://ambla:ambla@127.0.0.1:5432/ambla \
+NEXT_PUBLIC_API_URL=http://localhost:3001 \
+pnpm verify
+```
+
+Resultado:
+
+- lint: 11/11 workspaces.
+- strict typecheck: 14/14 tasks.
+- unit/tooling smoke: 12 smoke tests; todos os packages verdes.
+- config: 7/7.
+- database unit: 7/7.
+- API unit: 7/7.
+- API integration: 8/8, incluindo CORS e readiness.
+- Web: 8/8.
+- PostgreSQL 18 real via Testcontainers: 2/2.
+- integration Turbo: 14/14 tasks.
+- build: 11/11 workspaces.
+- architecture: 3/3.
+- secret scan: verde.
+- dependency audit: nenhuma vulnerabilidade conhecida.
+- Prisma generate: verde.
+- `git diff --check`: verde.
+
+O teste PostgreSQL real exige Docker. No sandbox, o socket Docker precisou de execução escalada.
+
+Use `CI=true` em comandos pnpm não interativos. Sem isso, o pnpm pode abortar ao reconciliar `node_modules` por falta de TTY.
+
+## O que ainda falta para fechar M0
+
+### 1. Reauditar ticket 02
+
+Execute dois reviewers independentes em paralelo:
+
+- Standards: AGENTS/CONTEXT/Architecture/NFR/Implementation e canônicos vinculados.
+- Spec: `.scratch/ambla-v1-mvp/issues/02-typed-config-postgres-health.md` + spec pai.
+
+O ticket 02 está distribuído principalmente nos commits `93abfbd` e `58f0dbb`. O commit `9e89581`, entre eles, pertence ao ticket 03.
+
+Na revisão, inclua:
+
+- platform/backend/config/database/observability;
+- Web config e Web Sentry adicionados em `58f0dbb`;
+- manifests, lockfile, CI e docs operacionais;
+- confirmação explícita de que todos os findings do primeiro review foram resolvidos.
+
+Não revise os componentes/shells do ticket 03 como se fossem escopo do ticket 02.
+
+### 2. Revisar ticket 03
+
+Execute Standards + Spec em paralelo sobre:
+
+- `packages/ui/**`;
+- `apps/web/app/**`;
+- manifests/tsconfig relevantes;
+- integração Web config/Sentry apenas onde afetar bundle ou runtime do shell.
+
+Pontos que merecem inspeção explícita:
+
+- `apps/web/app/ui.ts` e o alias em `apps/web/tsconfig.json` fazem deep import do source de `packages/ui` porque o build tsc do package não copia CSS Modules. Confirme se esse seam respeita a arquitetura; prefira um export público profundo se precisar corrigir.
+- Os testes de shell atuais inspecionam source/CSS e foram complementados por browser smoke, mas ainda não há axe formal nem matriz Firefox/WebKit. Decida com base no ticket/canônico se isso bloqueia o ticket 03 ou se pertence ao hardening do ticket 32; documente a decisão.
+- Confirme comportamento real de teclado/nome/estado de cada primitive, não apenas presença de imports React Aria.
+- Confirme que placeholder Lisbon não é interpretado como feature de produto pronta.
+
+### 3. Resolver findings e fechar os tickets
+
+Somente se ambos os reviews estiverem sem findings bloqueantes:
+
+1. altere status de 02 e 03 de `claimed` para `done`;
+2. acrescente `## Comments` com commits, testes e decisão sobre riscos residuais;
+3. atualize `Current ready frontier` em `.scratch/ambla-v1-mvp/dependency-graph.md` para o ticket 04;
+4. rode novamente `pnpm verify`, dependency audit e format check;
+5. faça um commit de fechamento M0.
+
+Não marque 02/03 como `done` apenas porque os testes estão verdes.
+
+## Escopo que ainda falta: M1–M8
+
+### M1 — Private manual Trip, auth e Timeline
+
+- 04 — Intent/value/account e autenticação Google + Magic Link, sem password.
+- 05 — Criar, reabrir e administrar Trip privado com exatamente um owner ativo.
+- 06 — Editor manual de TripItems e Free Time explícito.
+- 07 — Destinations/Days e Timeline signature.
+
+### M2 — Colaboração segura e Trip truth
+
+- 08 — Participants, políticas centrais, profiles, preferences e constraints.
+- 09 — Share link, GuestSession e claim de identidade.
+- 10 — Prioridades individuais e todas as dimensões Fixed/Flexible.
+- 11 — Booking e BookingComponents sem colapsar em TripItem.
+- 12 — TripRevision, stale writes, ChangeRecord e histórico.
+- 13 — Realtime apenas para comunicar invalidation de mudanças já commitadas.
+
+### M3 — Places, Map e Routes
+
+- 14 — Places Search e normalização de provider facts.
+- 15 — Sincronização Map + Timeline.
+- 16 — Routes, TravelLegs, estimate/provenance e custo honesto.
+
+### M4 — Ambla seguro
+
+- 17 — Answer/Insight com contexto privacy-safe.
+- 18 — Build/Review com outputs estruturados.
+- 19 — Proposal preview/lifecycle.
+- 20 — Apply transacional e Undo confiável.
+- 21 — Jobs idempotentes, budgets e evals.
+
+### M5 — Ideas, Inbox e navegação completa
+
+- 22 — Ideas, Inbox text e URL candidates.
+- 23 — Overview e todos os destinos principais de planejamento.
+
+### M6 — Today e contexto foreground
+
+- 24 — Today: Now, Next, changes e Directions.
+- 25 — Leitura offline crítica e honesta.
+- 26 — CurrentPositionContext efêmero em foreground e replanning de atraso.
+
+### M7 — Road Journey e Smart Stops
+
+- 27 — Road Journey versionado, RoutePlan, anchors e low-attention UI.
+- 28 — Search Along Route, descoberta/ranking/explicação de Smart Stops.
+- 29 — Preview de impacto, accept/apply e replanning coerente.
+
+### M8 — Closed Alpha hardening
+
+- 30 — Segurança e caminhos operacionais LGPD.
+- 31 — Provider budgets, falhas e degradação.
+- 32 — Acessibilidade, browsers, responsive e performance.
+- 33 — Observabilidade, deploy, SLO e release smoke.
+- 34 — Backup/restore/recovery.
+- 35 — Auditoria final Closed Alpha.
+
+Os arquivos individuais dos tickets são autoritativos para blockers e acceptance criteria. Não execute um ticket apenas porque o status textual diz `ready-for-agent`; recalcule os blockers primeiro.
+
+## Próxima sequência blockers-first
+
+```text
+reaudit 02
+→ review 03
+→ resolve findings
+→ close M0/update tracker
+→ 04 auth
+→ 05 private Trip
+→ 06 manual editor
+→ 07 Timeline
+→ recalculate frontier
+```
+
+O ticket 04 é HIGH risk e deve começar somente depois de 02 e 03 estarem formalmente `done`.
+
+Para o ticket 04, releia integralmente:
+
+1. `CONTEXT.md`;
+2. `PRODUCT.md`, `DOMAIN.md`, `ARCHITECTURE.md`, `NFR.md`, `IMPLEMENTATION.md` e, para a UI, `DESIGN.md`;
+3. canônicos detalhados vinculados;
+4. ticket 04 e blockers;
+5. schema/config/API/Web existentes e testes próximos.
+
+Use TDD. Preserve a distinção `AuthUser ≠ User ≠ TripParticipant`. Não crie password endpoint/UI. Não invente credenciais OAuth/email. A ação humana de provisioning deve virar checkpoint preciso sem bloquear trabalho independente.
+
+## Comandos de retomada
+
+```bash
+git status --short
+git branch --show-current
+git log --oneline -10
+CI=true pnpm install --frozen-lockfile
+CI=true DATABASE_URL=postgresql://ambla:ambla@127.0.0.1:5432/ambla NEXT_PUBLIC_API_URL=http://localhost:3001 pnpm verify
+CI=true pnpm scan:dependencies
+pnpm format:check
+```
+
+Notas:
+
+- `scan:dependencies` requer acesso ao registry/rede.
+- `test:integration` usa Testcontainers/PostgreSQL 18 e exige Docker.
+- Não grave secrets reais em `.env`, fixtures, logs ou commits.
+- O valor `ambla:ambla` acima é somente credencial local do Compose; não é segredo de produção.
+- Se `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY` aparecer, mantenha `CI=true`.
+- Se houver mismatch do store pnpm no sandbox, use o install escalado autorizado; não apague o workspace.
+
+## Estratégia de agentes recomendada
+
+O principal continua responsável por interpretação canônica, grafo, integração e release gates.
+
+Use no máximo 1–3 agentes de implementação simultâneos e somente quando ownership não se sobrepuser. Para cada handoff de subagente, exija:
+
+- outcome;
+- arquivos alterados;
+- testes executados;
+- assumptions;
+- risks;
+- follow-ups.
+
+Nunca faça merge/commit cego do trabalho de um subagente. Separe commits por ticket e revise contra fixed points claros.
+
+Especializações úteis nas próximas fases:
+
+- Auth/Security para 04.
+- Domain/Application + Persistence/API para 05–12.
+- Frontend/Design System para 06–07 e features seguintes.
+- QA/A11y/NFR independente nos tickets HIGH e no M8.
+
+## Riscos e checkpoints conhecidos
+
+- GitHub Actions foi validado por gates locais, mas ainda não rodou em infraestrutura GitHub real.
+- Railway, Sentry, OAuth Google, email transacional, Google Maps, OpenRouter, DNS e restore environment exigirão provisioning humano; nenhum deles deve receber credencial fabricada.
+- A migration atual é apenas fundação técnica. Não há tabela de produto ainda.
+- O branch PostgreSQL real de upgrade N−1 só executará predecessor → full quando existir a segunda migration. Ao criá-la, confirme que o harness realmente entra nesse branch.
+- Remova o override `deepmerge-ts@8.0.1` quando o Prisma adotar versão corrigida compatível e revalide audit/generate/migrations.
+- O Sentry client é lazy. Erros ocorridos antes do chunk carregar podem não ser capturados; observabilidade não pode tornar o core Trip indisponível.
+- Não há axe/Playwright multi-browser instalado neste ponto. O ticket 32 exige a matriz final completa, mesmo que o ticket 03 seja aceito com evidência atual.
+
+## Prompt de retomada para outro agente
+
+Copie o bloco abaixo como instrução inicial, além de apontar para este arquivo:
+
+```text
+Retome a missão AMBLA One-Shot no repositório
+/Users/aidcrusadergabrielarantes/Documents/Fontes/ambla,
+branch feat/mvp-one-shot.
+
+Leia integralmente AGENTS.md, CONTEXT.md e
+docs/agents/ONE_SHOT_HANDOFF.md. Não confunda gates verdes com ticket Done.
+
+Primeiro, reexecute o code-review paralelo Standards + Spec do ticket 02,
+confirmando a resolução dos findings registrados no handoff. Depois execute a
+revisão paralela Standards + Spec do ticket 03, incluindo o seam de CSS/package
+exports e a evidência real de acessibilidade. Corrija findings TDD-first, rode
+todos os gates, marque 02/03 como done e atualize a ready frontier somente se as
+revisões estiverem limpas. Em seguida implemente o ticket 04 blockers-first,
+seguindo a cadeia obrigatória, sem password auth e sem inventar credenciais.
+
+Continue ticket a ticket até M8/Closed Alpha, mantendo commits auditáveis,
+revisão independente e tracker atualizado. Pare apenas o ticket afetado por
+contradição canônica, risco de autorização/privacy ou dependência realmente
+humana; continue todo trabalho independente seguro.
+```
+
+## Critério final da missão
+
+A missão não termina quando uma tela renderiza nem quando M0 fecha. Ela termina somente quando os tickets 01–35 estão implementados, revisados, com findings resolvidos, tracker atualizado e o ticket 35 comprova todos os gates Closed Alpha aplicáveis.
