@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  ConfigValidationError,
+  parseApiConfig,
+  parseWebConfig,
+  parseWorkerConfig,
+} from "./index.js";
+
+const databaseUrl = "postgresql://ambla:local-only@localhost:5432/ambla_test";
+
+describe("runtime configuration", () => {
+  it("parses API defaults and optional provider credentials without requiring them", () => {
+    expect(parseApiConfig({ DATABASE_URL: databaseUrl })).toEqual(
+      expect.objectContaining({
+        databaseUrl,
+        host: "0.0.0.0",
+        nodeEnv: "development",
+        port: 3001,
+        sentryDsn: undefined,
+      }),
+    );
+  });
+
+  it("parses worker limits and feature gates as typed values", () => {
+    expect(
+      parseWorkerConfig({
+        DATABASE_URL: databaseUrl,
+        ENABLE_AMBLA_COMPLEX: "true",
+        WORKER_CONCURRENCY: "4",
+      }),
+    ).toEqual(
+      expect.objectContaining({
+        databaseUrl,
+        enableAmblaComplex: true,
+        workerConcurrency: 4,
+      }),
+    );
+  });
+
+  it("keeps the web contract limited to public variables", () => {
+    const config = parseWebConfig({ NEXT_PUBLIC_API_URL: "http://localhost:3001" });
+
+    expect(config).toEqual({
+      apiUrl: "http://localhost:3001/",
+      googleMapsBrowserKey: undefined,
+      sentryDsn: undefined,
+    });
+    expect(config).not.toHaveProperty("databaseUrl");
+  });
+
+  it("fails required API configuration with variable names but never values", () => {
+    const secretValue = "mysql://admin:do-not-leak@localhost/not-valid";
+
+    expect.assertions(4);
+    try {
+      parseApiConfig({ DATABASE_URL: secretValue, PORT: "not-a-port" });
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConfigValidationError);
+      expect(String(error)).toContain("DATABASE_URL");
+      expect(String(error)).toContain("PORT");
+      expect(String(error)).not.toContain(secretValue);
+    }
+  });
+
+  it("rejects incomplete credential pairs without echoing credentials", () => {
+    const clientId = "private-client-id";
+
+    expect(() => parseApiConfig({ DATABASE_URL: databaseUrl, GOOGLE_CLIENT_ID: clientId })).toThrow(
+      /GOOGLE_CLIENT_SECRET/,
+    );
+    try {
+      parseApiConfig({ DATABASE_URL: databaseUrl, GOOGLE_CLIENT_ID: clientId });
+    } catch (error) {
+      expect(String(error)).not.toContain(clientId);
+    }
+  });
+});

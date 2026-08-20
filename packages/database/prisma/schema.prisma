@@ -1,0 +1,19 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+  runtime      = "nodejs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Technical marker proving that migrations reconstructed this database.
+/// Product/domain tables are introduced only by their vertical slices.
+model SchemaMetadata {
+  id            Int      @id @default(1) @db.SmallInt
+  initializedAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("_ambla_schema_metadata")
+}

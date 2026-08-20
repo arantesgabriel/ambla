@@ -5,8 +5,12 @@
   "type": "module",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
+      "types": "./src/index.ts",
       "default": "./dist/index.js"
+    },
+    "./observability": {
+      "types": "./src/observability.ts",
+      "default": "./dist/observability.js"
     }
   },
   "scripts": {
@@ -15,5 +19,10 @@
     "test": "vitest run --passWithNoTests",
     "test:integration": "vitest run --passWithNoTests",
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@sentry/node": "^10.70.0",
+    "pino": "^10.3.1",
+    "zod": "^4.4.3"
   }
 }

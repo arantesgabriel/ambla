@@ -6,6 +6,7 @@ AMBLA is a Collaborative Travel Companion: **Travel better, not faster.**
 
 - Node.js 24
 - Corepack with pnpm 11.19.0
+- Docker for local PostgreSQL 18 and database integration tests
 
 ## Workspace
 
@@ -28,6 +29,54 @@ packages/
 
 Install once with `corepack enable && pnpm install`. The pinned lockfile is authoritative in CI.
 
+## Configuration
+
+Copy `.env.example` to `.env` and keep real credentials only in the untracked `.env` file or the
+deployment secret store. Runtime contracts live in `@ambla/config` and fail startup with variable
+names and a `.env.example` pointer; validation errors never echo secret values.
+
+- API and worker require `DATABASE_URL`.
+- Web requires `NEXT_PUBLIC_API_URL`; only `NEXT_PUBLIC_*` values may cross the browser boundary.
+- Google, OpenRouter, and Sentry credentials are optional at this milestone. Missing optional
+  credentials disable their capability and never make database readiness fail.
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` must be configured together.
+- Feature gates, provider budget, worker concurrency, ports, and log levels are parsed into typed
+  values rather than read ad hoc from `process.env`.
+
+## PostgreSQL and migrations
+
+Start the local PostgreSQL 18 service, apply migrations, then start the runtimes:
+
+```text
+docker compose up -d postgres
+pnpm db:migrate:deploy
+pnpm dev
+```
+
+`apps/api` is the only migration owner. The root migration command delegates to its
+`db:migrate:deploy` script, which runs Prisma Migrate against `packages/database`. Do not use
+`prisma db push` for shared or production databases. Prisma Client generation runs after install.
+
+The initial migration creates only a technical schema marker; product tables arrive incrementally
+with their vertical feature slices.
+
+## Runtimes
+
+- Web: `pnpm --filter @ambla/web dev` (default `http://localhost:3000`)
+- API: `pnpm --filter @ambla/api dev` (default `http://localhost:3001`)
+- Worker: `pnpm --filter @ambla/worker dev`
+
+The API exposes:
+
+- `GET /health/live`: process liveness only; it does not touch PostgreSQL or providers.
+- `GET /health/ready`: PostgreSQL readiness; returns `503` when the database cannot answer.
+
+Google/OpenRouter are intentionally excluded from readiness. API requests receive a safe
+`x-request-id`; worker logging supports `jobId`/`operationId`. Structured logs redact auth/share/
+guest/magic-link tokens, booking confirmation codes, payment data, precise location, and private AI
+prompt/output fields. Sentry initialization is no-op-safe without a DSN and uses the same sensitive
+field scrubber when enabled.
+
 ## Commands
 
 ```text
@@ -36,11 +85,24 @@ pnpm lint                lint every workspace
 pnpm typecheck           strict TypeScript checks
 pnpm test                unit and tooling smoke tests
 pnpm test:integration    integration tests
+pnpm db:migrate:deploy   deploy Prisma migrations (API-owned)
 pnpm build               build web, API, worker, and packages
 pnpm check:architecture  enforce the framework-independent Domain boundary
 pnpm scan:secrets        scan the checkout for credential signatures
 pnpm scan:dependencies   fail on high/critical dependency advisories
-pnpm verify              run the local, network-independent PR correctness gates
+pnpm verify              run local PR correctness gates (Docker required)
 ```
 
 `pnpm scan:dependencies` queries the package advisory registry and is therefore kept separate from the network-independent `pnpm verify` aggregate command. GitHub Actions runs both.
+
+Database integration tests use an isolated `postgres:18-alpine` Testcontainers instance by default,
+apply all migrations to an empty database, re-run deployment as the previous-schema upgrade harness,
+and exercise Prisma readiness. Docker must be available. CI or local operators may instead set
+`TEST_DATABASE_URL` to a disposable PostgreSQL 18 database whose database name includes `test`;
+the guard rejects other names.
+
+## Documentation
+
+Start with `CONTEXT.md`. Root contracts route product, domain, architecture, design, integrations,
+NFR, and implementation questions to their detailed canonical documents under `docs/`. Local issue
+state and implementation specs live under `.scratch/` and do not supersede canonical documentation.

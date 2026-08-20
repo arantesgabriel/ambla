@@ -1,2 +1,288 @@
-/** Typed runtime configuration is introduced by its dedicated M0 ticket. */
-export {};
+import { z } from "zod";
+
+export type RuntimeEnvironment = Record<string, string | undefined>;
+
+export const REDACTED_LOG_VALUE = "[Redacted]";
+export const SENSITIVE_LOG_PATHS = [
+  "authorization",
+  "cookie",
+  "token",
+  "shareToken",
+  "guestSessionToken",
+  "magicLinkToken",
+  "bookingConfirmationCode",
+  "paymentData",
+  "latitude",
+  "longitude",
+  "prompt",
+  "output",
+  "response",
+  "*.token",
+  "*.shareToken",
+  "*.guestSessionToken",
+  "*.magicLinkToken",
+  "*.bookingConfirmationCode",
+  "*.paymentData",
+  "*.latitude",
+  "*.longitude",
+  "*.prompt",
+  "*.output",
+  "*.response",
+  "req.headers.authorization",
+  "req.headers.cookie",
+  "req.headers['x-share-token']",
+  "req.query.token",
+  "req.query.shareToken",
+  "req.body.token",
+  "req.body.shareToken",
+  "req.body.guestSessionToken",
+  "req.body.magicLinkToken",
+  "req.body.bookingConfirmationCode",
+  "req.body.paymentData",
+  "req.body.latitude",
+  "req.body.longitude",
+  "req.body.prompt",
+  "req.body.output",
+  "req.body.response",
+] as const;
+
+const sensitiveTelemetryKey =
+  /authorization|cookie|token|secret|confirmation|payment|latitude|longitude|prompt|output|response/i;
+
+export function scrubSensitiveTelemetry(value: unknown, seen = new WeakSet<object>()): unknown {
+  if (!value || typeof value !== "object") {
+    return value;
+  }
+  if (seen.has(value)) {
+    return undefined;
+  }
+  seen.add(value);
+
+  if (Array.isArray(value)) {
+    return value.map((item) => scrubSensitiveTelemetry(item, seen));
+  }
+
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [
+      key,
+      sensitiveTelemetryKey.test(key) ? REDACTED_LOG_VALUE : scrubSensitiveTelemetry(item, seen),
+    ]),
+  );
+}
+
+const optionalString = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  z.string().min(1).optional(),
+);
+const optionalUrl = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  z.url().optional(),
+);
+const booleanFromEnvironment = z
+  .enum(["true", "false"])
+  .default("false")
+  .transform((value) => value === "true");
+const logLevel = z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]);
+const positiveInteger = z.coerce.number().int().positive();
+const databaseUrl = z
+  .string()
+  .min(1)
+  .superRefine((value, context) => {
+    try {
+      const protocol = new URL(value).protocol;
+      if (protocol !== "postgresql:" && protocol !== "postgres:") {
+        context.addIssue({ code: "custom", message: "must use the PostgreSQL protocol" });
+      }
+    } catch {
+      context.addIssue({ code: "custom", message: "must be a valid PostgreSQL URL" });
+    }
+  });
+const optionalMoney = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  z
+    .string()
+    .regex(/^\d+(?:\.\d{1,2})?$/, "must be a non-negative decimal amount")
+    .optional(),
+);
+
+const commonServerEnvironment = {
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  LOG_LEVEL: logLevel.default("info"),
+  SENTRY_DSN: optionalUrl,
+  SENTRY_ENVIRONMENT: optionalString,
+} as const;
+
+const featureEnvironment = {
+  ENABLE_AMBLA_COMPLEX: booleanFromEnvironment,
+  ENABLE_SMART_STOP_ENRICHMENT: booleanFromEnvironment,
+  ENABLE_WEATHER_ENRICHMENT: booleanFromEnvironment,
+  ENABLE_FUEL_PRICE_ENRICHMENT: booleanFromEnvironment,
+} as const;
+
+const providerEnvironment = {
+  GOOGLE_CLIENT_ID: optionalString,
+  GOOGLE_CLIENT_SECRET: optionalString,
+  GOOGLE_MAPS_SERVER_KEY: optionalString,
+  OPENROUTER_API_KEY: optionalString,
+  MONTHLY_PROVIDER_BUDGET_USD: optionalMoney,
+} as const;
+
+const apiEnvironmentSchema = z
+  .object({
+    ...commonServerEnvironment,
+    ...featureEnvironment,
+    ...providerEnvironment,
+    DATABASE_URL: databaseUrl,
+    HOST: z.string().min(1).default("0.0.0.0"),
+    PORT: positiveInteger.max(65_535).default(3001),
+    AUTH_SECRET: optionalString,
+    CORS_ORIGINS: optionalString,
+  })
+  .superRefine((environment, context) => {
+    const hasGoogleClientId = Boolean(environment.GOOGLE_CLIENT_ID);
+    const hasGoogleClientSecret = Boolean(environment.GOOGLE_CLIENT_SECRET);
+    if (hasGoogleClientId !== hasGoogleClientSecret) {
+      context.addIssue({
+        code: "custom",
+        message: "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be configured together",
+        path: [hasGoogleClientId ? "GOOGLE_CLIENT_SECRET" : "GOOGLE_CLIENT_ID"],
+      });
+    }
+  });
+
+const workerEnvironmentSchema = z.object({
+  ...commonServerEnvironment,
+  ...featureEnvironment,
+  ...providerEnvironment,
+  DATABASE_URL: databaseUrl,
+  WORKER_CONCURRENCY: positiveInteger.max(32).default(2),
+});
+
+const webEnvironmentSchema = z.object({
+  NEXT_PUBLIC_API_URL: z.url().transform((value) => new URL(value).toString()),
+  NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY: optionalString,
+  NEXT_PUBLIC_SENTRY_DSN: optionalUrl,
+});
+
+export class ConfigValidationError extends Error {
+  public readonly variables: readonly string[];
+
+  public constructor(variables: readonly string[]) {
+    super(`Invalid runtime configuration: ${variables.join(", ")}. Check .env.example.`);
+    this.name = "ConfigValidationError";
+    this.variables = variables;
+  }
+}
+
+function parseEnvironment<T>(schema: z.ZodType<T>, environment: RuntimeEnvironment): T {
+  const result = schema.safeParse(environment);
+  if (result.success) {
+    return result.data;
+  }
+
+  const variables = [
+    ...new Set(
+      result.error.issues.map((issue) =>
+        issue.path.length > 0 ? String(issue.path[0]) : "environment",
+      ),
+    ),
+  ].sort();
+  throw new ConfigValidationError(variables);
+}
+
+export interface ApiConfig {
+  readonly authSecret: string | undefined;
+  readonly corsOrigins: readonly string[];
+  readonly databaseUrl: string;
+  readonly enableAmblaComplex: boolean;
+  readonly enableFuelPriceEnrichment: boolean;
+  readonly enableSmartStopEnrichment: boolean;
+  readonly enableWeatherEnrichment: boolean;
+  readonly googleClientId: string | undefined;
+  readonly googleClientSecret: string | undefined;
+  readonly googleMapsServerKey: string | undefined;
+  readonly host: string;
+  readonly logLevel: z.infer<typeof logLevel>;
+  readonly monthlyProviderBudgetUsd: string | undefined;
+  readonly nodeEnv: "development" | "test" | "production";
+  readonly openRouterApiKey: string | undefined;
+  readonly port: number;
+  readonly sentryDsn: string | undefined;
+  readonly sentryEnvironment: string | undefined;
+}
+
+export function parseApiConfig(environment: RuntimeEnvironment): ApiConfig {
+  const parsed = parseEnvironment(apiEnvironmentSchema, environment) as z.infer<
+    typeof apiEnvironmentSchema
+  >;
+  return {
+    authSecret: parsed.AUTH_SECRET,
+    corsOrigins: parsed.CORS_ORIGINS?.split(",").map((origin) => origin.trim()) ?? [],
+    databaseUrl: parsed.DATABASE_URL,
+    enableAmblaComplex: parsed.ENABLE_AMBLA_COMPLEX,
+    enableFuelPriceEnrichment: parsed.ENABLE_FUEL_PRICE_ENRICHMENT,
+    enableSmartStopEnrichment: parsed.ENABLE_SMART_STOP_ENRICHMENT,
+    enableWeatherEnrichment: parsed.ENABLE_WEATHER_ENRICHMENT,
+    googleClientId: parsed.GOOGLE_CLIENT_ID,
+    googleClientSecret: parsed.GOOGLE_CLIENT_SECRET,
+    googleMapsServerKey: parsed.GOOGLE_MAPS_SERVER_KEY,
+    host: parsed.HOST,
+    logLevel: parsed.LOG_LEVEL,
+    monthlyProviderBudgetUsd: parsed.MONTHLY_PROVIDER_BUDGET_USD,
+    nodeEnv: parsed.NODE_ENV,
+    openRouterApiKey: parsed.OPENROUTER_API_KEY,
+    port: parsed.PORT,
+    sentryDsn: parsed.SENTRY_DSN,
+    sentryEnvironment: parsed.SENTRY_ENVIRONMENT,
+  };
+}
+
+export interface WorkerConfig {
+  readonly databaseUrl: string;
+  readonly enableAmblaComplex: boolean;
+  readonly enableFuelPriceEnrichment: boolean;
+  readonly enableSmartStopEnrichment: boolean;
+  readonly enableWeatherEnrichment: boolean;
+  readonly googleMapsServerKey: string | undefined;
+  readonly logLevel: z.infer<typeof logLevel>;
+  readonly monthlyProviderBudgetUsd: string | undefined;
+  readonly nodeEnv: "development" | "test" | "production";
+  readonly openRouterApiKey: string | undefined;
+  readonly sentryDsn: string | undefined;
+  readonly sentryEnvironment: string | undefined;
+  readonly workerConcurrency: number;
+}
+
+export function parseWorkerConfig(environment: RuntimeEnvironment): WorkerConfig {
+  const parsed = parseEnvironment(workerEnvironmentSchema, environment);
+  return {
+    databaseUrl: parsed.DATABASE_URL,
+    enableAmblaComplex: parsed.ENABLE_AMBLA_COMPLEX,
+    enableFuelPriceEnrichment: parsed.ENABLE_FUEL_PRICE_ENRICHMENT,
+    enableSmartStopEnrichment: parsed.ENABLE_SMART_STOP_ENRICHMENT,
+    enableWeatherEnrichment: parsed.ENABLE_WEATHER_ENRICHMENT,
+    googleMapsServerKey: parsed.GOOGLE_MAPS_SERVER_KEY,
+    logLevel: parsed.LOG_LEVEL,
+    monthlyProviderBudgetUsd: parsed.MONTHLY_PROVIDER_BUDGET_USD,
+    nodeEnv: parsed.NODE_ENV,
+    openRouterApiKey: parsed.OPENROUTER_API_KEY,
+    sentryDsn: parsed.SENTRY_DSN,
+    sentryEnvironment: parsed.SENTRY_ENVIRONMENT,
+    workerConcurrency: parsed.WORKER_CONCURRENCY,
+  };
+}
+
+export interface WebConfig {
+  readonly apiUrl: string;
+  readonly googleMapsBrowserKey: string | undefined;
+  readonly sentryDsn: string | undefined;
+}
+
+export function parseWebConfig(environment: RuntimeEnvironment): WebConfig {
+  const parsed = parseEnvironment(webEnvironmentSchema, environment);
+  return {
+    apiUrl: parsed.NEXT_PUBLIC_API_URL,
+    googleMapsBrowserKey: parsed.NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY,
+    sentryDsn: parsed.NEXT_PUBLIC_SENTRY_DSN,
+  };
+}

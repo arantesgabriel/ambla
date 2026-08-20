@@ -11,9 +11,12 @@
   "scripts": {
     "build": "turbo run build",
     "check:architecture": "node --test tooling/architecture/check-domain-imports.test.mjs && node tooling/architecture/check-domain-imports.mjs packages/domain",
-    "dev": "turbo run dev --parallel",
+    "dev": "node --env-file-if-exists=.env --run dev:workspace",
+    "dev:workspace": "turbo run dev --parallel",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "postinstall": "pnpm --filter @ambla/database db:generate",
+    "db:migrate:deploy": "pnpm --filter @ambla/api db:migrate:deploy",
     "lint": "eslint eslint.config.mjs tooling && turbo run lint",
     "scan": "pnpm scan:secrets && pnpm scan:dependencies",
     "scan:dependencies": "pnpm audit --audit-level high",

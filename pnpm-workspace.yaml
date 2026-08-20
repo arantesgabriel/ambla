@@ -2,6 +2,14 @@ packages:
   - apps/*
   - packages/*
 
+overrides:
+  deepmerge-ts: 8.0.1
+
 allowBuilds:
+  "@prisma/engines": true
+  cpu-features: false
   esbuild: true
+  prisma: true
+  protobufjs: true
   sharp: true
+  ssh2: false

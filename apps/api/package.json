@@ -5,17 +5,21 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "dev": "tsx watch src/server.ts",
+    "db:migrate:deploy": "prisma migrate deploy --config ../../packages/database/prisma.config.ts",
+    "dev": "node --env-file-if-exists=../../.env --watch --import tsx src/server.ts",
     "lint": "eslint .",
-    "start": "node dist/server.js",
+    "start": "node --env-file-if-exists=../../.env dist/server.js",
     "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts'",
     "test:integration": "vitest run src/app.integration.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@ambla/config": "workspace:*",
+    "@ambla/database": "workspace:*",
     "fastify": "^5.6.1"
   },
   "devDependencies": {
+    "prisma": "^7.9.1",
     "tsx": "^4.20.6"
   }
 }

@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ambla
+      POSTGRES_PASSWORD: ambla-local-only
+      POSTGRES_USER: ambla
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ambla -d ambla"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    ports:
+      - "5432:5432"
+    volumes:
+      - ambla-postgres:/var/lib/postgresql/data
+
+volumes:
+  ambla-postgres:

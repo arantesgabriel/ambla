@@ -1,6 +1,6 @@
 # 02 — Run typed services against real PostgreSQL with health and observability
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 ## Milestone
 
@@ -62,4 +62,3 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
-
