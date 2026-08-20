@@ -1,6 +1,6 @@
 # 01 — Bootstrap the reproducible AMBLA monorepo and correctness gate
 
-**Status:** claimed
+**Status:** done
 
 ## Milestone
 
@@ -61,3 +61,9 @@ MEDIUM
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+- Implemented in `32f9a9c`; review findings resolved in `06523d8`.
+- Gates: `pnpm verify`, `pnpm scan:dependencies`, frozen offline install, formatting, 12 workspace smoke tests, Fastify integration, 3 architecture tests including cross-package relative import rejection, 11 workspace builds.
+- Two-axis code review rerun after fixes: 0 Standards findings, 0 Spec findings.

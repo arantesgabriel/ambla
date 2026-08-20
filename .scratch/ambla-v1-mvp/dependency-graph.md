@@ -26,11 +26,12 @@
 | M7 | 27–29 | Versioned Road Journey and controlled Smart Stops |
 | M8 | 30–35 | Security/privacy, resilience/cost, quality, operations, recovery, final audit |
 
-## Initial ready frontier
+## Current ready frontier
 
-1. `01-bootstrap-monorepo-ci.md`
+1. `02-typed-config-postgres-health.md`
+2. `03-design-foundations-shells.md`
 
-After 01, tickets 02 and 03 become independently ready and may run in parallel because their primary ownership areas are backend/platform and frontend/UI foundations.
+Ticket 01 is Done. Tickets 02 and 03 are independently ready and may run in parallel because their primary ownership areas are backend/platform and frontend/UI foundations.
 
 ## Critical spine
 
