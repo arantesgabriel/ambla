@@ -4,38 +4,23 @@ import { Home, Plus, Route } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link as AriaLink } from "react-aria-components";
 
-import importedStyles from "./shells.module.css";
+import styles from "./shells.module.css";
 
-const styles = importedStyles as unknown as Record<
-  | "desktopNavLink"
-  | "desktopNavList"
-  | "desktopNavigation"
-  | "desktopNewTrip"
-  | "desktopWordmark"
-  | "focusHeader"
-  | "focusMain"
-  | "focusShell"
-  | "focusTitle"
-  | "globalMain"
-  | "globalShell"
-  | "mobileHeader"
-  | "mobileNavLink"
-  | "mobileNavigation"
-  | "mobileNewTrip"
-  | "skipLink"
-  | "tripActions"
-  | "tripContent"
-  | "tripContext"
-  | "tripHeader"
-  | "tripIdentity"
-  | "tripName"
-  | "tripNavLink"
-  | "tripNavigation"
-  | "tripNavigationInner"
-  | "tripShell"
-  | "wordmark",
-  string
->;
+interface SkipLinkProps {
+  targetId: string;
+}
+
+function SkipLink({ targetId }: SkipLinkProps) {
+  function focusTarget() {
+    document.getElementById(targetId)?.focus();
+  }
+
+  return (
+    <a className={styles.skipLink} href={`#${targetId}`} onClick={focusTarget}>
+      Skip to main content
+    </a>
+  );
+}
 
 export type GlobalDestination = "home" | "trips";
 
@@ -96,9 +81,7 @@ function GlobalNavigation({ activeGlobal, mode }: GlobalNavigationProps) {
 export function GlobalShell({ activeGlobal, children, headerActions }: GlobalShellProps) {
   return (
     <div className={styles.globalShell}>
-      <a className={styles.skipLink} href="#main-content">
-        Skip to main content
-      </a>
+      <SkipLink targetId="main-content" />
       <GlobalNavigation activeGlobal={activeGlobal} mode="desktop" />
       <div>
         <header className={styles.mobileHeader}>
@@ -181,16 +164,21 @@ export interface FocusShellProps {
 export function FocusShell({ children, title }: FocusShellProps) {
   return (
     <div className={styles.focusShell}>
-      <a className={styles.skipLink} href="#focus-content">
-        Skip to main content
-      </a>
+      <SkipLink targetId="focus-content" />
       <header className={styles.focusHeader}>
         <a className={styles.wordmark} href="/">
           ambla
         </a>
       </header>
-      <main className={styles.focusMain} id="focus-content" tabIndex={-1}>
-        <h1 className={styles.focusTitle}>{title}</h1>
+      <main
+        aria-labelledby="focus-title"
+        className={styles.focusMain}
+        id="focus-content"
+        tabIndex={-1}
+      >
+        <h1 className={styles.focusTitle} id="focus-title">
+          {title}
+        </h1>
         {children}
       </main>
     </div>

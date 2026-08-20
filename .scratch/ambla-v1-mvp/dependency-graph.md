@@ -28,10 +28,9 @@
 
 ## Current ready frontier
 
-1. `02-typed-config-postgres-health.md`
-2. `03-design-foundations-shells.md`
+1. `04-intent-value-account-auth.md`
 
-Ticket 01 is Done. Tickets 02 and 03 are independently ready and may run in parallel because their primary ownership areas are backend/platform and frontend/UI foundations.
+Tickets 01–03 are Done. M0 is closed. Ticket 04 is HIGH risk and is the next blockers-first slice.
 
 ## Critical spine
 

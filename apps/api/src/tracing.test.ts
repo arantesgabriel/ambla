@@ -88,7 +88,7 @@ describe("OTel-compatible request tracing", () => {
     ]);
   });
 
-  it("scrubs token-bearing request URLs before adding span attributes", async () => {
+  it("records only the request pathname in the OTel url.path attribute", async () => {
     const recording = recordingTracer();
     const api = buildApi({
       corsOrigins: [],
@@ -102,6 +102,6 @@ describe("OTel-compatible request tracing", () => {
     await api.close();
 
     expect(JSON.stringify(recording.spans)).not.toContain("SPAN-URL-SECRET");
-    expect(JSON.stringify(recording.spans)).toContain("[Redacted]");
+    expect(recording.spans[0]?.attributes["url.path"]).toBe("/health/live");
   });
 });

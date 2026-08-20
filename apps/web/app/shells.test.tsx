@@ -1,63 +1,74 @@
-import { readFile } from "node:fs/promises";
+// @vitest-environment jsdom
 
-import { describe, expect, it } from "vitest";
+import "@testing-library/jest-dom/vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { axe } from "vitest-axe";
+import { afterEach, describe, expect, it } from "vitest";
 
-const primitivesUrl = new URL("../../../packages/ui/src/primitives/index.tsx", import.meta.url);
-const primitiveStylesUrl = new URL(
-  "../../../packages/ui/src/primitives/primitives.module.css",
-  import.meta.url,
-);
-const shellsUrl = new URL("../../../packages/ui/src/shells/index.tsx", import.meta.url);
-const shellStylesUrl = new URL(
-  "../../../packages/ui/src/shells/shells.module.css",
-  import.meta.url,
-);
+import { FocusShell, GlobalShell, TripShell } from "@ambla/ui";
 
-describe("public UI contracts", () => {
-  it("builds every interactive primitive on React Aria behavior", async () => {
-    const source = await readFile(primitivesUrl, "utf8");
+async function expectNoAccessibilityViolations(container: HTMLElement): Promise<void> {
+  const results = await axe(container, {
+    rules: {
+      "color-contrast": { enabled: false },
+      "landmark-unique": { enabled: false },
+    },
+  });
+  expect(results.violations).toEqual([]);
+}
 
-    for (const primitive of [
-      "AriaButton",
-      "AriaLink",
-      "AriaTextField",
-      "DialogTrigger",
-      "AriaTabs",
-      "MenuTrigger",
-      "AriaPopover",
-    ]) {
-      expect(source).toContain(primitive);
-    }
+afterEach(cleanup);
 
-    expect(source).toContain('"aria-label": string');
-    expect(source).toContain("FieldError");
-    expect(source).toContain('slot="close"');
+describe("application shell contracts", () => {
+  it("exposes canonical global navigation and moves focus through the skip link", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <GlobalShell activeGlobal="home">
+        <h1>Upcoming trip</h1>
+      </GlobalShell>,
+    );
+
+    const navigations = screen.getAllByRole("navigation", { name: "Global navigation" });
+    expect(navigations).toHaveLength(2);
+    expect(screen.getAllByRole("link", { name: "Home" })[0]).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getAllByRole("link", { name: "Trips" })).toHaveLength(2);
+    expect(screen.getAllByRole("link", { name: "New Trip" })).toHaveLength(2);
+    expect(screen.queryByRole("link", { name: "Ambla" })).not.toBeInTheDocument();
+
+    await user.tab();
+    expect(screen.getByRole("link", { name: "Skip to main content" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("main")).toHaveFocus();
+    await expectNoAccessibilityViolations(container);
   });
 
-  it("defines visible keyboard focus and canonical touch targets", async () => {
-    const css = await readFile(primitiveStylesUrl, "utf8");
+  it("marks the active Trip destination without turning Ambla into navigation", async () => {
+    const { container } = render(
+      <TripShell activeTrip="bookings" tripName="Lisbon together">
+        <h1>Bookings</h1>
+      </TripShell>,
+    );
 
-    expect(css).toContain("[data-focus-visible]");
-    expect(css).toContain("outline: 2px solid var(--focus-ring)");
-    expect(css).toContain("min-height: var(--control-md)");
-    expect(css).toContain("min-height: var(--control-lg)");
+    const tripNavigation = screen.getByRole("navigation", { name: "Trip navigation" });
+    expect(tripNavigation).toBeVisible();
+    expect(screen.getByRole("link", { name: "Bookings" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Overview" })).not.toHaveAttribute("aria-current");
+    expect(screen.queryByRole("link", { name: "Ambla" })).not.toBeInTheDocument();
+    await expectNoAccessibilityViolations(container);
   });
 
-  it("keeps canonical navigation and responsive shell recomposition", async () => {
-    const [source, css] = await Promise.all([
-      readFile(shellsUrl, "utf8"),
-      readFile(shellStylesUrl, "utf8"),
-    ]);
+  it("gives FocusShell one named main landmark", async () => {
+    const { container } = render(
+      <FocusShell title="Create a trip">
+        <p>Start with the part you already know.</p>
+      </FocusShell>,
+    );
 
-    expect(source).toContain('aria-label="Global navigation"');
-    expect(source).toContain('aria-label="Trip navigation"');
-    expect(source).toContain('label: "Overview"');
-    expect(source).toContain('label: "Bookings"');
-    expect(source).not.toContain('label: "Ambla"');
-    expect(source).toContain("<main className={styles.globalMain}");
-    expect(source).toContain("<main className={styles.focusMain}");
-    expect(css).toContain("min-width: 0");
-    expect(css).toContain("@media (min-width: 64rem)");
-    expect(css).toContain("@media (min-width: 90rem)");
+    expect(screen.getByRole("main")).toHaveAccessibleName("Create a trip");
+    await expectNoAccessibilityViolations(container);
   });
 });

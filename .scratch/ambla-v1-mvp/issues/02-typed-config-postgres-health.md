@@ -1,6 +1,6 @@
 # 02 — Run typed services against real PostgreSQL with health and observability
 
-**Status:** claimed
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ Empty-DB reconstruction, previous-schema upgrade harness, redacted logs, gracefu
 
 ## Acceptance criteria
 
-- [ ] Invalid required config fails startup with a safe actionable error.
-- [ ] Live reports process health; ready reports database readiness without depending on Google/OpenRouter.
-- [ ] Migrations reconstruct an empty real PostgreSQL database and integration tests connect to it.
-- [ ] Logs carry request/job correlation without prohibited sensitive fields.
+- [x] Invalid required config fails startup with a safe actionable error.
+- [x] Live reports process health; ready reports database readiness without depending on Google/OpenRouter.
+- [x] Migrations reconstruct an empty real PostgreSQL database and integration tests connect to it.
+- [x] Logs carry request/job correlation without prohibited sensitive fields.
 
 ## Tests
 
@@ -62,3 +62,12 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+Closed after reaudit of `93abfbd` + `58f0dbb` and a follow-up OTel fix.
+
+- Spec review: no blocking gaps. First-review findings (CORS, bounded readiness, Prisma URL, Web config, Pino redaction, Sentry scrub, OTel seam, Web Sentry, N−1 harness) remain resolved.
+- Standards review: `url.path` now records pathname only and omits query strings. Unused `startRuntimeSpan` helper removed.
+- Residual non-blocking: `apps/api/src/observability.ts` still re-exports config; PostgreSQL URL validation still exists in both config and Prisma environment. Consolidate later if they diverge.
+- Evidence: `pnpm verify` (lint, typecheck, unit, PostgreSQL 18 Testcontainers, API integration, architecture, secret scan) green; `pnpm scan:dependencies` reported no known high vulnerabilities.

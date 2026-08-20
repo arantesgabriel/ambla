@@ -8,6 +8,7 @@ parseWebConfig(process.env);
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  transpilePackages: ["@ambla/ui"],
 };
 
 export default nextConfig;

@@ -1,8 +1,10 @@
 {
   "extends": "../../tsconfig.node.json",
   "compilerOptions": {
+    "allowArbitraryExtensions": true,
     "jsx": "react-jsx",
-    "noUncheckedIndexedAccess": false,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
     "outDir": "dist",
     "rootDir": "src"
   },

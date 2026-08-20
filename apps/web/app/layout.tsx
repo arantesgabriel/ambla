@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-import "../../../packages/ui/src/foundations/foundations.css";
+import "@ambla/ui/foundations.css";
 import "./styles.css";
 
 export const metadata: Metadata = {

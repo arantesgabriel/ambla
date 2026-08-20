@@ -1,28 +1,6 @@
 import type { CSSProperties, ElementType, ReactNode } from "react";
 
-import importedStyles from "./layout.module.css";
-
-const styles = importedStyles as unknown as Record<
-  | "alignCenter"
-  | "alignEnd"
-  | "alignStart"
-  | "container"
-  | "gap1"
-  | "gap2"
-  | "gap3"
-  | "gap4"
-  | "gap6"
-  | "gap8"
-  | "inline"
-  | "justifyBetween"
-  | "justifyCenter"
-  | "justifyEnd"
-  | "justifyStart"
-  | "readable"
-  | "stack"
-  | "workspace",
-  string
->;
+import styles from "./layout.module.css";
 
 function classes(...values: Array<string | undefined | false>): string {
   return values.filter(Boolean).join(" ");

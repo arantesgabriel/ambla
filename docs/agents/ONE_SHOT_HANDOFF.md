@@ -13,13 +13,11 @@ A missão One-Shot foi preparada, especificada e decomposta em 35 tickets. O mon
 
 Estado real:
 
-- Ticket 01 está concluído, revisado e marcado como `done`.
-- Tickets 02 e 03 estão implementados e passam os gates integrados, mas permanecem `claimed` porque ainda faltam gates formais de revisão.
-- O primeiro code review do ticket 02 encontrou gaps materiais; todos foram corrigidos e testados.
-- A reauditoria final do ticket 02 foi iniciada, mas interrompida quando este handoff foi solicitado. Ela deve ser refeita.
-- O ticket 03 ainda precisa da revisão paralela Standards + Spec. Ele não deve ser marcado como `done` antes disso.
+- Tickets 01–03 estão `done`. M0 está fechado.
+- Ticket 02 foi reauditado; o finding OTel de `url.path` com query string foi corrigido.
+- Ticket 03 foi revisado e corrigido: testes comportamentais/axe/Chromium, seam público de `@ambla/ui` e `FormField` acessível.
 - Nenhuma feature de produto M1–M8 foi implementada. Ainda não existem autenticação, Trip persistido, TripItems, colaboração, providers, Ambla, Today ou Road Journey.
-- A próxima feature, depois de fechar formalmente M0, é o ticket 04: intent/value/account com autenticação passwordless.
+- A próxima feature é o ticket 04: intent/value/account com autenticação passwordless. Não iniciar M1 sem orientação explícita.
 
 ## Estado Git e checkpoints
 
@@ -207,53 +205,17 @@ O teste PostgreSQL real exige Docker. No sandbox, o socket Docker precisou de ex
 
 Use `CI=true` em comandos pnpm não interativos. Sem isso, o pnpm pode abortar ao reconciliar `node_modules` por falta de TTY.
 
-## O que ainda falta para fechar M0
+## M0 fechado
 
-### 1. Reauditar ticket 02
+Tickets 02 e 03 estão `done`. A ready frontier aponta para o ticket 04.
 
-Execute dois reviewers independentes em paralelo:
+Residual não bloqueante:
 
-- Standards: AGENTS/CONTEXT/Architecture/NFR/Implementation e canônicos vinculados.
-- Spec: `.scratch/ambla-v1-mvp/issues/02-typed-config-postgres-health.md` + spec pai.
+- Firefox/WebKit e VoiceOver no ticket 32.
+- Validação duplicada de `DATABASE_URL` em config/Prisma.
+- Medição dedicada do budget público 180 KB gzip no ticket 32, se o shell autenticado crescer.
 
-O ticket 02 está distribuído principalmente nos commits `93abfbd` e `58f0dbb`. O commit `9e89581`, entre eles, pertence ao ticket 03.
-
-Na revisão, inclua:
-
-- platform/backend/config/database/observability;
-- Web config e Web Sentry adicionados em `58f0dbb`;
-- manifests, lockfile, CI e docs operacionais;
-- confirmação explícita de que todos os findings do primeiro review foram resolvidos.
-
-Não revise os componentes/shells do ticket 03 como se fossem escopo do ticket 02.
-
-### 2. Revisar ticket 03
-
-Execute Standards + Spec em paralelo sobre:
-
-- `packages/ui/**`;
-- `apps/web/app/**`;
-- manifests/tsconfig relevantes;
-- integração Web config/Sentry apenas onde afetar bundle ou runtime do shell.
-
-Pontos que merecem inspeção explícita:
-
-- `apps/web/app/ui.ts` e o alias em `apps/web/tsconfig.json` fazem deep import do source de `packages/ui` porque o build tsc do package não copia CSS Modules. Confirme se esse seam respeita a arquitetura; prefira um export público profundo se precisar corrigir.
-- Os testes de shell atuais inspecionam source/CSS e foram complementados por browser smoke, mas ainda não há axe formal nem matriz Firefox/WebKit. Decida com base no ticket/canônico se isso bloqueia o ticket 03 ou se pertence ao hardening do ticket 32; documente a decisão.
-- Confirme comportamento real de teclado/nome/estado de cada primitive, não apenas presença de imports React Aria.
-- Confirme que placeholder Lisbon não é interpretado como feature de produto pronta.
-
-### 3. Resolver findings e fechar os tickets
-
-Somente se ambos os reviews estiverem sem findings bloqueantes:
-
-1. altere status de 02 e 03 de `claimed` para `done`;
-2. acrescente `## Comments` com commits, testes e decisão sobre riscos residuais;
-3. atualize `Current ready frontier` em `.scratch/ambla-v1-mvp/dependency-graph.md` para o ticket 04;
-4. rode novamente `pnpm verify`, dependency audit e format check;
-5. faça um commit de fechamento M0.
-
-Não marque 02/03 como `done` apenas porque os testes estão verdes.
+Reauditoria de 02 e 03 concluída. Findings bloqueantes corrigidos. Não iniciar M1 sem orientação explícita.
 
 ## Escopo que ainda falta: M1–M8
 
@@ -318,10 +280,8 @@ Os arquivos individuais dos tickets são autoritativos para blockers e acceptanc
 ## Próxima sequência blockers-first
 
 ```text
-reaudit 02
-→ review 03
-→ resolve findings
-→ close M0/update tracker
+M0 closed
+→ wait for human go-ahead on M1
 → 04 auth
 → 05 private Trip
 → 06 manual editor
@@ -329,7 +289,7 @@ reaudit 02
 → recalculate frontier
 ```
 
-O ticket 04 é HIGH risk e deve começar somente depois de 02 e 03 estarem formalmente `done`.
+O ticket 04 é HIGH risk. Não começar até haver autorização explícita para M1.
 
 Para o ticket 04, releia integralmente:
 

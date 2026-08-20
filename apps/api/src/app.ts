@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 
-import { scrubSensitiveTelemetry } from "@ambla/config";
 import {
   SpanStatusCode,
   getRuntimeTracer,
@@ -12,6 +11,11 @@ import cors from "@fastify/cors";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from "fastify";
 
 const safeCorrelationId = /^[A-Za-z0-9._:-]{1,128}$/;
+
+function requestPathname(url: string): string {
+  const path = url.split("?")[0] ?? "/";
+  return path.length > 0 ? path : "/";
+}
 
 export interface ReadinessProbe {
   check(correlation?: { operationId?: string; requestId?: string }): Promise<void>;
@@ -57,7 +61,7 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
         "ambla.operation.id": operationId,
         "ambla.request.id": request.id,
         "http.request.method": request.method,
-        "url.path": scrubSensitiveTelemetry(request.url) as string,
+        "url.path": requestPathname(request.url),
       },
     });
     spans.set(request, { ended: false, operationId, span });

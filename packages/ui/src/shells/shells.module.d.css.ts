@@ -1,0 +1,31 @@
+declare const styles: Readonly<{
+  desktopNavLink: string;
+  desktopNavList: string;
+  desktopNavigation: string;
+  desktopNewTrip: string;
+  desktopWordmark: string;
+  focusHeader: string;
+  focusMain: string;
+  focusShell: string;
+  focusTitle: string;
+  globalMain: string;
+  globalShell: string;
+  mobileHeader: string;
+  mobileNavLink: string;
+  mobileNavigation: string;
+  mobileNewTrip: string;
+  skipLink: string;
+  tripActions: string;
+  tripContent: string;
+  tripContext: string;
+  tripHeader: string;
+  tripIdentity: string;
+  tripName: string;
+  tripNavLink: string;
+  tripNavigation: string;
+  tripNavigationInner: string;
+  tripShell: string;
+  wordmark: string;
+}>;
+
+export default styles;

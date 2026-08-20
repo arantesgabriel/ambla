@@ -8,8 +8,9 @@
     "dev": "next dev",
     "lint": "eslint .",
     "start": "next start",
-    "test": "vitest run --passWithNoTests",
-    "test:integration": "vitest run --passWithNoTests",
+    "test": "vitest run --exclude 'e2e/**' --passWithNoTests",
+    "test:browser": "playwright test",
+    "test:integration": "vitest run --exclude 'e2e/**' --passWithNoTests && playwright test",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleAlert, CircleCheck, CircleDot, Info, TriangleAlert, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { cloneElement, isValidElement, useId, type ReactElement, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   Button as AriaButton,
@@ -31,53 +31,7 @@ import type {
   TextFieldProps as AriaTextFieldProps,
 } from "react-aria-components";
 
-import importedStyles from "./primitives.module.css";
-
-const styles = importedStyles as unknown as Record<
-  | "brandStatus"
-  | "button"
-  | "buttonLg"
-  | "closeButton"
-  | "dangerStatus"
-  | "destructive"
-  | "dialog"
-  | "dialogBody"
-  | "dialogHeader"
-  | "dialogTitle"
-  | "fieldDescription"
-  | "fieldError"
-  | "fieldInput"
-  | "fieldLabel"
-  | "formField"
-  | "iconButton"
-  | "infoStatus"
-  | "link"
-  | "linkButton"
-  | "menu"
-  | "menuItem"
-  | "modal"
-  | "modalOverlay"
-  | "neutralStatus"
-  | "popover"
-  | "popoverDialog"
-  | "popoverTitle"
-  | "primary"
-  | "requiredIndicator"
-  | "secondary"
-  | "sheet"
-  | "sheetOverlay"
-  | "statusIcon"
-  | "statusLabel"
-  | "successStatus"
-  | "tab"
-  | "tabList"
-  | "tabPanel"
-  | "tabs"
-  | "tertiary"
-  | "textField"
-  | "warningStatus",
-  string
->;
+import styles from "./primitives.module.css";
 
 function classes(...values: Array<string | undefined | false>): string {
   return values.filter(Boolean).join(" ");
@@ -115,8 +69,8 @@ export function Button({
         buttonVariantClass[variant],
         size === "large" && styles.buttonLg,
       )}
-      isDisabled={isDisabled || isPending}
-      data-pending={isPending || undefined}
+      isPending={isPending}
+      {...(isDisabled === undefined ? {} : { isDisabled })}
     >
       {children}
     </AriaButton>
@@ -165,6 +119,19 @@ export function FormField({
   isRequired = false,
   label,
 }: FormFieldProps) {
+  const generatedId = useId();
+  const descriptionId = description ? `${generatedId}-description` : undefined;
+  const errorId = error ? `${generatedId}-error` : undefined;
+  const describedBy = [descriptionId, errorId].filter(Boolean).join(" ");
+  const control = isValidElement(children)
+    ? cloneElement(children as ReactElement<Record<string, unknown>>, {
+        ...(htmlFor === undefined ? {} : { id: htmlFor }),
+        ...(isRequired ? { "aria-required": true, required: true } : {}),
+        ...(error ? { "aria-invalid": true } : {}),
+        ...(describedBy.length === 0 ? {} : { "aria-describedby": describedBy }),
+      })
+    : children;
+
   return (
     <div className={styles.formField}>
       <label className={styles.fieldLabel} htmlFor={htmlFor}>
@@ -176,9 +143,17 @@ export function FormField({
           </span>
         ) : null}
       </label>
-      {children}
-      {description ? <p className={styles.fieldDescription}>{description}</p> : null}
-      {error ? <p className={styles.fieldError}>{error}</p> : null}
+      {control}
+      {description ? (
+        <p className={styles.fieldDescription} id={descriptionId}>
+          {description}
+        </p>
+      ) : null}
+      {error ? (
+        <p className={styles.fieldError} id={errorId}>
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/node";
-import { SpanStatusCode, trace, type Attributes, type Span, type Tracer } from "@opentelemetry/api";
+import { SpanStatusCode, trace, type Span, type Tracer } from "@opentelemetry/api";
 import pino, { type DestinationStream, type Logger, type LevelWithSilent } from "pino";
 
 import { REDACTED_LOG_VALUE, SENSITIVE_LOG_PATHS, scrubSensitiveTelemetry } from "./index.js";
@@ -104,14 +104,6 @@ export type RuntimeTracer = Pick<Tracer, "startSpan">;
 
 export function getRuntimeTracer(service: string): RuntimeTracer {
   return trace.getTracer(service);
-}
-
-export function startRuntimeSpan(
-  tracer: RuntimeTracer,
-  name: string,
-  attributes: Attributes,
-): RuntimeSpan {
-  return tracer.startSpan(name, { attributes });
 }
 
 export { SpanStatusCode };
