@@ -28,3 +28,11 @@ test("the Domain boundary rejects a forbidden framework import", () => {
   assert.match(result.stderr, /fastify/);
   assert.match(result.stderr, /Forbidden Domain import/);
 });
+
+test("the Domain boundary rejects a relative import that escapes the package", () => {
+  const result = runChecker("tooling/architecture/fixtures/forbidden-domain-relative");
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /\.\.\/\.\.\/\.\.\/\.\.\/packages\/database/);
+  assert.match(result.stderr, /Forbidden Domain import/);
+});

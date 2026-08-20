@@ -55,14 +55,28 @@ async function collectSourceFiles(directory) {
   return files;
 }
 
-function findForbiddenImports(source) {
+function isOutsideBoundary(importerPath, moduleReference, boundaryDirectory) {
+  if (!moduleReference.startsWith(".") && !path.isAbsolute(moduleReference)) {
+    return false;
+  }
+
+  const resolvedReference = path.resolve(path.dirname(importerPath), moduleReference);
+  const relativeReference = path.relative(boundaryDirectory, resolvedReference);
+
+  return relativeReference === ".." || relativeReference.startsWith(`..${path.sep}`);
+}
+
+function findForbiddenImports(source, importerPath, boundaryDirectory) {
   const violations = [];
 
   for (const pattern of moduleReferencePatterns) {
     pattern.lastIndex = 0;
     for (const match of source.matchAll(pattern)) {
       const packageName = match[1];
-      if (forbiddenPackages.some((forbidden) => forbidden.test(packageName))) {
+      if (
+        forbiddenPackages.some((forbidden) => forbidden.test(packageName)) ||
+        isOutsideBoundary(importerPath, packageName, boundaryDirectory)
+      ) {
         violations.push(packageName);
       }
     }
@@ -84,7 +98,7 @@ async function main() {
   const violations = [];
   for (const file of await collectSourceFiles(targetDirectory)) {
     const source = await readFile(file, "utf8");
-    for (const packageName of findForbiddenImports(source)) {
+    for (const packageName of findForbiddenImports(source, file, targetDirectory)) {
       violations.push(`${path.relative(process.cwd(), file)} imports ${packageName}`);
     }
   }

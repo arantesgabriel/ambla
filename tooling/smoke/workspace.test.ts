@@ -32,6 +32,7 @@ describe("reproducible workspace contract", () => {
         typecheck: expect.any(String),
       }),
     );
+    expect(scripts.typecheck).toContain("tsconfig.tests.json");
   });
 
   it.each(["web", "api", "worker"])("provides a buildable %s app", async (app) => {

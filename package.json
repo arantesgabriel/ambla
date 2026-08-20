@@ -20,7 +20,7 @@
     "scan:secrets": "node tooling/security/scan-secrets.mjs",
     "test": "vitest run tooling/smoke && turbo run test",
     "test:integration": "turbo run test:integration",
-    "typecheck": "tsc -p tsconfig.tooling.json --noEmit && turbo run typecheck",
+    "typecheck": "tsc -p tsconfig.tooling.json --noEmit && tsc -p tsconfig.tests.json && turbo run typecheck",
     "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:integration && pnpm build && pnpm check:architecture && pnpm scan:secrets"
   },
   "devDependencies": {

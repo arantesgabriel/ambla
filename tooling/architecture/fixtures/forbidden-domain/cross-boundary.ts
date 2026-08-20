@@ -1,3 +1,1 @@
-import { databasePackage } from "@ambla/database";
-
-export const forbiddenWorkspaceDependency = databasePackage;
+import "@ambla/database";
