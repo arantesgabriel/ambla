@@ -79,7 +79,10 @@ export function Timeline({ onSelect, rows, selectedDayId, selectedItemId }: Time
         if (row.kind === "day" || row.kind === "unplaced") {
           const selected = row.kind === "day" && row.id === selectedDayId;
           return (
-            <li className={classes(styles.day, selected && styles.selected)} key={`${row.kind}-${row.id}`}>
+            <li
+              className={classes(styles.day, selected && styles.selected)}
+              key={`${row.kind}-${row.id}`}
+            >
               <button
                 className={styles.dayButton}
                 onClick={() => onSelect?.(row.kind === "day" ? { dayId: row.id } : {})}
@@ -104,7 +107,9 @@ export function Timeline({ onSelect, rows, selectedDayId, selectedItemId }: Time
           <li className={classes(styles.item, selected && styles.selected)} key={row.id}>
             <button
               className={styles.itemButton}
-              onClick={() => onSelect?.({ ...(row.dayId ? { dayId: row.dayId } : {}), itemId: row.id })}
+              onClick={() =>
+                onSelect?.({ ...(row.dayId ? { dayId: row.dayId } : {}), itemId: row.id })
+              }
               type="button"
             >
               <span className={styles.marker} data-status={row.status} />
@@ -115,7 +120,9 @@ export function Timeline({ onSelect, rows, selectedDayId, selectedItemId }: Time
                   {[
                     typeLabels[row.type],
                     row.status === "SKIPPED" ? "Skipped" : undefined,
-                    row.startTime && row.endTime ? `${row.startTime}–${row.endTime}` : row.startTime,
+                    row.startTime && row.endTime
+                      ? `${row.startTime}–${row.endTime}`
+                      : row.startTime,
                     row.durationMinutes ? `${row.durationMinutes} min` : undefined,
                   ]
                     .filter(Boolean)

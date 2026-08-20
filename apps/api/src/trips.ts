@@ -1,21 +1,45 @@
-import type { TripCommands } from "@ambla/application";
+import { GUEST_SESSION_COOKIE, type Actor, type TripCommands } from "@ambla/application";
 import {
+  changeAccessRequestSchema,
+  createBookingRequestSchema,
+  createConstraintRequestSchema,
   createDayRequestSchema,
   createDestinationRequestSchema,
   createItemRequestSchema,
+  createShareLinkRequestSchema,
+  joinTripRequestSchema,
   moveItemRequestSchema,
   problemDetails,
+  setPriorityRequestSchema,
   tripDraftSchema,
+  updateFlexibilityRequestSchema,
   updateItemRequestSchema,
+  updateProfileRequestSchema,
 } from "@ambla/contracts";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 import type { AuthRuntime } from "./auth.js";
-import { expectedRevision, requireCurrentUser, sendApplicationError } from "./http.js";
-import { summarizeTrip, toDayContract, toDestinationContract, toItemContract } from "@ambla/application";
+import {
+  expectedRevision,
+  guestSessionCookie,
+  idempotencyKey,
+  readCookie,
+  requireActor,
+  requireCurrentUser,
+  sendApplicationError,
+} from "./http.js";
+import {
+  summarizeTrip,
+  toDayContract,
+  toDestinationContract,
+  toItemContract,
+  toShareLinkContract,
+} from "@ambla/application";
 import { civilDateUtc, deriveTripPhase, type TripItemDetailsPatch } from "@ambla/domain";
 
-function revisionFields(request: FastifyRequest): { expectedRevision: number } | Record<string, never> {
+function revisionFields(
+  request: FastifyRequest,
+): { expectedRevision: number } | Record<string, never> {
   const revision = expectedRevision(request);
   return revision === undefined ? {} : { expectedRevision: revision };
 }
@@ -26,29 +50,30 @@ export function registerTripRoutes(
 ): void {
   const { auth, trips } = options;
 
-  async function withUser<T>(
+  async function withActor<T>(
     request: FastifyRequest,
     reply: FastifyReply,
-    run: (user: Awaited<ReturnType<typeof requireCurrentUser>>) => Promise<T>,
+    run: (actor: Actor) => Promise<T>,
   ): Promise<T | FastifyReply> {
     try {
-      const user = await requireCurrentUser(auth, request);
-      return await run(user);
+      const actor = await requireActor(auth, trips, request);
+      return await run(actor);
     } catch (error) {
       return sendApplicationError(reply, error);
     }
   }
 
   api.get("/v1/home", async (request, reply) =>
-    withUser(request, reply, async (user) => trips.home({ user })),
+    withActor(request, reply, async (actor) => trips.home({ actor })),
   );
 
   api.get("/v1/trips", async (request, reply) =>
-    withUser(request, reply, async (user) => ({ trips: await trips.listTrips({ user }) })),
+    withActor(request, reply, async (actor) => ({ trips: await trips.listTrips({ actor }) })),
   );
 
-  api.post("/v1/trips", async (request, reply) =>
-    withUser(request, reply, async (user) => {
+  api.post("/v1/trips", async (request, reply) => {
+    try {
+      const user = await requireCurrentUser(auth, request);
       const parsed = tripDraftSchema.safeParse(request.body ?? {});
       if (!parsed.success) {
         return reply.status(400).send(
@@ -68,7 +93,7 @@ export function registerTripRoutes(
           ...(parsed.data.endDate ? { endDate: parsed.data.endDate } : {}),
           ...(parsed.data.startDate ? { startDate: parsed.data.startDate } : {}),
         },
-        user,
+        user: user,
       });
       void reply.status(201);
       return summarizeTrip(trip, {
@@ -76,24 +101,61 @@ export function registerTripRoutes(
         travelerCount: 1,
         ...(parsed.data.destination ? { destinationName: parsed.data.destination } : {}),
       });
-    }),
-  );
+    } catch (error) {
+      return sendApplicationError(reply, error);
+    }
+  });
 
   api.get("/v1/trips/:tripId", async (request, reply) =>
-    withUser(request, reply, async (user) => {
+    withActor(request, reply, async (actor) => {
       const tripId = String((request.params as { tripId: string }).tripId);
-      const loaded = await trips.getTrip({ tripId, user });
+      const loaded = await trips.getTrip({ actor, tripId });
       void reply.header("etag", `"${loaded.trip.revision}"`);
       return {
+        bookings: loaded.bookings.map((booking) => ({
+          components: booking.components.map((component) => ({
+            id: component.id,
+            type: component.type,
+            ...(component.startLocalDate === undefined
+              ? {}
+              : { startLocalDate: component.startLocalDate }),
+            ...(component.startLocalTime === undefined
+              ? {}
+              : { startLocalTime: component.startLocalTime }),
+            ...(component.timezone === undefined ? {} : { timezone: component.timezone }),
+            ...(component.tripItemId === undefined ? {} : { tripItemId: component.tripItemId }),
+          })),
+          id: booking.id,
+          status: booking.status,
+          type: booking.type,
+          ...(booking.confirmationCode === undefined
+            ? {}
+            : { confirmationCode: booking.confirmationCode }),
+          ...(booking.provider === undefined ? {} : { provider: booking.provider }),
+          ...(booking.totalPrice === undefined ? {} : { totalPrice: booking.totalPrice }),
+        })),
+        currentParticipantId: loaded.participant.id,
         days: loaded.days.map(toDayContract),
         destinations: loaded.destinations.map(toDestinationContract),
         items: loaded.items.filter((item) => item.deletedAt === undefined).map(toItemContract),
+        mismatches: loaded.mismatches,
+        participants: loaded.participants.map((participant) => ({
+          accessLevel: participant.accessLevel,
+          displayName: participant.displayName,
+          id: participant.id,
+          isOwner: participant.isOwner,
+          kind: participant.userId ? "user" : "guest",
+          state: participant.state,
+        })),
+        permissions: loaded.permissions,
         phase: loaded.phase,
+        priorities: loaded.priorities,
         revision: loaded.trip.revision,
         timeline: loaded.timeline,
         trip: summarizeTrip(loaded.trip, {
           phase: loaded.phase,
-          travelerCount: loaded.participants.filter((participant) => participant.state === "ACTIVE").length,
+          travelerCount: loaded.participants.filter((participant) => participant.state === "ACTIVE")
+            .length,
           ...(loaded.destinations[0] ? { destinationName: loaded.destinations[0].name } : {}),
         }),
       };
@@ -101,18 +163,18 @@ export function registerTripRoutes(
   );
 
   api.get("/v1/trips/:tripId/timeline", async (request, reply) =>
-    withUser(request, reply, async (user) => {
+    withActor(request, reply, async (actor) => {
       const tripId = String((request.params as { tripId: string }).tripId);
-      return trips.getTimeline({ tripId, user });
+      return trips.getTimeline({ actor, tripId });
     }),
   );
 
   api.post("/v1/trips/:tripId/archive", async (request, reply) =>
-    withUser(request, reply, async (user) => {
+    withActor(request, reply, async (actor) => {
       const tripId = String((request.params as { tripId: string }).tripId);
       const trip = await trips.archive({
         tripId,
-        user,
+        actor,
         ...revisionFields(request),
       });
       return { administrativeState: trip.administrativeState, id: trip.id };
@@ -120,11 +182,11 @@ export function registerTripRoutes(
   );
 
   api.post("/v1/trips/:tripId/cancel", async (request, reply) =>
-    withUser(request, reply, async (user) => {
+    withActor(request, reply, async (actor) => {
       const tripId = String((request.params as { tripId: string }).tripId);
       const trip = await trips.cancel({
         tripId,
-        user,
+        actor,
         ...revisionFields(request),
       });
       return { administrativeState: trip.administrativeState, id: trip.id };
@@ -132,11 +194,11 @@ export function registerTripRoutes(
   );
 
   api.post("/v1/trips/:tripId/leave", async (request, reply) =>
-    withUser(request, reply, async (user) => {
+    withActor(request, reply, async (actor) => {
       const tripId = String((request.params as { tripId: string }).tripId);
       await trips.leave({
         tripId,
-        user,
+        actor,
         ...revisionFields(request),
       });
       return { status: "left" };
@@ -144,7 +206,7 @@ export function registerTripRoutes(
   );
 
   api.post("/v1/trips/:tripId/days", async (request, reply) =>
-    withUser(request, reply, async (user) => {
+    withActor(request, reply, async (actor) => {
       const parsed = createDayRequestSchema.safeParse(request.body ?? {});
       if (!parsed.success) {
         return reply.status(400).send(
@@ -159,7 +221,7 @@ export function registerTripRoutes(
       const tripId = String((request.params as { tripId: string }).tripId);
       const created = await trips.createDay({
         tripId,
-        user,
+        actor,
         ...revisionFields(request),
         ...(parsed.data.date === undefined ? {} : { date: parsed.data.date }),
         ...(parsed.data.title === undefined ? {} : { title: parsed.data.title }),
@@ -170,7 +232,7 @@ export function registerTripRoutes(
   );
 
   api.post("/v1/trips/:tripId/destinations", async (request, reply) =>
-    withUser(request, reply, async (user) => {
+    withActor(request, reply, async (actor) => {
       const parsed = createDestinationRequestSchema.safeParse(request.body ?? {});
       if (!parsed.success) {
         return reply.status(400).send(
@@ -186,17 +248,20 @@ export function registerTripRoutes(
       const created = await trips.createDestination({
         name: parsed.data.name,
         tripId,
-        user,
+        actor,
         ...revisionFields(request),
         ...(parsed.data.placeId === undefined ? {} : { placeId: parsed.data.placeId }),
       });
       void reply.status(201);
-      return { destination: toDestinationContract(created.destination), revision: created.trip.revision };
+      return {
+        destination: toDestinationContract(created.destination),
+        revision: created.trip.revision,
+      };
     }),
   );
 
   api.post("/v1/trips/:tripId/items", async (request, reply) =>
-    withUser(request, reply, async (user) => {
+    withActor(request, reply, async (actor) => {
       const parsed = createItemRequestSchema.safeParse(request.body ?? {});
       if (!parsed.success) {
         return reply.status(400).send(
@@ -213,13 +278,17 @@ export function registerTripRoutes(
         title: parsed.data.title,
         tripId,
         type: parsed.data.type,
-        user,
+        actor,
         ...revisionFields(request),
         ...(parsed.data.dayId === undefined ? {} : { dayId: parsed.data.dayId }),
-        ...(parsed.data.durationMinutes === undefined ? {} : { durationMinutes: parsed.data.durationMinutes }),
+        ...(parsed.data.durationMinutes === undefined
+          ? {}
+          : { durationMinutes: parsed.data.durationMinutes }),
         ...(parsed.data.endTime === undefined ? {} : { endTime: parsed.data.endTime }),
         ...(parsed.data.notes === undefined ? {} : { notes: parsed.data.notes }),
-        ...(parsed.data.scheduledDate === undefined ? {} : { scheduledDate: parsed.data.scheduledDate }),
+        ...(parsed.data.scheduledDate === undefined
+          ? {}
+          : { scheduledDate: parsed.data.scheduledDate }),
         ...(parsed.data.startTime === undefined ? {} : { startTime: parsed.data.startTime }),
       });
       void reply.status(201);
@@ -228,7 +297,7 @@ export function registerTripRoutes(
   );
 
   api.patch("/v1/trips/:tripId/items/:itemId", async (request, reply) =>
-    withUser(request, reply, async (user) => {
+    withActor(request, reply, async (actor) => {
       const parsed = updateItemRequestSchema.safeParse(request.body ?? {});
       if (!parsed.success) {
         return reply.status(400).send(
@@ -241,8 +310,17 @@ export function registerTripRoutes(
         );
       }
       const params = request.params as { itemId: string; tripId: string };
-      const { dayId, destinationId, durationMinutes, endTime, notes, scheduledDate, startTime, title, type } =
-        parsed.data;
+      const {
+        dayId,
+        destinationId,
+        durationMinutes,
+        endTime,
+        notes,
+        scheduledDate,
+        startTime,
+        title,
+        type,
+      } = parsed.data;
       const patch: TripItemDetailsPatch = {
         ...(dayId === undefined ? {} : { dayId }),
         ...(destinationId === undefined ? {} : { destinationId }),
@@ -258,7 +336,7 @@ export function registerTripRoutes(
         itemId: params.itemId,
         patch,
         tripId: params.tripId,
-        user,
+        actor,
         ...revisionFields(request),
       });
       return { item: toItemContract(updated.item), revision: updated.trip.revision };
@@ -266,12 +344,12 @@ export function registerTripRoutes(
   );
 
   api.post("/v1/trips/:tripId/items/:itemId/skip", async (request, reply) =>
-    withUser(request, reply, async (user) => {
+    withActor(request, reply, async (actor) => {
       const params = request.params as { itemId: string; tripId: string };
       const updated = await trips.skipItem({
         itemId: params.itemId,
         tripId: params.tripId,
-        user,
+        actor,
         ...revisionFields(request),
       });
       return { item: toItemContract(updated.item), revision: updated.trip.revision };
@@ -279,12 +357,12 @@ export function registerTripRoutes(
   );
 
   api.post("/v1/trips/:tripId/items/:itemId/ideas", async (request, reply) =>
-    withUser(request, reply, async (user) => {
+    withActor(request, reply, async (actor) => {
       const params = request.params as { itemId: string; tripId: string };
       const updated = await trips.sendItemToIdeas({
         itemId: params.itemId,
         tripId: params.tripId,
-        user,
+        actor,
         ...revisionFields(request),
       });
       return { item: toItemContract(updated.item), revision: updated.trip.revision };
@@ -292,7 +370,7 @@ export function registerTripRoutes(
   );
 
   api.post("/v1/trips/:tripId/items/:itemId/move", async (request, reply) =>
-    withUser(request, reply, async (user) => {
+    withActor(request, reply, async (actor) => {
       const parsed = moveItemRequestSchema.safeParse(request.body ?? {});
       if (!parsed.success) {
         return reply.status(400).send(
@@ -308,7 +386,7 @@ export function registerTripRoutes(
       const updated = await trips.moveItem({
         itemId: params.itemId,
         tripId: params.tripId,
-        user,
+        actor,
         ...revisionFields(request),
         ...(parsed.data.dayId === undefined ? {} : { dayId: parsed.data.dayId }),
         ...(parsed.data.direction === undefined ? {} : { direction: parsed.data.direction }),
@@ -318,15 +396,393 @@ export function registerTripRoutes(
   );
 
   api.delete("/v1/trips/:tripId/items/:itemId", async (request, reply) =>
-    withUser(request, reply, async (user) => {
+    withActor(request, reply, async (actor) => {
       const params = request.params as { itemId: string; tripId: string };
       const updated = await trips.deleteItem({
         itemId: params.itemId,
         tripId: params.tripId,
-        user,
+        actor,
         ...revisionFields(request),
       });
       return { revision: updated.trip.revision, status: "deleted" };
+    }),
+  );
+
+  api.post("/v1/trips/:tripId/share-links", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = createShareLinkRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: parsed.error.issues[0]?.message ?? "The share link is invalid.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      const tripId = String((request.params as { tripId: string }).tripId);
+      const created = await trips.createShareLink({
+        actor,
+        tripId,
+        ...revisionFields(request),
+        ...(parsed.data.expiresAt ? { expiresAt: new Date(parsed.data.expiresAt) } : {}),
+      });
+      void reply.status(201);
+      return {
+        code: created.code,
+        link: toShareLinkContract(created.link),
+        token: created.token,
+      };
+    }),
+  );
+
+  api.get("/v1/trips/:tripId/share-links", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const tripId = String((request.params as { tripId: string }).tripId);
+      return { links: (await trips.listShareLinks({ actor, tripId })).map(toShareLinkContract) };
+    }),
+  );
+
+  api.post("/v1/trips/:tripId/share-links/:shareLinkId/revoke", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const params = request.params as { shareLinkId: string; tripId: string };
+      const revoked = await trips.revokeShareLink({
+        actor,
+        shareLinkId: params.shareLinkId,
+        tripId: params.tripId,
+        ...revisionFields(request),
+      });
+      return toShareLinkContract(revoked);
+    }),
+  );
+
+  api.post("/v1/join", async (request, reply) => {
+    try {
+      const parsed = joinTripRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success || (!parsed.data.code && !parsed.data.token)) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "Provide a share code or link token.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      let actor: Actor | undefined;
+      try {
+        actor = await requireActor(auth, trips, request);
+      } catch {
+        actor = undefined;
+      }
+      const joined = await trips.joinTrip({
+        ip: request.ip,
+        ...(actor === undefined ? {} : { actor }),
+        ...(parsed.data.code === undefined ? {} : { code: parsed.data.code }),
+        ...(parsed.data.displayName === undefined ? {} : { displayName: parsed.data.displayName }),
+        ...(parsed.data.token === undefined ? {} : { token: parsed.data.token }),
+      });
+      if (joined.guestSessionToken) {
+        void reply.header("set-cookie", guestSessionCookie(joined.guestSessionToken, false));
+      }
+      void reply.status(201);
+      return {
+        participantId: joined.participant.id,
+        tripId: joined.trip.id,
+      };
+    } catch (error) {
+      return sendApplicationError(reply, error);
+    }
+  });
+
+  api.post("/v1/trips/:tripId/claim", async (request, reply) => {
+    try {
+      const user = await requireCurrentUser(auth, request);
+      const token = readCookie(request, GUEST_SESSION_COOKIE);
+      const guest = token ? await trips.resolveGuestSession(token) : { ok: false as const };
+      if (!guest.ok || guest.actor.kind !== "guest") {
+        return { status: "no-guest-session" };
+      }
+      await trips.claimGuest({ guestIdentityId: guest.actor.guestIdentityId, user });
+      return { participantId: guest.participant.id, status: "claimed" };
+    } catch (error) {
+      return sendApplicationError(reply, error);
+    }
+  });
+
+  api.get("/v1/trips/:tripId/travelers", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const tripId = String((request.params as { tripId: string }).tripId);
+      const collaboration = await trips.getCollaboration({ actor, tripId });
+      return {
+        constraints: collaboration.constraints,
+        disagreements: collaboration.group.disagreements,
+        participants: collaboration.participants.map((participant) => ({
+          accessLevel: participant.accessLevel,
+          displayName: participant.displayName,
+          id: participant.id,
+          isOwner: participant.isOwner,
+          kind: participant.userId ? "user" : "guest",
+          state: participant.state,
+        })),
+        tripProfile: collaboration.tripProfile,
+      };
+    }),
+  );
+
+  api.post("/v1/trips/:tripId/participants/:participantId/access", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = changeAccessRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "Choose View, Participate or Edit.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      const params = request.params as { participantId: string; tripId: string };
+      await trips.changeAccess({
+        accessLevel: parsed.data.accessLevel,
+        actor,
+        participantId: params.participantId,
+        tripId: params.tripId,
+        ...revisionFields(request),
+      });
+      return { status: "updated" };
+    }),
+  );
+
+  api.post("/v1/trips/:tripId/items/:itemId/priority", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = setPriorityRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "Choose Must see, Interested or If there's time.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      const params = request.params as { itemId: string; tripId: string };
+      const priority = await trips.setPriority({
+        actor,
+        itemId: params.itemId,
+        level: parsed.data.level,
+        tripId: params.tripId,
+      });
+      return priority;
+    }),
+  );
+
+  api.patch("/v1/trips/:tripId/items/:itemId/flexibility", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = updateFlexibilityRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "Each dimension must be Fixed, Flexible or Not set.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      const params = request.params as { itemId: string; tripId: string };
+      const { date, duration, endTime, participants, place, startTime } = parsed.data;
+      const updated = await trips.updateItem({
+        actor,
+        itemId: params.itemId,
+        patch: {
+          flexibility: {
+            ...(date === undefined ? {} : { date }),
+            ...(duration === undefined ? {} : { duration }),
+            ...(endTime === undefined ? {} : { endTime }),
+            ...(participants === undefined ? {} : { participants }),
+            ...(place === undefined ? {} : { place }),
+            ...(startTime === undefined ? {} : { startTime }),
+          },
+        },
+        tripId: params.tripId,
+        ...revisionFields(request),
+      });
+      return { flexibility: updated.item.flexibility, revision: updated.trip.revision };
+    }),
+  );
+
+  api.post("/v1/trips/:tripId/bookings", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = createBookingRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: parsed.error.issues[0]?.message ?? "The booking is invalid.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      const tripId = String((request.params as { tripId: string }).tripId);
+      const key = idempotencyKey(request);
+      const created = await trips.createBooking({
+        actor,
+        components: parsed.data.components.map((component) => ({
+          ...(component.destinationPlaceId === undefined
+            ? {}
+            : { destinationPlaceId: component.destinationPlaceId }),
+          ...(component.endLocalDate === undefined ? {} : { endLocalDate: component.endLocalDate }),
+          ...(component.endLocalTime === undefined ? {} : { endLocalTime: component.endLocalTime }),
+          ...(component.originPlaceId === undefined
+            ? {}
+            : { originPlaceId: component.originPlaceId }),
+          ...(component.placeId === undefined ? {} : { placeId: component.placeId }),
+          ...(component.startLocalDate === undefined
+            ? {}
+            : { startLocalDate: component.startLocalDate }),
+          ...(component.startLocalTime === undefined
+            ? {}
+            : { startLocalTime: component.startLocalTime }),
+          ...(component.timezone === undefined ? {} : { timezone: component.timezone }),
+          ...(component.tripItemId === undefined ? {} : { tripItemId: component.tripItemId }),
+          ...(component.type === undefined ? {} : { type: component.type }),
+        })),
+        tripId,
+        type: parsed.data.type,
+        ...revisionFields(request),
+        ...(key === undefined ? {} : { idempotencyKey: key }),
+        ...(parsed.data.confirmationCode === undefined
+          ? {}
+          : { confirmationCode: parsed.data.confirmationCode }),
+        ...(parsed.data.provider === undefined ? {} : { provider: parsed.data.provider }),
+        ...(parsed.data.status === undefined ? {} : { status: parsed.data.status }),
+      });
+      void reply.status(201);
+      return { bookingId: created.booking.id, revision: created.trip.revision };
+    }),
+  );
+
+  api.get("/v1/trips/:tripId/bookings", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const tripId = String((request.params as { tripId: string }).tripId);
+      return trips.listBookings({ actor, tripId });
+    }),
+  );
+
+  api.get("/v1/trips/:tripId/history", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const tripId = String((request.params as { tripId: string }).tripId);
+      const records = await trips.getHistory({ actor, tripId });
+      return {
+        records: records.map((record) => ({
+          actorParticipantId: record.actorParticipantId,
+          createdAt: record.createdAt.toISOString(),
+          executionSource: record.executionSource,
+          id: record.id,
+          revision: record.revision,
+          summary: record.summary,
+        })),
+      };
+    }),
+  );
+
+  api.patch("/v1/trips/:tripId/profile", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = updateProfileRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "Those preferences are invalid.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      const tripId = String((request.params as { tripId: string }).tripId);
+      const profile = await trips.updateTripProfile({
+        actor,
+        profile: {
+          interests: parsed.data.interests ?? [],
+          transportPreferences: parsed.data.transportPreferences ?? [],
+          ...(parsed.data.budgetSensitivity === undefined
+            ? {}
+            : { budgetSensitivity: parsed.data.budgetSensitivity }),
+          ...(parsed.data.pace === undefined ? {} : { pace: parsed.data.pace }),
+          ...(parsed.data.walkingPreference === undefined
+            ? {}
+            : { walkingPreference: parsed.data.walkingPreference }),
+        },
+        tripId,
+        ...revisionFields(request),
+      });
+      return profile;
+    }),
+  );
+
+  api.patch("/v1/trips/:tripId/me/profile", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = updateProfileRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "Those preferences are invalid.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      const tripId = String((request.params as { tripId: string }).tripId);
+      return trips.updateParticipantProfile({
+        actor,
+        profile: {
+          interests: parsed.data.interests ?? [],
+          transportPreferences: parsed.data.transportPreferences ?? [],
+          ...(parsed.data.budgetSensitivity === undefined
+            ? {}
+            : { budgetSensitivity: parsed.data.budgetSensitivity }),
+          ...(parsed.data.pace === undefined ? {} : { pace: parsed.data.pace }),
+          ...(parsed.data.walkingPreference === undefined
+            ? {}
+            : { walkingPreference: parsed.data.walkingPreference }),
+        },
+        tripId,
+        ...revisionFields(request),
+      });
+    }),
+  );
+
+  api.post("/v1/trips/:tripId/constraints", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = createConstraintRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: parsed.error.issues[0]?.message ?? "The constraint is invalid.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      const tripId = String((request.params as { tripId: string }).tripId);
+      const constraint = await trips.createConstraint({
+        actor,
+        scope: parsed.data.scope,
+        tripId,
+        type: parsed.data.type,
+        value: parsed.data.value,
+        ...revisionFields(request),
+        ...(parsed.data.targetId === undefined ? {} : { targetId: parsed.data.targetId }),
+      });
+      void reply.status(201);
+      return constraint;
     }),
   );
 }

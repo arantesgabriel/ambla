@@ -25,3 +25,17 @@ export class InvalidTripItemError extends DomainError {
     this.name = "InvalidTripItemError";
   }
 }
+
+export class ForbiddenCollaborationError extends DomainError {
+  public constructor(message = "You cannot do that on this trip.") {
+    super(message);
+    this.name = "ForbiddenCollaborationError";
+  }
+}
+
+export class InactiveShareError extends DomainError {
+  public constructor(message = "This share link is no longer available.") {
+    super(message);
+    this.name = "InactiveShareError";
+  }
+}

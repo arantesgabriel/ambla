@@ -1,24 +1,80 @@
 import type {
+  Booking,
+  ChangeRecord,
+  GuestIdentity,
+  GuestSession,
+  ParticipantItemPriority,
+  ParticipantTripProfile,
+  TravelConstraint,
   Trip,
   TripDay,
   TripDestination,
   TripItem,
   TripParticipant,
+  TripProfile,
+  TripShareLink,
 } from "@ambla/domain";
 
+export interface IdempotencyRecord {
+  readonly key: string;
+  readonly participantId: string;
+  readonly responseJson: string;
+  readonly tripId: string;
+}
+
+export interface TripMutation {
+  readonly bookings?: readonly Booking[];
+  readonly change: ChangeRecord;
+  readonly constraints?: readonly TravelConstraint[];
+  readonly days?: readonly TripDay[];
+  readonly destinations?: readonly TripDestination[];
+  readonly guestIdentities?: readonly GuestIdentity[];
+  readonly guestSessions?: readonly GuestSession[];
+  readonly idempotency?: IdempotencyRecord;
+  readonly items?: readonly TripItem[];
+  readonly notify?: boolean;
+  readonly participantProfiles?: readonly ParticipantTripProfile[];
+  readonly participants?: readonly TripParticipant[];
+  readonly priorities?: readonly ParticipantItemPriority[];
+  readonly shareLinks?: readonly TripShareLink[];
+  readonly trip: Trip;
+  readonly tripProfile?: TripProfile;
+}
+
+export interface TripChangeSignal {
+  readonly revision: number;
+  readonly tripId: string;
+}
+
 export interface TripWorkspace {
+  applyMutation(mutation: TripMutation): Promise<void>;
+  findBooking(tripId: string, bookingId: string): Promise<Booking | undefined>;
+  findGuestIdentity(id: string): Promise<GuestIdentity | undefined>;
+  findGuestSessionByTokenHash(tokenHash: string): Promise<GuestSession | undefined>;
+  findIdempotency(participantId: string, key: string): Promise<IdempotencyRecord | undefined>;
   findItem(tripId: string, itemId: string): Promise<TripItem | undefined>;
+  findParticipantByGuest(
+    tripId: string,
+    guestIdentityId: string,
+  ): Promise<TripParticipant | undefined>;
   findParticipantByUser(tripId: string, userId: string): Promise<TripParticipant | undefined>;
+  findShareByCodeHash(codeHash: string): Promise<TripShareLink | undefined>;
+  findShareByTokenHash(tokenHash: string): Promise<TripShareLink | undefined>;
+  findShareLink(tripId: string, shareLinkId: string): Promise<TripShareLink | undefined>;
   findTrip(tripId: string): Promise<Trip | undefined>;
+  findTripProfile(tripId: string): Promise<TripProfile | undefined>;
+  listBookings(tripId: string): Promise<Booking[]>;
+  listChangeRecords(tripId: string): Promise<ChangeRecord[]>;
+  listConstraints(tripId: string): Promise<TravelConstraint[]>;
   listDays(tripId: string): Promise<TripDay[]>;
   listDestinations(tripId: string): Promise<TripDestination[]>;
+  listGuestSessionsByGuest(guestIdentityId: string): Promise<GuestSession[]>;
   listItems(tripId: string): Promise<TripItem[]>;
+  listParticipantProfiles(tripId: string): Promise<ParticipantTripProfile[]>;
   listParticipants(tripId: string): Promise<TripParticipant[]>;
+  listPriorities(tripId: string): Promise<ParticipantItemPriority[]>;
+  listShareLinks(tripId: string): Promise<TripShareLink[]>;
+  listTripsForGuest(guestIdentityId: string): Promise<Trip[]>;
   listTripsForUser(userId: string): Promise<Trip[]>;
-  saveDay(day: TripDay): Promise<void>;
-  saveDestination(destination: TripDestination): Promise<void>;
-  saveItem(item: TripItem): Promise<void>;
-  saveParticipants(participants: readonly TripParticipant[]): Promise<void>;
   savePrivateTrip(input: { owner: TripParticipant; trip: Trip }): Promise<void>;
-  saveTrip(trip: Trip): Promise<void>;
 }

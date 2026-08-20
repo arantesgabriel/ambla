@@ -1,7 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-test("owner creates a trip, reopens it, and plans Free Time from the timeline", async ({ page }) => {
+test("owner creates a trip, reopens it, and plans Free Time from the timeline", async ({
+  page,
+}) => {
   const trip = {
     administrativeState: "OPEN",
     defaultCurrency: "USD",
@@ -48,7 +50,11 @@ test("owner creates a trip, reopens it, and plans Free Time from the timeline", 
 
   await page.route("**/v1/me", async (route) => {
     await route.fulfill({
-      body: JSON.stringify({ createdAt: "2026-08-20T12:00:00.000Z", displayName: "Ana", id: "user-1" }),
+      body: JSON.stringify({
+        createdAt: "2026-08-20T12:00:00.000Z",
+        displayName: "Ana",
+        id: "user-1",
+      }),
       contentType: "application/json",
     });
   });
@@ -60,10 +66,17 @@ test("owner creates a trip, reopens it, and plans Free Time from the timeline", 
   });
   await page.route("**/v1/trips", async (route) => {
     if (route.request().method() === "POST") {
-      await route.fulfill({ body: JSON.stringify(trip), contentType: "application/json", status: 201 });
+      await route.fulfill({
+        body: JSON.stringify(trip),
+        contentType: "application/json",
+        status: 201,
+      });
       return;
     }
-    await route.fulfill({ body: JSON.stringify({ trips: [trip] }), contentType: "application/json" });
+    await route.fulfill({
+      body: JSON.stringify({ trips: [trip] }),
+      contentType: "application/json",
+    });
   });
   await page.route("**/v1/trips/trip-1", async (route) => {
     await route.fulfill({ body: JSON.stringify(detail), contentType: "application/json" });

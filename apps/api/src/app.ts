@@ -11,6 +11,7 @@ import cors from "@fastify/cors";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from "fastify";
 
 import { registerAuthRoutes, type AuthRuntime } from "./auth.js";
+import { registerRealtime } from "./realtime.js";
 import { registerTripRoutes } from "./trips.js";
 import type { TripCommands } from "@ambla/application";
 
@@ -28,9 +29,14 @@ export interface ReadinessProbe {
 export interface BuildApiOptions {
   readonly auth?: AuthRuntime;
   readonly corsOrigins?: readonly string[];
+  readonly enableRealtime?: boolean;
   readonly logger?: false | FastifyBaseLogger;
+  readonly maxWebSocketsPerUser?: number;
   readonly readiness: ReadinessProbe;
   readonly readinessTimeoutMs?: number;
+  readonly subscribeTripChanges?: (
+    listener: (signal: { revision: number; tripId: string }) => void,
+  ) => Promise<() => Promise<void>>;
   readonly tracer?: RuntimeTracer;
   readonly trips?: TripCommands;
 }
@@ -133,6 +139,19 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
     registerAuthRoutes(api, options.auth);
     if (options.trips) {
       registerTripRoutes(api, { auth: options.auth, trips: options.trips });
+      if (options.enableRealtime && options.subscribeTripChanges) {
+        const realtime = registerRealtime({
+          api,
+          auth: options.auth,
+          enabled: true,
+          maxSocketsPerUser: options.maxWebSocketsPerUser ?? 5,
+          subscribe: options.subscribeTripChanges,
+          trips: options.trips,
+        });
+        api.addHook("onClose", async () => {
+          await realtime.close();
+        });
+      }
     }
   }
 

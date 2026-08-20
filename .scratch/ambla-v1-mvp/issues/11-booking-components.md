@@ -1,6 +1,6 @@
 # 11 — Store complex Bookings without collapsing them into itinerary items
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-20 — Bookings persist independently of TripItems. Confirmed + flexible plan mismatch is signaled. Confirmation codes are stored and redacted from logs; never returned as a log field.
 

@@ -35,7 +35,9 @@ export function createTripDay(input: {
     tripId: input.tripId,
     ...(date === undefined ? {} : { date }),
     ...(notes === undefined ? {} : { notes }),
-    ...(input.primaryDestinationId === undefined ? {} : { primaryDestinationId: input.primaryDestinationId }),
+    ...(input.primaryDestinationId === undefined
+      ? {}
+      : { primaryDestinationId: input.primaryDestinationId }),
     ...(title === undefined ? {} : { title }),
   };
 }

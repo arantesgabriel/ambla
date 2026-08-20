@@ -97,6 +97,39 @@ export interface DatabaseRuntime {
   disconnect(): Promise<void>;
 }
 
+export function createTripChangeListener(url: string) {
+  const client = new Pool({
+    connectionString: url,
+    max: 1,
+  });
+
+  return {
+    async listen(
+      onChange: (signal: { revision: number; tripId: string }) => void,
+    ): Promise<() => Promise<void>> {
+      const connection = await client.connect();
+      connection.on("notification", (message) => {
+        if (message.channel !== "ambla_trip_changes" || !message.payload) {
+          return;
+        }
+        try {
+          const parsed = JSON.parse(message.payload) as { revision?: unknown; tripId?: unknown };
+          if (typeof parsed.revision === "number" && typeof parsed.tripId === "string") {
+            onChange({ revision: parsed.revision, tripId: parsed.tripId });
+          }
+        } catch {
+          return;
+        }
+      });
+      await connection.query("LISTEN ambla_trip_changes");
+      return async () => {
+        connection.release();
+        await client.end();
+      };
+    },
+  };
+}
+
 export function createDatabase(options: DatabaseOptions): DatabaseRuntime {
   const readinessTimeoutMs = options.readinessTimeoutMs ?? 1_000;
   const pool = new Pool({

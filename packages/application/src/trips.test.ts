@@ -41,7 +41,11 @@ describe("private trip workspace", () => {
     expect(trip.startDate).toBeUndefined();
     const loaded = await trips.getTrip({ tripId: trip.id, user: ana });
     expect(loaded.participants).toHaveLength(1);
-    expect(loaded.participants[0]).toMatchObject({ isOwner: true, state: "ACTIVE", userId: ana.id });
+    expect(loaded.participants[0]).toMatchObject({
+      isOwner: true,
+      state: "ACTIVE",
+      userId: ana.id,
+    });
     expect(loaded.phase).toBe("PLANNING");
     expect(loaded.destinations[0]?.name).toBe("Lisbon");
   });
@@ -54,7 +58,9 @@ describe("private trip workspace", () => {
     });
     const listed = await trips.listTrips({ user: ana });
     expect(listed[0]?.id).toBe(trip.id);
-    await expect(trips.getTrip({ tripId: trip.id, user: leo })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(trips.getTrip({ tripId: trip.id, user: leo })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
   });
 
   it("refuses leaving the only active owner", async () => {
@@ -63,7 +69,9 @@ describe("private trip workspace", () => {
       draft: { defaultCurrency: "USD", name: "Kyoto" },
       user: ana,
     });
-    await expect(trips.leave({ tripId: trip.id, user: ana })).rejects.toBeInstanceOf(OwnerInvariantError);
+    await expect(trips.leave({ tripId: trip.id, user: ana })).rejects.toBeInstanceOf(
+      OwnerInvariantError,
+    );
   });
 });
 
@@ -98,10 +106,12 @@ describe("manual itinerary commands", () => {
     expect(skipped.item.status).toBe("SKIPPED");
     expect(loaded.items.find((item) => item.id === first.item.id)?.status).toBe("SKIPPED");
     expect(loaded.items.find((item) => item.id === free.item.id)?.deletedAt).toBeDefined();
-    expect(loaded.timeline.rows.some((row) => row.kind === "item" && row.title === "Free afternoon")).toBe(
-      false,
+    expect(
+      loaded.timeline.rows.some((row) => row.kind === "item" && row.title === "Free afternoon"),
+    ).toBe(false);
+    expect(loaded.timeline.rows.some((row) => row.kind === "item" && row.title === "Tram 28")).toBe(
+      true,
     );
-    expect(loaded.timeline.rows.some((row) => row.kind === "item" && row.title === "Tram 28")).toBe(true);
     expect(deleted.trip.revision).toBeGreaterThan(trip.revision);
   });
 
@@ -112,8 +122,129 @@ describe("manual itinerary commands", () => {
       user: ana,
     });
     await trips.createDay({ tripId: trip.id, user: ana });
-    await expect(trips.createDay({ expectedRevision: trip.revision, tripId: trip.id, user: ana })).rejects.toMatchObject(
-      { name: "ConflictError" },
-    );
+    await expect(
+      trips.createDay({ expectedRevision: trip.revision, tripId: trip.id, user: ana }),
+    ).rejects.toMatchObject({ name: "ConflictError" });
+  });
+});
+
+describe("collaboration commands", () => {
+  it("lets a guest join, set a priority, and claim the same participant", async () => {
+    const { commands: trips, workspace } = commands();
+    const trip = await trips.createPrivateTrip({
+      draft: { defaultCurrency: "USD", name: "Lisbon together" },
+      user: ana,
+    });
+    const share = await trips.createShareLink({ tripId: trip.id, user: ana });
+    const joined = await trips.joinTrip({
+      code: share.code,
+      displayName: "Mia",
+      ip: "127.0.0.1",
+    });
+    expect(joined.participant.guestIdentityId).toBeDefined();
+    expect(joined.guestSessionToken).toBeDefined();
+    const guestActor = {
+      guestIdentityId: joined.participant.guestIdentityId ?? "",
+      kind: "guest" as const,
+    };
+    const item = await trips.createItem({
+      title: "Pastéis",
+      tripId: trip.id,
+      type: "RESTAURANT",
+      user: ana,
+    });
+    await trips.setPriority({
+      actor: guestActor,
+      itemId: item.item.id,
+      level: "MUST_SEE",
+      tripId: trip.id,
+    });
+    await expect(
+      trips.createItem({ actor: guestActor, title: "Secret edit", tripId: trip.id, type: "PLACE" }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    const claimed = await trips.claimGuest({
+      guestIdentityId: joined.participant.guestIdentityId ?? "",
+      user: leo,
+    });
+    expect(claimed.claimedByUserId).toBe(leo.id);
+    const asLeo = await trips.getTrip({ tripId: trip.id, user: leo });
+    expect(asLeo.participant.id).toBe(joined.participant.id);
+    expect(asLeo.priorities[0]?.level).toBe("MUST_SEE");
+    expect(workspace.guestSessions[0]?.revokedAt).toBeDefined();
+  });
+
+  it("records independent flexibility, bookings, and mismatch without mutating booking facts", async () => {
+    const { commands: trips } = commands();
+    const trip = await trips.createPrivateTrip({
+      draft: { defaultCurrency: "USD", name: "Rome" },
+      user: ana,
+    });
+    const item = await trips.createItem({
+      flexibility: { date: "FLEXIBLE", place: "FIXED", startTime: "FLEXIBLE" },
+      scheduledDate: "2026-09-08",
+      startTime: "19:40",
+      title: "Fiumicino arrival",
+      tripId: trip.id,
+      type: "TRANSPORT",
+      user: ana,
+    });
+    const created = await trips.createBooking({
+      components: [
+        {
+          startLocalDate: "2026-09-08",
+          startLocalTime: "19:40",
+          timezone: "Europe/Rome",
+          tripItemId: item.item.id,
+        },
+      ],
+      confirmationCode: "ABC123",
+      status: "CONFIRMED",
+      tripId: trip.id,
+      type: "FLIGHT",
+      user: ana,
+    });
+    const updated = await trips.updateItem({
+      itemId: item.item.id,
+      patch: { startTime: "20:00" },
+      tripId: trip.id,
+      user: ana,
+    });
+    const listed = await trips.listBookings({ tripId: trip.id, user: ana });
+    expect(created.booking.components[0]?.timezone).toBe("Europe/Rome");
+    expect(listed.bookings[0]?.confirmationCode).toBe("ABC123");
+    expect(listed.bookings[0]?.components[0]?.startLocalTime).toBe("19:40");
+    expect(updated.item.startTime).toBe("20:00");
+    expect(listed.mismatches[0]).toMatchObject({ bookingId: created.booking.id });
+    expect(listed.signals[0]?.detail).toMatch(/flexible plan dimensions/);
+  });
+
+  it("replays an idempotent create and records actor separately from execution source", async () => {
+    const { commands: trips } = commands();
+    const trip = await trips.createPrivateTrip({
+      draft: { defaultCurrency: "USD", name: "Lisbon together" },
+      user: ana,
+    });
+    const first = await trips.createItem({
+      idempotencyKey: "item-1",
+      title: "Tram 28",
+      tripId: trip.id,
+      type: "ACTIVITY",
+      user: ana,
+    });
+    const retry = await trips.createItem({
+      idempotencyKey: "item-1",
+      title: "Tram 28",
+      tripId: trip.id,
+      type: "ACTIVITY",
+      user: ana,
+    });
+    const history = await trips.getHistory({ tripId: trip.id, user: ana });
+    const loaded = await trips.getTrip({ tripId: trip.id, user: ana });
+    expect(retry.item.id).toBe(first.item.id);
+    expect(loaded.items.filter((item) => item.deletedAt === undefined)).toHaveLength(1);
+    expect(history[0]).toMatchObject({
+      actorParticipantId: loaded.participant.id,
+      executionSource: "MANUAL",
+    });
   });
 });

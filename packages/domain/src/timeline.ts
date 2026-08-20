@@ -38,7 +38,9 @@ export function projectTimeline(input: {
   destinations: readonly TripDestination[];
   items: readonly TripItem[];
 }): TimelineProjection {
-  const destinationsById = new Map(input.destinations.map((destination) => [destination.id, destination]));
+  const destinationsById = new Map(
+    input.destinations.map((destination) => [destination.id, destination]),
+  );
   const activeItems = input.items.filter(isActivePlanItem);
   const days = [...input.days].sort((left, right) => left.ordinal - right.ordinal);
   const rows: TimelineRow[] = [];
@@ -55,9 +57,7 @@ export function projectTimeline(input: {
       ...(day.date === undefined ? {} : { date: day.date }),
       ...(destination ? { destinationName: destination.name } : {}),
     });
-    const dayItems = activeItems
-      .filter((item) => item.dayId === day.id)
-      .sort(compareItems);
+    const dayItems = activeItems.filter((item) => item.dayId === day.id).sort(compareItems);
     for (const item of dayItems) {
       rows.push(toItemRow(item));
     }

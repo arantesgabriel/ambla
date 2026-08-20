@@ -21,7 +21,9 @@ let databaseUrl: string;
 function assertIsIsolatedDatabase(url: string): void {
   const databaseName = new URL(url).pathname.slice(1);
   if (!databaseName.toLowerCase().includes("test")) {
-    throw new Error("TEST_DATABASE_URL must identify an isolated database whose name includes 'test'.");
+    throw new Error(
+      "TEST_DATABASE_URL must identify an isolated database whose name includes 'test'.",
+    );
   }
 }
 
@@ -84,7 +86,11 @@ async function buildTripApi() {
   return { api, mailbox };
 }
 
-async function signIn(api: ReturnType<typeof buildApi>, mailbox: DevelopmentMailbox, email: string) {
+async function signIn(
+  api: ReturnType<typeof buildApi>,
+  mailbox: DevelopmentMailbox,
+  email: string,
+) {
   await api.inject({ method: "POST", payload: { email }, url: "/v1/auth/magic-link" });
   const magicUrl = mailbox.latestFor(email)?.url ?? "";
   const verify = await api.inject({
@@ -109,7 +115,11 @@ describe("private trip authorization", () => {
     expect(created.statusCode).toBe(201);
     const tripId = created.json().id as string;
 
-    const listed = await api.inject({ headers: { cookie: ownerCookie }, method: "GET", url: "/v1/trips" });
+    const listed = await api.inject({
+      headers: { cookie: ownerCookie },
+      method: "GET",
+      url: "/v1/trips",
+    });
     const reopened = await api.inject({
       headers: { cookie: ownerCookie },
       method: "GET",
@@ -199,10 +209,133 @@ describe("private trip authorization", () => {
     expect(destination.statusCode).toBe(201);
     expect(again.json().destination.id).not.toBe(destination.json().destination.id);
     expect(skipped.json().item.status).toBe("SKIPPED");
-    expect(detail.json().items.some((item: { title: string }) => item.title === "Tram")).toBe(false);
-    expect(detail.json().timeline.rows.some((row: { title?: string }) => row.title === "Free afternoon")).toBe(
-      true,
+    expect(detail.json().items.some((item: { title: string }) => item.title === "Tram")).toBe(
+      false,
     );
+    expect(
+      detail.json().timeline.rows.some((row: { title?: string }) => row.title === "Free afternoon"),
+    ).toBe(true);
     expect(detail.json().destinations).toHaveLength(2);
+  });
+});
+
+describe("collaborative trip authorization", () => {
+  it("lets a guest join by code, keeps identity on claim, and isolates outsiders", async () => {
+    const { api, mailbox } = await buildTripApi();
+    const ownerCookie = await signIn(api, mailbox, "owner@example.com");
+    const claimCookie = await signIn(api, mailbox, "guest-later@example.com");
+    const outsiderCookie = await signIn(api, mailbox, "outsider@example.com");
+    const created = await api.inject({
+      headers: { cookie: ownerCookie },
+      method: "POST",
+      payload: { name: "Lisbon together" },
+      url: "/v1/trips",
+    });
+    const tripId = created.json().id as string;
+    const share = await api.inject({
+      headers: { cookie: ownerCookie },
+      method: "POST",
+      url: `/v1/trips/${tripId}/share-links`,
+    });
+    expect(share.statusCode).toBe(201);
+    const joined = await api.inject({
+      method: "POST",
+      payload: { code: share.json().code, displayName: "Mia" },
+      url: "/v1/join",
+    });
+    expect(joined.statusCode).toBe(201);
+    const guestCookie = String(joined.headers["set-cookie"] ?? "").split(";")[0] ?? "";
+    const item = await api.inject({
+      headers: { cookie: ownerCookie },
+      method: "POST",
+      payload: { title: "Pastéis", type: "RESTAURANT" },
+      url: `/v1/trips/${tripId}/items`,
+    });
+    const priority = await api.inject({
+      headers: { cookie: guestCookie },
+      method: "POST",
+      payload: { level: "MUST_SEE" },
+      url: `/v1/trips/${tripId}/items/${item.json().item.id}/priority`,
+    });
+    const forbiddenEdit = await api.inject({
+      headers: { cookie: guestCookie },
+      method: "POST",
+      payload: { title: "Secret", type: "PLACE" },
+      url: `/v1/trips/${tripId}/items`,
+    });
+    const outsiderShare = await api.inject({
+      headers: { cookie: outsiderCookie },
+      method: "GET",
+      url: `/v1/trips/${tripId}/share-links`,
+    });
+    const claimed = await api.inject({
+      headers: { cookie: `${claimCookie}; ${guestCookie}` },
+      method: "POST",
+      url: `/v1/trips/${tripId}/claim`,
+    });
+    const asClaimed = await api.inject({
+      headers: { cookie: claimCookie },
+      method: "GET",
+      url: `/v1/trips/${tripId}`,
+    });
+
+    expect(priority.statusCode).toBe(200);
+    expect(forbiddenEdit.statusCode).toBe(403);
+    expect(outsiderShare.statusCode).toBe(403);
+    expect(claimed.json().status).toBe("claimed");
+    expect(asClaimed.statusCode).toBe(200);
+    expect(asClaimed.json().currentParticipantId).toBe(joined.json().participantId);
+  });
+
+  it("stores a multi-segment booking and returns 409 on a stale write", async () => {
+    const { api, mailbox } = await buildTripApi();
+    const cookie = await signIn(api, mailbox, "booker@example.com");
+    const created = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { name: "Rome" },
+      url: "/v1/trips",
+    });
+    const tripId = created.json().id as string;
+    const booking = await api.inject({
+      headers: { "idempotency-key": "booking-1", cookie },
+      method: "POST",
+      payload: {
+        components: [
+          { startLocalDate: "2026-09-01", startLocalTime: "08:10", timezone: "Europe/Lisbon" },
+          { startLocalDate: "2026-09-08", startLocalTime: "19:40", timezone: "Europe/Rome" },
+        ],
+        confirmationCode: "ABC123",
+        status: "CONFIRMED",
+        type: "FLIGHT",
+      },
+      url: `/v1/trips/${tripId}/bookings`,
+    });
+    const retry = await api.inject({
+      headers: { "idempotency-key": "booking-1", cookie },
+      method: "POST",
+      payload: {
+        components: [{ timezone: "Europe/Lisbon" }],
+        status: "CONFIRMED",
+        type: "FLIGHT",
+      },
+      url: `/v1/trips/${tripId}/bookings`,
+    });
+    const stale = await api.inject({
+      headers: { cookie, "if-match": "1" },
+      method: "POST",
+      payload: { title: "Day 1" },
+      url: `/v1/trips/${tripId}/days`,
+    });
+    const listed = await api.inject({
+      headers: { cookie },
+      method: "GET",
+      url: `/v1/trips/${tripId}/bookings`,
+    });
+
+    expect(booking.statusCode).toBe(201);
+    expect(retry.json().bookingId).toBe(booking.json().bookingId);
+    expect(stale.statusCode).toBe(409);
+    expect(listed.json().bookings[0].components).toHaveLength(2);
   });
 });

@@ -1,30 +1,144 @@
 import type {
+  Booking,
+  ChangeRecord,
+  GuestIdentity,
+  GuestSession,
+  ParticipantItemPriority,
+  ParticipantTripProfile,
+  TravelConstraint,
   Trip,
   TripDay,
   TripDestination,
   TripItem,
   TripParticipant,
+  TripProfile,
+  TripShareLink,
 } from "@ambla/domain";
 
-import type { TripWorkspace } from "./trip-workspace.js";
+import type { IdempotencyRecord, TripMutation, TripWorkspace } from "./trip-workspace.js";
 
 export class MemoryTripWorkspace implements TripWorkspace {
+  public readonly bookings: Booking[] = [];
+  public readonly changes: ChangeRecord[] = [];
+  public readonly constraints: TravelConstraint[] = [];
   public readonly days: TripDay[] = [];
   public readonly destinations: TripDestination[] = [];
+  public readonly guestIdentities: GuestIdentity[] = [];
+  public readonly guestSessions: GuestSession[] = [];
+  public readonly idempotency: IdempotencyRecord[] = [];
   public readonly items: TripItem[] = [];
+  public readonly notifications: Array<{ revision: number; tripId: string }> = [];
+  public readonly participantProfiles: ParticipantTripProfile[] = [];
   public readonly participants: TripParticipant[] = [];
+  public readonly priorities: ParticipantItemPriority[] = [];
+  public readonly shareLinks: TripShareLink[] = [];
+  public readonly tripProfiles: TripProfile[] = [];
   public readonly trips: Trip[] = [];
+
+  public async applyMutation(mutation: TripMutation): Promise<void> {
+    this.replace(this.trips, mutation.trip);
+    this.replace(this.changes, mutation.change);
+    mutation.days?.forEach((day) => this.replace(this.days, day));
+    mutation.destinations?.forEach((destination) => this.replace(this.destinations, destination));
+    mutation.items?.forEach((item) => this.replace(this.items, item));
+    mutation.participants?.forEach((participant) => this.replace(this.participants, participant));
+    mutation.guestIdentities?.forEach((guest) => this.replace(this.guestIdentities, guest));
+    mutation.guestSessions?.forEach((session) => this.replace(this.guestSessions, session));
+    mutation.shareLinks?.forEach((link) => this.replace(this.shareLinks, link));
+    mutation.priorities?.forEach((priority) => this.replacePriority(priority));
+    mutation.constraints?.forEach((constraint) => this.replace(this.constraints, constraint));
+    mutation.bookings?.forEach((booking) => this.replace(this.bookings, booking));
+    mutation.participantProfiles?.forEach((profile) => this.replaceProfile(profile));
+    if (mutation.tripProfile) {
+      this.replaceTripProfile(mutation.tripProfile);
+    }
+    if (mutation.idempotency) {
+      this.replaceIdempotency(mutation.idempotency);
+    }
+    if (mutation.notify !== false) {
+      this.notifications.push({ revision: mutation.trip.revision, tripId: mutation.trip.id });
+    }
+  }
+
+  public async findBooking(tripId: string, bookingId: string): Promise<Booking | undefined> {
+    return this.bookings.find((booking) => booking.tripId === tripId && booking.id === bookingId);
+  }
+
+  public async findGuestIdentity(id: string): Promise<GuestIdentity | undefined> {
+    return this.guestIdentities.find((guest) => guest.id === id);
+  }
+
+  public async findGuestSessionByTokenHash(tokenHash: string): Promise<GuestSession | undefined> {
+    return this.guestSessions.find((session) => session.tokenHash === tokenHash);
+  }
+
+  public async findIdempotency(
+    participantId: string,
+    key: string,
+  ): Promise<IdempotencyRecord | undefined> {
+    return this.idempotency.find(
+      (record) => record.participantId === participantId && record.key === key,
+    );
+  }
 
   public async findItem(tripId: string, itemId: string): Promise<TripItem | undefined> {
     return this.items.find((item) => item.tripId === tripId && item.id === itemId);
   }
 
-  public async findParticipantByUser(tripId: string, userId: string): Promise<TripParticipant | undefined> {
-    return this.participants.find((participant) => participant.tripId === tripId && participant.userId === userId);
+  public async findParticipantByGuest(
+    tripId: string,
+    guestIdentityId: string,
+  ): Promise<TripParticipant | undefined> {
+    return this.participants.find(
+      (participant) =>
+        participant.tripId === tripId && participant.guestIdentityId === guestIdentityId,
+    );
+  }
+
+  public async findParticipantByUser(
+    tripId: string,
+    userId: string,
+  ): Promise<TripParticipant | undefined> {
+    return this.participants.find(
+      (participant) => participant.tripId === tripId && participant.userId === userId,
+    );
+  }
+
+  public async findShareByCodeHash(codeHash: string): Promise<TripShareLink | undefined> {
+    return this.shareLinks.find((link) => link.codeHash === codeHash);
+  }
+
+  public async findShareByTokenHash(tokenHash: string): Promise<TripShareLink | undefined> {
+    return this.shareLinks.find((link) => link.tokenHash === tokenHash);
+  }
+
+  public async findShareLink(
+    tripId: string,
+    shareLinkId: string,
+  ): Promise<TripShareLink | undefined> {
+    return this.shareLinks.find((link) => link.tripId === tripId && link.id === shareLinkId);
   }
 
   public async findTrip(tripId: string): Promise<Trip | undefined> {
     return this.trips.find((trip) => trip.id === tripId);
+  }
+
+  public async findTripProfile(tripId: string): Promise<TripProfile | undefined> {
+    return this.tripProfiles.find((profile) => profile.tripId === tripId);
+  }
+
+  public async listBookings(tripId: string): Promise<Booking[]> {
+    return this.bookings.filter((booking) => booking.tripId === tripId);
+  }
+
+  public async listChangeRecords(tripId: string): Promise<ChangeRecord[]> {
+    return this.changes
+      .filter((change) => change.tripId === tripId)
+      .sort((left, right) => right.revision - left.revision);
+  }
+
+  public async listConstraints(tripId: string): Promise<TravelConstraint[]> {
+    return this.constraints.filter((constraint) => constraint.tripId === tripId);
   }
 
   public async listDays(tripId: string): Promise<TripDay[]> {
@@ -35,48 +149,107 @@ export class MemoryTripWorkspace implements TripWorkspace {
     return this.destinations.filter((destination) => destination.tripId === tripId);
   }
 
+  public async listGuestSessionsByGuest(guestIdentityId: string): Promise<GuestSession[]> {
+    return this.guestSessions.filter((session) => session.guestIdentityId === guestIdentityId);
+  }
+
   public async listItems(tripId: string): Promise<TripItem[]> {
     return this.items.filter((item) => item.tripId === tripId);
+  }
+
+  public async listParticipantProfiles(tripId: string): Promise<ParticipantTripProfile[]> {
+    const ids = new Set(
+      this.participants
+        .filter((participant) => participant.tripId === tripId)
+        .map((participant) => participant.id),
+    );
+    return this.participantProfiles.filter((profile) => ids.has(profile.tripParticipantId));
   }
 
   public async listParticipants(tripId: string): Promise<TripParticipant[]> {
     return this.participants.filter((participant) => participant.tripId === tripId);
   }
 
-  public async listTripsForUser(userId: string): Promise<Trip[]> {
-    const tripIds = new Set(
-      this.participants
-        .filter((participant) => participant.userId === userId && participant.state === "ACTIVE")
-        .map((participant) => participant.tripId),
+  public async listPriorities(tripId: string): Promise<ParticipantItemPriority[]> {
+    const itemIds = new Set(
+      this.items.filter((item) => item.tripId === tripId).map((item) => item.id),
     );
-    return this.trips.filter((trip) => tripIds.has(trip.id));
+    return this.priorities.filter((priority) => itemIds.has(priority.tripItemId));
   }
 
-  public async saveDay(day: TripDay): Promise<void> {
-    this.replace(this.days, day);
+  public async listShareLinks(tripId: string): Promise<TripShareLink[]> {
+    return this.shareLinks.filter((link) => link.tripId === tripId);
   }
 
-  public async saveDestination(destination: TripDestination): Promise<void> {
-    this.replace(this.destinations, destination);
+  public async listTripsForGuest(guestIdentityId: string): Promise<Trip[]> {
+    return this.tripsFor((participant) => participant.guestIdentityId === guestIdentityId);
   }
 
-  public async saveItem(item: TripItem): Promise<void> {
-    this.replace(this.items, item);
-  }
-
-  public async saveParticipants(participants: readonly TripParticipant[]): Promise<void> {
-    for (const participant of participants) {
-      this.replace(this.participants, participant);
-    }
+  public async listTripsForUser(userId: string): Promise<Trip[]> {
+    return this.tripsFor((participant) => participant.userId === userId);
   }
 
   public async savePrivateTrip(input: { owner: TripParticipant; trip: Trip }): Promise<void> {
     this.replace(this.trips, input.trip);
     this.replace(this.participants, input.owner);
+    this.replaceTripProfile({
+      interests: [],
+      transportPreferences: [],
+      tripId: input.trip.id,
+    });
   }
 
-  public async saveTrip(trip: Trip): Promise<void> {
-    this.replace(this.trips, trip);
+  private tripsFor(match: (participant: TripParticipant) => boolean): Trip[] {
+    const tripIds = new Set(
+      this.participants
+        .filter((participant) => participant.state === "ACTIVE" && match(participant))
+        .map((participant) => participant.tripId),
+    );
+    return this.trips.filter((trip) => tripIds.has(trip.id));
+  }
+
+  private replacePriority(priority: ParticipantItemPriority): void {
+    const index = this.priorities.findIndex(
+      (entry) =>
+        entry.tripItemId === priority.tripItemId &&
+        entry.tripParticipantId === priority.tripParticipantId,
+    );
+    if (index === -1) {
+      this.priorities.push(priority);
+      return;
+    }
+    this.priorities[index] = priority;
+  }
+
+  private replaceProfile(profile: ParticipantTripProfile): void {
+    const index = this.participantProfiles.findIndex(
+      (entry) => entry.tripParticipantId === profile.tripParticipantId,
+    );
+    if (index === -1) {
+      this.participantProfiles.push(profile);
+      return;
+    }
+    this.participantProfiles[index] = profile;
+  }
+
+  private replaceTripProfile(profile: TripProfile): void {
+    const index = this.tripProfiles.findIndex((entry) => entry.tripId === profile.tripId);
+    if (index === -1) {
+      this.tripProfiles.push(profile);
+      return;
+    }
+    this.tripProfiles[index] = profile;
+  }
+
+  private replaceIdempotency(record: IdempotencyRecord): void {
+    const index = this.idempotency.findIndex(
+      (entry) => entry.participantId === record.participantId && entry.key === record.key,
+    );
+    if (index === -1) {
+      this.idempotency.push(record);
+      return;
+    }
+    this.idempotency[index] = record;
   }
 
   private replace<T extends { id: string }>(records: T[], next: T): void {

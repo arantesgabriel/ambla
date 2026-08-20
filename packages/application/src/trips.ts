@@ -1,25 +1,62 @@
 import {
   archiveTrip,
+  assertCanPerform,
+  bookingConfirmedButFlexible,
   bumpTripRevision,
   cancelTrip,
+  claimGuestIdentity,
+  claimParticipant,
+  changeParticipantAccess,
   civilDateUtc,
-  createOwnerParticipant,
+  createBooking,
+  createBookingComponent,
+  createChangeRecord,
+  createGuestIdentity,
+  createGuestSession,
   createOpaqueId,
+  createOwnerParticipant,
+  createParticipantTripProfile,
+  createTravelConstraint,
   createTripDay,
   createTripDestination,
   createTripDraft,
   createTripItem,
+  createTripParticipant,
+  createTripProfile,
+  createTripShareLink,
   deleteTripItem,
   deriveTripPhase,
+  detectBookingMismatch,
+  ForbiddenCollaborationError,
+  InactiveShareError,
+  isActiveGuestSession,
+  isActiveShareLink,
   leaveTrip,
   moveTripItem,
   openPrivateTrip,
+  permissionsFor,
+  projectEffectiveTravelContext,
+  projectGroupItemPriority,
+  projectGroupTravelContext,
   projectTimeline,
   removeParticipant,
+  revokeGuestSession,
+  revokeShareLink,
   sendTripItemToIdeas,
+  setParticipantItemPriority,
   skipTripItem,
+  touchGuestSession,
+  transferOwnership,
   updateTripItemDetails,
+  type Booking,
+  type BookingComponent,
+  type FlexibilityProfile,
+  type GuestSession,
+  type ItemPriorityLevel,
+  type ParticipantAccessLevel,
+  type ParticipantTripProfile,
   type Trip,
+  type TripAction,
   type TripDay,
   type TripDestination,
   type TripDraft,
@@ -27,41 +64,128 @@ import {
   type TripItemDetailsPatch,
   type TripItemType,
   type TripParticipant,
+  type TripProfile,
+  type TripShareLink,
   type User,
 } from "@ambla/domain";
 
-import { ConflictError, ForbiddenError, NotFoundError } from "./errors.js";
+import { resolveActor, type Actor } from "./actor.js";
+import { ConflictError, ForbiddenError, NotFoundError, RateLimitedError } from "./errors.js";
 import type { Clock } from "./identity.js";
-import type { TripWorkspace } from "./trip-workspace.js";
+import { createFixedWindowRateLimiter } from "./rate-limit.js";
+import {
+  generateSecretToken,
+  generateShareCode,
+  hashSecret,
+  normalizeShareCode,
+} from "./secrets.js";
+import type { TripMutation, TripWorkspace } from "./trip-workspace.js";
+
+export const JOIN_IP_LIMIT = 10;
+export const JOIN_IP_WINDOW_MS = 15 * 60 * 1000;
+export const GUEST_SESSION_COOKIE = "ambla.guest_session";
 
 export interface TripAccess {
+  readonly actor: Actor;
   readonly participant: TripParticipant;
   readonly trip: Trip;
 }
 
-export function createTripCommands(options: { clock?: Clock; workspace: TripWorkspace }) {
+export interface CreateTripCommandsOptions {
+  readonly clock?: Clock;
+  readonly onCommitted?: (signal: { revision: number; tripId: string }) => Promise<void> | void;
+  readonly workspace: TripWorkspace;
+}
+
+function asForbidden(error: unknown): never {
+  if (error instanceof ForbiddenCollaborationError || error instanceof InactiveShareError) {
+    throw new ForbiddenError(error.message);
+  }
+  throw error;
+}
+
+export function createTripCommands(options: CreateTripCommandsOptions) {
   const clock = options.clock ?? { now: () => new Date() };
   const { workspace } = options;
+  const joinLimiter = createFixedWindowRateLimiter({
+    limit: JOIN_IP_LIMIT,
+    windowMs: JOIN_IP_WINDOW_MS,
+  });
 
-  async function requireTrip(tripId: string, user: User, expectedRevision?: number): Promise<TripAccess> {
-    const trip = await workspace.findTrip(tripId);
+  async function requireAccess(input: {
+    action: TripAction;
+    actor?: Actor;
+    expectedRevision?: number;
+    tripId: string;
+    user?: User;
+  }): Promise<TripAccess> {
+    const trip = await workspace.findTrip(input.tripId);
     if (!trip) {
       throw new NotFoundError();
     }
-    const participant = await workspace.findParticipantByUser(tripId, user.id);
+    const actor = resolveActor(input);
+    const participant =
+      actor.kind === "user"
+        ? await workspace.findParticipantByUser(trip.id, actor.user.id)
+        : await workspace.findParticipantByGuest(trip.id, actor.guestIdentityId);
     if (!participant || participant.state !== "ACTIVE") {
       throw new ForbiddenError();
     }
-    if (expectedRevision !== undefined && expectedRevision !== trip.revision) {
+    try {
+      assertCanPerform(participant, input.action);
+    } catch (error) {
+      asForbidden(error);
+    }
+    if (input.expectedRevision !== undefined && input.expectedRevision !== trip.revision) {
       throw new ConflictError("The trip changed. Refresh and try again.");
     }
-    return { participant, trip };
+    return { actor, participant, trip };
   }
 
-  async function commit(trip: Trip): Promise<Trip> {
-    const next = bumpTripRevision(trip, clock.now());
-    await workspace.saveTrip(next);
-    return next;
+  async function mutate<T>(
+    access: TripAccess,
+    summary: string,
+    build: (nextTrip: Trip) => Promise<{
+      payload?: Omit<TripMutation, "change" | "trip">;
+      result: T;
+      trip?: Trip;
+    }>,
+    idempotencyKey?: string,
+  ): Promise<T> {
+    if (idempotencyKey) {
+      const replay = await workspace.findIdempotency(access.participant.id, idempotencyKey);
+      if (replay) {
+        return JSON.parse(replay.responseJson) as T;
+      }
+    }
+    const nextTrip = bumpTripRevision(access.trip, clock.now());
+    const built = await build(nextTrip);
+    const savedTrip = built.trip ?? nextTrip;
+    const change = createChangeRecord({
+      actorParticipantId: access.participant.id,
+      createdAt: clock.now(),
+      id: createOpaqueId(clock.now().getTime()),
+      revision: savedTrip.revision,
+      summary,
+      tripId: savedTrip.id,
+    });
+    await workspace.applyMutation({
+      ...built.payload,
+      change,
+      trip: savedTrip,
+      ...(idempotencyKey
+        ? {
+            idempotency: {
+              key: idempotencyKey,
+              participantId: access.participant.id,
+              responseJson: JSON.stringify(built.result),
+              tripId: savedTrip.id,
+            },
+          }
+        : {}),
+    });
+    await options.onCommitted?.({ revision: savedTrip.revision, tripId: savedTrip.id });
+    return built.result;
   }
 
   async function summarize(trip: Trip) {
@@ -77,101 +201,287 @@ export function createTripCommands(options: { clock?: Clock; workspace: TripWork
     });
   }
 
-  async function listTripSummaries(user: User) {
-    const trips = await workspace.listTripsForUser(user.id);
+  async function listTripSummaries(actor: Actor) {
+    const trips =
+      actor.kind === "user"
+        ? await workspace.listTripsForUser(actor.user.id)
+        : await workspace.listTripsForGuest(actor.guestIdentityId);
     return Promise.all(trips.map(async (entry) => summarize(entry)));
   }
 
+  async function collaborationView(tripId: string) {
+    const [participants, tripProfile, participantProfiles, constraints, priorities, items] =
+      await Promise.all([
+        workspace.listParticipants(tripId),
+        workspace.findTripProfile(tripId),
+        workspace.listParticipantProfiles(tripId),
+        workspace.listConstraints(tripId),
+        workspace.listPriorities(tripId),
+        workspace.listItems(tripId),
+      ]);
+    const profile = tripProfile ?? createTripProfile({ tripId });
+    const group = projectGroupTravelContext({
+      constraints,
+      participantProfiles,
+      tripProfile: profile,
+    });
+    return {
+      constraints,
+      effective: projectEffectiveTravelContext(group),
+      group,
+      participantProfiles,
+      participants,
+      priorities,
+      priorityProjections: items
+        .filter((item) => item.deletedAt === undefined)
+        .map((item) =>
+          projectGroupItemPriority({
+            itemId: item.id,
+            participants,
+            priorities,
+          }),
+        ),
+      tripProfile: profile,
+    };
+  }
+
   return {
-    async archive(input: { expectedRevision?: number; tripId: string; user: User }) {
-      const { trip } = await requireTrip(input.tripId, input.user, input.expectedRevision);
-      const next = archiveTrip(trip, clock.now());
-      await workspace.saveTrip(next);
-      return next;
+    async archive(input: {
+      actor?: Actor;
+      expectedRevision?: number;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "administerTrip" });
+      return mutate(access, "Archived the trip", async (trip) => {
+        const archived = archiveTrip(trip, clock.now());
+        return { result: archived, trip: archived };
+      });
     },
 
-    async cancel(input: { expectedRevision?: number; tripId: string; user: User }) {
-      const { trip } = await requireTrip(input.tripId, input.user, input.expectedRevision);
-      const next = cancelTrip(trip, clock.now());
-      await workspace.saveTrip(next);
-      return next;
+    async cancel(input: { actor?: Actor; expectedRevision?: number; tripId: string; user?: User }) {
+      const access = await requireAccess({ ...input, action: "administerTrip" });
+      return mutate(access, "Cancelled the trip", async (trip) => {
+        const cancelled = cancelTrip(trip, clock.now());
+        return { result: cancelled, trip: cancelled };
+      });
+    },
+
+    async changeAccess(input: {
+      accessLevel: ParticipantAccessLevel;
+      actor?: Actor;
+      expectedRevision?: number;
+      participantId: string;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "manageParticipants" });
+      const participants = changeParticipantAccess(
+        await workspace.listParticipants(access.trip.id),
+        input.participantId,
+        input.accessLevel,
+      );
+      return mutate(access, "Updated traveler access", async () => ({
+        payload: { participants },
+        result: participants,
+      }));
+    },
+
+    async claimGuest(input: { guestIdentityId: string; user: User }) {
+      const guest = await workspace.findGuestIdentity(input.guestIdentityId);
+      if (!guest) {
+        throw new NotFoundError("That guest identity was not found.");
+      }
+      const claimed = claimGuestIdentity(guest, input.user.id, clock.now());
+      const trips = await workspace.listTripsForGuest(guest.id);
+      const sessions = await workspace.listGuestSessionsByGuest(guest.id);
+      for (const trip of trips) {
+        const participants = await workspace.listParticipants(trip.id);
+        const current = participants.find(
+          (participant) => participant.guestIdentityId === guest.id,
+        );
+        if (!current) {
+          continue;
+        }
+        const nextParticipants = participants.map((participant) =>
+          participant.id === current.id
+            ? claimParticipant(participant, input.user.id)
+            : participant,
+        );
+        const next = bumpTripRevision(trip, clock.now());
+        await workspace.applyMutation({
+          change: createChangeRecord({
+            actorParticipantId: current.id,
+            createdAt: clock.now(),
+            id: createOpaqueId(clock.now().getTime()),
+            revision: next.revision,
+            summary: "Claimed guest contributions",
+            tripId: next.id,
+          }),
+          guestIdentities: [claimed],
+          guestSessions: sessions.map((session) => revokeGuestSession(session, clock.now())),
+          participants: nextParticipants,
+          trip: next,
+        });
+        await options.onCommitted?.({ revision: next.revision, tripId: next.id });
+      }
+      return claimed;
+    },
+
+    async createBooking(input: {
+      actor?: Actor;
+      components: ReadonlyArray<Partial<BookingComponent> & Pick<BookingComponent, never>>;
+      confirmationCode?: string;
+      expectedRevision?: number;
+      idempotencyKey?: string;
+      provider?: string;
+      status?: Booking["status"];
+      tripId: string;
+      type: Booking["type"];
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "manageBookings" });
+      const booking = createBooking({
+        components: input.components.map((component, index) =>
+          createBookingComponent({
+            ...component,
+            id: component.id ?? createOpaqueId(clock.now().getTime() + index),
+          }),
+        ),
+        createdAt: clock.now(),
+        createdByParticipantId: access.participant.id,
+        id: createOpaqueId(clock.now().getTime()),
+        tripId: access.trip.id,
+        type: input.type,
+        ...(input.confirmationCode === undefined
+          ? {}
+          : { confirmationCode: input.confirmationCode }),
+        ...(input.provider === undefined ? {} : { provider: input.provider }),
+        ...(input.status === undefined ? {} : { status: input.status }),
+      });
+      return mutate(
+        access,
+        "Added a booking",
+        async (trip) => ({ payload: { bookings: [booking] }, result: { booking, trip } }),
+        input.idempotencyKey,
+      );
+    },
+
+    async createConstraint(input: {
+      actor?: Actor;
+      expectedRevision?: number;
+      scope: "TRIP" | "PARTICIPANT";
+      targetId?: string;
+      tripId: string;
+      type: string;
+      user?: User;
+      value: string;
+    }) {
+      const action = input.scope === "TRIP" ? "editOfficialPlan" : "editOwnProfile";
+      const access = await requireAccess({ ...input, action });
+      const constraint = createTravelConstraint({
+        createdByParticipantId: access.participant.id,
+        id: createOpaqueId(clock.now().getTime()),
+        scope: input.scope,
+        tripId: access.trip.id,
+        type: input.type,
+        value: input.value,
+        ...(input.targetId === undefined ? {} : { targetId: input.targetId }),
+      });
+      return mutate(access, "Added a travel constraint", async () => ({
+        payload: { constraints: [constraint] },
+        result: constraint,
+      }));
     },
 
     async createDay(input: {
+      actor?: Actor;
       date?: string;
       expectedRevision?: number;
       title?: string;
       tripId: string;
-      user: User;
+      user?: User;
     }) {
-      const { trip } = await requireTrip(input.tripId, input.user, input.expectedRevision);
-      const days = await workspace.listDays(trip.id);
+      const access = await requireAccess({ ...input, action: "editOfficialPlan" });
+      const days = await workspace.listDays(access.trip.id);
       const day = createTripDay({
         id: createOpaqueId(clock.now().getTime()),
         ordinal: days.length + 1,
-        tripId: trip.id,
+        tripId: access.trip.id,
         ...(input.date === undefined ? {} : { date: input.date }),
         ...(input.title === undefined ? {} : { title: input.title }),
       });
-      await workspace.saveDay(day);
-      const next = await commit(trip);
-      return { day, trip: next };
+      return mutate(access, "Added a day", async (trip) => ({
+        payload: { days: [day] },
+        result: { day, trip },
+      }));
     },
 
     async createDestination(input: {
+      actor?: Actor;
       expectedRevision?: number;
       name: string;
       placeId?: string;
       tripId: string;
-      user: User;
+      user?: User;
     }) {
-      const { trip } = await requireTrip(input.tripId, input.user, input.expectedRevision);
-      const destinations = await workspace.listDestinations(trip.id);
+      const access = await requireAccess({ ...input, action: "editOfficialPlan" });
+      const destinations = await workspace.listDestinations(access.trip.id);
       const destination = createTripDestination({
         id: createOpaqueId(clock.now().getTime()),
         name: input.name,
         order: destinations.length + 1,
-        tripId: trip.id,
+        tripId: access.trip.id,
         ...(input.placeId === undefined ? {} : { placeId: input.placeId }),
       });
-      await workspace.saveDestination(destination);
-      const next = await commit(trip);
-      return { destination, trip: next };
+      return mutate(access, "Added a destination", async (trip) => ({
+        payload: { destinations: [destination] },
+        result: { destination, trip },
+      }));
     },
 
     async createItem(input: {
+      actor?: Actor;
       dayId?: string;
       durationMinutes?: number;
       endTime?: string;
       expectedRevision?: number;
+      flexibility?: Partial<FlexibilityProfile>;
+      idempotencyKey?: string;
       notes?: string;
       scheduledDate?: string;
       startTime?: string;
       title: string;
       tripId: string;
       type: TripItemType;
-      user: User;
+      user?: User;
     }) {
-      const { participant, trip } = await requireTrip(input.tripId, input.user, input.expectedRevision);
-      const siblings = (await workspace.listItems(trip.id)).filter((item) => item.dayId === input.dayId);
+      const access = await requireAccess({ ...input, action: "editOfficialPlan" });
+      const siblings = (await workspace.listItems(access.trip.id)).filter(
+        (item) => item.dayId === input.dayId,
+      );
       const item = createTripItem({
         createdAt: clock.now(),
-        createdByParticipantId: participant.id,
+        createdByParticipantId: access.participant.id,
         id: createOpaqueId(clock.now().getTime()),
         position: siblings.length,
         title: input.title,
-        tripId: trip.id,
+        tripId: access.trip.id,
         type: input.type,
         ...(input.dayId === undefined ? {} : { dayId: input.dayId }),
         ...(input.durationMinutes === undefined ? {} : { durationMinutes: input.durationMinutes }),
         ...(input.endTime === undefined ? {} : { endTime: input.endTime }),
+        ...(input.flexibility === undefined ? {} : { flexibility: input.flexibility }),
         ...(input.notes === undefined ? {} : { notes: input.notes }),
         ...(input.scheduledDate === undefined ? {} : { scheduledDate: input.scheduledDate }),
         ...(input.startTime === undefined ? {} : { startTime: input.startTime }),
       });
-      await workspace.saveItem(item);
-      const next = await commit(trip);
-      return { item, trip: next };
+      return mutate(
+        access,
+        `Added ${item.title}`,
+        async (trip) => ({ payload: { items: [item] }, result: { item, trip } }),
+        input.idempotencyKey,
+      );
     },
 
     async createPrivateTrip(input: { draft: TripDraft; user: User }) {
@@ -197,31 +507,87 @@ export function createTripCommands(options: { clock?: Clock; workspace: TripWork
       });
       await workspace.savePrivateTrip({ owner, trip });
       if (draft.destination) {
-        await workspace.saveDestination(
-          createTripDestination({
-            id: createOpaqueId(now.getTime() + 2),
-            name: draft.destination,
-            order: 1,
+        await workspace.applyMutation({
+          change: createChangeRecord({
+            actorParticipantId: owner.id,
+            createdAt: now,
+            id: createOpaqueId(now.getTime() + 3),
+            revision: trip.revision,
+            summary: "Created the trip",
             tripId,
           }),
-        );
+          destinations: [
+            createTripDestination({
+              id: createOpaqueId(now.getTime() + 2),
+              name: draft.destination,
+              order: 1,
+              tripId,
+            }),
+          ],
+          notify: false,
+          trip,
+        });
       }
       return trip;
     },
 
-    async deleteItem(input: { expectedRevision?: number; itemId: string; tripId: string; user: User }) {
-      const { trip } = await requireTrip(input.tripId, input.user, input.expectedRevision);
-      const item = await workspace.findItem(trip.id, input.itemId);
+    async createShareLink(input: {
+      actor?: Actor;
+      expectedRevision?: number;
+      expiresAt?: Date;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "manageSharing" });
+      const token = generateSecretToken();
+      const code = generateShareCode();
+      const link = createTripShareLink({
+        codeHash: hashSecret(normalizeShareCode(code)),
+        createdAt: clock.now(),
+        createdByParticipantId: access.participant.id,
+        id: createOpaqueId(clock.now().getTime()),
+        tokenHash: hashSecret(token),
+        tripId: access.trip.id,
+        ...(input.expiresAt === undefined ? {} : { expiresAt: input.expiresAt }),
+      });
+      await mutate(access, "Created a share link", async () => ({
+        payload: { shareLinks: [link] },
+        result: link,
+      }));
+      return { code, link, token };
+    },
+
+    async deleteItem(input: {
+      actor?: Actor;
+      expectedRevision?: number;
+      itemId: string;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "editOfficialPlan" });
+      const item = await workspace.findItem(access.trip.id, input.itemId);
       if (!item || item.deletedAt) {
         throw new NotFoundError("The itinerary item was not found.");
       }
-      await workspace.saveItem(deleteTripItem(item, clock.now()));
-      const next = await commit(trip);
-      return { trip: next };
+      const nextItem = deleteTripItem(item, clock.now());
+      return mutate(access, "Removed an itinerary item", async (trip) => ({
+        payload: { items: [nextItem] },
+        result: { trip },
+      }));
     },
 
-    async getTimeline(input: { tripId: string; user: User }) {
-      await requireTrip(input.tripId, input.user);
+    async getCollaboration(input: { actor?: Actor; tripId: string; user?: User }) {
+      await requireAccess({ ...input, action: "read" });
+      return collaborationView(input.tripId);
+    },
+
+    async getHistory(input: { actor?: Actor; tripId: string; user?: User }) {
+      await requireAccess({ ...input, action: "read" });
+      return workspace.listChangeRecords(input.tripId);
+    },
+
+    async getTimeline(input: { actor?: Actor; tripId: string; user?: User }) {
+      await requireAccess({ ...input, action: "read" });
       const [days, destinations, items] = await Promise.all([
         workspace.listDays(input.tripId),
         workspace.listDestinations(input.tripId),
@@ -230,27 +596,36 @@ export function createTripCommands(options: { clock?: Clock; workspace: TripWork
       return projectTimeline({ days, destinations, items });
     },
 
-    async getTrip(input: { tripId: string; user: User }) {
-      const access = await requireTrip(input.tripId, input.user);
-      const [days, destinations, items, participants] = await Promise.all([
+    async getTrip(input: { actor?: Actor; tripId: string; user?: User }) {
+      const access = await requireAccess({ ...input, action: "read" });
+      const [days, destinations, items, bookings, collaboration] = await Promise.all([
         workspace.listDays(input.tripId),
         workspace.listDestinations(input.tripId),
         workspace.listItems(input.tripId),
-        workspace.listParticipants(input.tripId),
+        workspace.listBookings(input.tripId),
+        collaborationView(input.tripId),
       ]);
+      const visibleItems = items.filter((item) => item.deletedAt === undefined);
       return {
         ...access,
+        bookings,
         days,
         destinations,
         items,
-        participants,
+        mismatches: bookings.flatMap((booking) =>
+          visibleItems
+            .map((item) => detectBookingMismatch({ booking, item }))
+            .filter((mismatch): mismatch is NonNullable<typeof mismatch> => Boolean(mismatch)),
+        ),
+        permissions: permissionsFor(access.participant),
         phase: deriveTripPhase(access.trip, civilDateUtc(clock.now())),
         timeline: projectTimeline({ days, destinations, items }),
+        ...collaboration,
       };
     },
 
-    async home(input: { user: User }) {
-      const listed = await listTripSummaries(input.user);
+    async home(input: { actor?: Actor; user?: User }) {
+      const listed = await listTripSummaries(resolveActor(input));
       const ranked = listed
         .filter((entry) => entry.administrativeState === "OPEN")
         .sort((left, right) => {
@@ -267,28 +642,184 @@ export function createTripCommands(options: { clock?: Clock; workspace: TripWork
       };
     },
 
-    async leave(input: { expectedRevision?: number; tripId: string; user: User }) {
-      const { participant, trip } = await requireTrip(input.tripId, input.user, input.expectedRevision);
-      const participants = await workspace.listParticipants(trip.id);
-      await workspace.saveParticipants(leaveTrip(participants, participant.id, clock.now()));
-      return commit(trip);
+    async joinTrip(input: {
+      actor?: Actor;
+      code?: string;
+      displayName?: string;
+      ip: string;
+      token?: string;
+    }) {
+      const decision = joinLimiter.take(input.ip);
+      if (!decision.allowed) {
+        throw new RateLimitedError(
+          "Too many join attempts. Try again later.",
+          decision.retryAfterSeconds,
+        );
+      }
+      const link = input.token
+        ? await workspace.findShareByTokenHash(hashSecret(input.token))
+        : input.code
+          ? await workspace.findShareByCodeHash(hashSecret(normalizeShareCode(input.code)))
+          : undefined;
+      if (!link || !isActiveShareLink(link, clock.now())) {
+        throw new ForbiddenError("This share link is no longer available.");
+      }
+      const trip = await workspace.findTrip(link.tripId);
+      if (!trip) {
+        throw new NotFoundError();
+      }
+      if (input.actor?.kind === "user") {
+        const existing = await workspace.findParticipantByUser(trip.id, input.actor.user.id);
+        if (existing && existing.state === "ACTIVE") {
+          return { participant: existing, trip };
+        }
+        const participant = createTripParticipant({
+          accessLevel: link.accessLevel,
+          displayName: input.displayName?.trim() || input.actor.user.displayName,
+          id: createOpaqueId(clock.now().getTime()),
+          joinedAt: clock.now(),
+          tripId: trip.id,
+          userId: input.actor.user.id,
+        });
+        const next = bumpTripRevision(trip, clock.now());
+        await workspace.applyMutation({
+          change: createChangeRecord({
+            actorParticipantId: participant.id,
+            createdAt: clock.now(),
+            id: createOpaqueId(clock.now().getTime() + 1),
+            revision: next.revision,
+            summary: "Joined the trip",
+            tripId: next.id,
+          }),
+          participants: [participant],
+          trip: next,
+        });
+        await options.onCommitted?.({ revision: next.revision, tripId: next.id });
+        return { participant, trip: next };
+      }
+      if (input.actor?.kind === "guest") {
+        const existing = await workspace.findParticipantByGuest(
+          trip.id,
+          input.actor.guestIdentityId,
+        );
+        if (existing && existing.state === "ACTIVE") {
+          return { participant: existing, trip };
+        }
+      }
+      const nickname = input.displayName?.trim();
+      if (!nickname) {
+        throw new ForbiddenError("Choose a nickname to join.");
+      }
+      const guest = createGuestIdentity({
+        createdAt: clock.now(),
+        displayName: nickname,
+        id: createOpaqueId(clock.now().getTime()),
+      });
+      const participant = createTripParticipant({
+        accessLevel: link.accessLevel,
+        displayName: nickname,
+        guestIdentityId: guest.id,
+        id: createOpaqueId(clock.now().getTime() + 1),
+        joinedAt: clock.now(),
+        tripId: trip.id,
+      });
+      const rawSession = generateSecretToken();
+      const session = createGuestSession({
+        createdAt: clock.now(),
+        guestIdentityId: guest.id,
+        id: createOpaqueId(clock.now().getTime() + 2),
+        participantId: participant.id,
+        tokenHash: hashSecret(rawSession),
+        tripId: trip.id,
+      });
+      const next = bumpTripRevision(trip, clock.now());
+      await workspace.applyMutation({
+        change: createChangeRecord({
+          actorParticipantId: participant.id,
+          createdAt: clock.now(),
+          id: createOpaqueId(clock.now().getTime() + 3),
+          revision: next.revision,
+          summary: "Joined the trip as a guest",
+          tripId: next.id,
+        }),
+        guestIdentities: [guest],
+        guestSessions: [session],
+        participants: [participant],
+        trip: next,
+      });
+      await options.onCommitted?.({ revision: next.revision, tripId: next.id });
+      return { guestSessionToken: rawSession, participant, trip: next };
     },
 
-    async listTrips(input: { user: User }) {
-      return listTripSummaries(input.user);
+    async leave(input: { actor?: Actor; expectedRevision?: number; tripId: string; user?: User }) {
+      const access = await requireAccess({ ...input, action: "read" });
+      const participants = leaveTrip(
+        await workspace.listParticipants(access.trip.id),
+        access.participant.id,
+        clock.now(),
+      );
+      return mutate(access, "Left the trip", async (trip) => ({
+        payload: { participants },
+        result: trip,
+      }));
+    },
+
+    async listBookings(input: { actor?: Actor; tripId: string; user?: User }) {
+      await requireAccess({ ...input, action: "read" });
+      const [bookings, items] = await Promise.all([
+        workspace.listBookings(input.tripId),
+        workspace.listItems(input.tripId),
+      ]);
+      return {
+        bookings,
+        mismatches: bookings.flatMap((booking) => {
+          const linked = items.find((item) =>
+            booking.components.some((component) => component.tripItemId === item.id),
+          );
+          return linked ? [detectBookingMismatch({ booking, item: linked })].filter(Boolean) : [];
+        }),
+        signals: bookings.flatMap((booking) => {
+          const linkedItem = items.find((item) =>
+            booking.components.some((component) => component.tripItemId === item.id),
+          );
+          if (!linkedItem) {
+            return [];
+          }
+          return bookingConfirmedButFlexible(booking, linkedItem.flexibility)
+            ? [
+                {
+                  bookingId: booking.id,
+                  detail: "This confirmed booking still has flexible plan dimensions.",
+                },
+              ]
+            : [];
+        }),
+      };
+    },
+
+    async listShareLinks(input: { actor?: Actor; tripId: string; user?: User }) {
+      await requireAccess({ ...input, action: "manageSharing" });
+      return workspace.listShareLinks(input.tripId);
+    },
+
+    async listTrips(input: { actor?: Actor; user?: User }) {
+      return listTripSummaries(resolveActor(input));
     },
 
     async moveItem(input: {
+      actor?: Actor;
       dayId?: string | null;
       direction?: "down" | "up";
       expectedRevision?: number;
       itemId: string;
       tripId: string;
-      user: User;
+      user?: User;
     }) {
-      const { trip } = await requireTrip(input.tripId, input.user, input.expectedRevision);
-      const items = await workspace.listItems(trip.id);
-      const item = items.find((entry) => entry.id === input.itemId && entry.deletedAt === undefined);
+      const access = await requireAccess({ ...input, action: "editOfficialPlan" });
+      const items = await workspace.listItems(access.trip.id);
+      const item = items.find(
+        (entry) => entry.id === input.itemId && entry.deletedAt === undefined,
+      );
       if (!item) {
         throw new NotFoundError("The itinerary item was not found.");
       }
@@ -314,63 +845,224 @@ export function createTripCommands(options: { clock?: Clock; workspace: TripWork
       const reordered = [...without.slice(0, insertAt), moved, ...without.slice(insertAt)].map(
         (entry, index) => ({ ...entry, position: index }),
       );
-      await Promise.all(reordered.map(async (entry) => workspace.saveItem(entry)));
-      const next = await commit(trip);
-      return { item: moved, trip: next };
+      return mutate(access, "Reordered the itinerary", async (trip) => ({
+        payload: { items: reordered },
+        result: { item: moved, trip },
+      }));
     },
 
     async removeParticipant(input: {
+      actor?: Actor;
       expectedRevision?: number;
       participantId: string;
       tripId: string;
-      user: User;
+      user?: User;
     }) {
-      const { trip } = await requireTrip(input.tripId, input.user, input.expectedRevision);
-      const participants = await workspace.listParticipants(trip.id);
-      await workspace.saveParticipants(removeParticipant(participants, input.participantId, clock.now()));
-      return commit(trip);
+      const access = await requireAccess({ ...input, action: "manageParticipants" });
+      const participants = removeParticipant(
+        await workspace.listParticipants(access.trip.id),
+        input.participantId,
+        clock.now(),
+      );
+      return mutate(access, "Removed a traveler", async () => ({
+        payload: { participants },
+        result: participants,
+      }));
     },
 
-    async sendItemToIdeas(input: { expectedRevision?: number; itemId: string; tripId: string; user: User }) {
-      const { trip } = await requireTrip(input.tripId, input.user, input.expectedRevision);
-      const item = await workspace.findItem(trip.id, input.itemId);
+    async resolveGuestSession(
+      token: string,
+    ): Promise<
+      | { ok: true; actor: Actor; participant: TripParticipant; session: GuestSession }
+      | { ok: false }
+    > {
+      const session = await workspace.findGuestSessionByTokenHash(hashSecret(token));
+      if (!session || !isActiveGuestSession(session, clock.now())) {
+        return { ok: false };
+      }
+      const participant = (await workspace.listParticipants(session.tripId)).find(
+        (entry) => entry.id === session.participantId,
+      );
+      if (!participant || participant.state !== "ACTIVE") {
+        return { ok: false };
+      }
+      const touched = touchGuestSession(session, clock.now());
+      if (touched.lastActiveAt !== session.lastActiveAt) {
+        const trip = await workspace.findTrip(session.tripId);
+        if (trip) {
+          await workspace.applyMutation({
+            change: createChangeRecord({
+              actorParticipantId: participant.id,
+              createdAt: clock.now(),
+              id: createOpaqueId(clock.now().getTime()),
+              revision: trip.revision,
+              summary: "Guest session renewed",
+              tripId: trip.id,
+            }),
+            guestSessions: [touched],
+            notify: false,
+            trip,
+          });
+        }
+      }
+      return {
+        actor: { guestIdentityId: session.guestIdentityId, kind: "guest" },
+        ok: true,
+        participant,
+        session: touched,
+      };
+    },
+
+    async revokeShareLink(input: {
+      actor?: Actor;
+      expectedRevision?: number;
+      shareLinkId: string;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "manageSharing" });
+      const link = await workspace.findShareLink(access.trip.id, input.shareLinkId);
+      if (!link) {
+        throw new NotFoundError("The share link was not found.");
+      }
+      const revoked = revokeShareLink(link, clock.now());
+      return mutate(access, "Revoked a share link", async () => ({
+        payload: { shareLinks: [revoked] },
+        result: revoked,
+      }));
+    },
+
+    async sendItemToIdeas(input: {
+      actor?: Actor;
+      expectedRevision?: number;
+      itemId: string;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "editOfficialPlan" });
+      const item = await workspace.findItem(access.trip.id, input.itemId);
       if (!item || item.deletedAt) {
         throw new NotFoundError("The itinerary item was not found.");
       }
       const nextItem = sendTripItemToIdeas(item, clock.now());
-      await workspace.saveItem(nextItem);
-      const next = await commit(trip);
-      return { item: nextItem, trip: next };
+      return mutate(access, "Moved an item to Ideas", async (trip) => ({
+        payload: { items: [nextItem] },
+        result: { item: nextItem, trip },
+      }));
     },
 
-    async skipItem(input: { expectedRevision?: number; itemId: string; tripId: string; user: User }) {
-      const { trip } = await requireTrip(input.tripId, input.user, input.expectedRevision);
-      const item = await workspace.findItem(trip.id, input.itemId);
+    async setPriority(input: {
+      actor?: Actor;
+      itemId: string;
+      level: ItemPriorityLevel;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "contributeOwnPriority" });
+      const item = await workspace.findItem(access.trip.id, input.itemId);
+      if (!item || item.deletedAt) {
+        throw new NotFoundError("The itinerary item was not found.");
+      }
+      const priority = setParticipantItemPriority({
+        level: input.level,
+        tripItemId: item.id,
+        tripParticipantId: access.participant.id,
+      });
+      return mutate(access, "Updated a personal priority", async () => ({
+        payload: { priorities: [priority] },
+        result: priority,
+      }));
+    },
+
+    async skipItem(input: {
+      actor?: Actor;
+      expectedRevision?: number;
+      itemId: string;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "editOfficialPlan" });
+      const item = await workspace.findItem(access.trip.id, input.itemId);
       if (!item || item.deletedAt) {
         throw new NotFoundError("The itinerary item was not found.");
       }
       const nextItem = skipTripItem(item, clock.now());
-      await workspace.saveItem(nextItem);
-      const next = await commit(trip);
-      return { item: nextItem, trip: next };
+      return mutate(access, "Skipped an itinerary item", async (trip) => ({
+        payload: { items: [nextItem] },
+        result: { item: nextItem, trip },
+      }));
+    },
+
+    async transferOwnership(input: {
+      actor?: Actor;
+      expectedRevision?: number;
+      participantId: string;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "administerTrip" });
+      const participants = transferOwnership(
+        await workspace.listParticipants(access.trip.id),
+        input.participantId,
+      );
+      return mutate(access, "Transferred ownership", async (trip) => ({
+        payload: { participants },
+        result: participants,
+        trip: { ...trip, ownerParticipantId: input.participantId },
+      }));
     },
 
     async updateItem(input: {
+      actor?: Actor;
       expectedRevision?: number;
       itemId: string;
       patch: TripItemDetailsPatch;
       tripId: string;
-      user: User;
+      user?: User;
     }) {
-      const { trip } = await requireTrip(input.tripId, input.user, input.expectedRevision);
-      const item = await workspace.findItem(trip.id, input.itemId);
+      const access = await requireAccess({ ...input, action: "editOfficialPlan" });
+      const item = await workspace.findItem(access.trip.id, input.itemId);
       if (!item || item.deletedAt) {
         throw new NotFoundError("The itinerary item was not found.");
       }
       const nextItem = updateTripItemDetails(item, input.patch, clock.now());
-      await workspace.saveItem(nextItem);
-      const next = await commit(trip);
-      return { item: nextItem, trip: next };
+      return mutate(access, "Updated an itinerary item", async (trip) => ({
+        payload: { items: [nextItem] },
+        result: { item: nextItem, trip },
+      }));
+    },
+
+    async updateParticipantProfile(input: {
+      actor?: Actor;
+      expectedRevision?: number;
+      profile: Omit<ParticipantTripProfile, "tripParticipantId">;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "editOwnProfile" });
+      const profile = createParticipantTripProfile({
+        ...input.profile,
+        tripParticipantId: access.participant.id,
+      });
+      return mutate(access, "Updated personal trip preferences", async () => ({
+        payload: { participantProfiles: [profile] },
+        result: profile,
+      }));
+    },
+
+    async updateTripProfile(input: {
+      actor?: Actor;
+      expectedRevision?: number;
+      profile: Omit<TripProfile, "tripId">;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "manageTripProfile" });
+      const profile = createTripProfile({ ...input.profile, tripId: access.trip.id });
+      return mutate(access, "Updated trip preferences", async () => ({
+        payload: { tripProfile: profile },
+        result: profile,
+      }));
     },
   };
 }
@@ -401,11 +1093,15 @@ export function summarizeTrip(
 
 export function toItemContract(item: TripItem) {
   return {
+    flexibility: item.flexibility,
     id: item.id,
     position: item.position,
     status: item.status,
     title: item.title,
     type: item.type,
+    ...(item.assignedParticipantIds === undefined
+      ? {}
+      : { assignedParticipantIds: [...item.assignedParticipantIds] }),
     ...(item.dayId === undefined ? {} : { dayId: item.dayId }),
     ...(item.destinationId === undefined ? {} : { destinationId: item.destinationId }),
     ...(item.durationMinutes === undefined ? {} : { durationMinutes: item.durationMinutes }),
@@ -421,7 +1117,9 @@ export function toDayContract(day: TripDay) {
     id: day.id,
     ordinal: day.ordinal,
     ...(day.date === undefined ? {} : { date: day.date }),
-    ...(day.primaryDestinationId === undefined ? {} : { primaryDestinationId: day.primaryDestinationId }),
+    ...(day.primaryDestinationId === undefined
+      ? {}
+      : { primaryDestinationId: day.primaryDestinationId }),
     ...(day.title === undefined ? {} : { title: day.title }),
   };
 }
@@ -432,5 +1130,15 @@ export function toDestinationContract(destination: TripDestination) {
     name: destination.name,
     order: destination.order,
     ...(destination.placeId === undefined ? {} : { placeId: destination.placeId }),
+  };
+}
+
+export function toShareLinkContract(link: TripShareLink) {
+  return {
+    accessLevel: link.accessLevel,
+    createdAt: link.createdAt.toISOString(),
+    id: link.id,
+    state: link.revokedAt ? "REVOKED" : "ACTIVE",
+    ...(link.expiresAt === undefined ? {} : { expiresAt: link.expiresAt.toISOString() }),
   };
 }

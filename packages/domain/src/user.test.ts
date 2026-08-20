@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { createOpaqueId } from "./ids.js";
 import { isSessionWithinLifetime, SESSION_ABSOLUTE_MS, SESSION_IDLE_MS } from "./session-policy.js";
-import { createTripDraft, InvalidTripDraftError, tripDraftHasStructuredValue } from "./trip-draft.js";
+import {
+  createTripDraft,
+  InvalidTripDraftError,
+  tripDraftHasStructuredValue,
+} from "./trip-draft.js";
 import { establishUser } from "./user.js";
 
 describe("registered identity", () => {
@@ -115,8 +119,6 @@ describe("session lifetime", () => {
 describe("opaque ids", () => {
   it("mints UUIDv7 values", () => {
     const id = createOpaqueId(Date.parse("2026-08-20T15:00:00.000Z"));
-    expect(id).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
-    );
+    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });
 });

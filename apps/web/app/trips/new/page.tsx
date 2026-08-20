@@ -1,19 +1,16 @@
 "use client";
 
-import {
-  Button,
-  Dialog,
-  FormField,
-  GlobalShell,
-  Stack,
-  StatusLabel,
-  TextField,
-} from "@ambla/ui";
+import { Button, Dialog, FormField, GlobalShell, Stack, StatusLabel, TextField } from "@ambla/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { apiUrl, readJson, requestJson } from "../../../lib/api";
-import { clearTripDraft, parseTripDraft, readTripDraft, writeTripDraft } from "../../../lib/trip-draft";
+import {
+  clearTripDraft,
+  parseTripDraft,
+  readTripDraft,
+  writeTripDraft,
+} from "../../../lib/trip-draft";
 import styles from "./page.module.css";
 
 interface AuthMethods {
@@ -104,7 +101,9 @@ export default function NewTripPage() {
       }),
       method: "POST",
     });
-    setMagicLinkStatus(response.detail ?? "If that email can receive mail, we sent a sign-in link.");
+    setMagicLinkStatus(
+      response.detail ?? "If that email can receive mail, we sent a sign-in link.",
+    );
   }
 
   async function saveSignedInTrip() {
@@ -159,13 +158,7 @@ export default function NewTripPage() {
               persistDraft();
             }}
           >
-            <TextField
-              label="Trip name"
-              name="name"
-              onChange={setName}
-              isRequired
-              value={name}
-            />
+            <TextField label="Trip name" name="name" onChange={setName} isRequired value={name} />
             <TextField
               label="Destination"
               name="destination"
@@ -212,7 +205,8 @@ export default function NewTripPage() {
           {currentUser?.id ? (
             <Stack gap={4}>
               <p className={styles.ready}>
-                Signed in as {currentUser.displayName}. Your draft is ready to become a private trip.
+                Signed in as {currentUser.displayName}. Your draft is ready to become a private
+                trip.
               </p>
               <Button onPress={() => void saveSignedInTrip()} type="button">
                 Save trip

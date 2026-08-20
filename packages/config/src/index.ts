@@ -224,6 +224,11 @@ const apiEnvironmentSchema = z
     WEB_APP_URL: optionalUrl,
     CORS_ORIGINS: optionalString,
     DB_READINESS_TIMEOUT_MS: readinessTimeout,
+    ENABLE_REALTIME: z
+      .enum(["true", "false"])
+      .default("true")
+      .transform((value) => value === "true"),
+    MAX_WEBSOCKETS_PER_USER: positiveInteger.max(20).default(5),
   })
   .superRefine((environment, context) => {
     const hasGoogleClientId = Boolean(environment.GOOGLE_CLIENT_ID);
@@ -320,6 +325,7 @@ export interface ApiConfig {
   readonly databaseUrl: string;
   readonly enableAmblaComplex: boolean;
   readonly enableFuelPriceEnrichment: boolean;
+  readonly enableRealtime: boolean;
   readonly enableSmartStopEnrichment: boolean;
   readonly enableWeatherEnrichment: boolean;
   readonly googleClientId: string | undefined;
@@ -327,6 +333,7 @@ export interface ApiConfig {
   readonly googleMapsServerKey: string | undefined;
   readonly host: string;
   readonly logLevel: z.infer<typeof logLevel>;
+  readonly maxWebSocketsPerUser: number;
   readonly monthlyProviderBudgetUsd: string | undefined;
   readonly nodeEnv: "development" | "test" | "production";
   readonly openRouterApiKey: string | undefined;
@@ -342,8 +349,7 @@ export function parseApiConfig(environment: RuntimeEnvironment): ApiConfig {
   >;
   const corsOrigins = normalizeCorsOrigins(parsed.CORS_ORIGINS);
   const authSecret =
-    parsed.AUTH_SECRET ??
-    (parsed.NODE_ENV === "production" ? undefined : DEVELOPMENT_AUTH_SECRET);
+    parsed.AUTH_SECRET ?? (parsed.NODE_ENV === "production" ? undefined : DEVELOPMENT_AUTH_SECRET);
   return {
     apiPublicUrl: parsed.API_PUBLIC_URL ?? `http://localhost:${String(parsed.PORT)}`,
     authDevMailbox: parsed.NODE_ENV !== "production",
@@ -353,6 +359,7 @@ export function parseApiConfig(environment: RuntimeEnvironment): ApiConfig {
     databaseUrl: parsed.DATABASE_URL,
     enableAmblaComplex: parsed.ENABLE_AMBLA_COMPLEX,
     enableFuelPriceEnrichment: parsed.ENABLE_FUEL_PRICE_ENRICHMENT,
+    enableRealtime: parsed.ENABLE_REALTIME,
     enableSmartStopEnrichment: parsed.ENABLE_SMART_STOP_ENRICHMENT,
     enableWeatherEnrichment: parsed.ENABLE_WEATHER_ENRICHMENT,
     googleClientId: parsed.GOOGLE_CLIENT_ID,
@@ -360,6 +367,7 @@ export function parseApiConfig(environment: RuntimeEnvironment): ApiConfig {
     googleMapsServerKey: parsed.GOOGLE_MAPS_SERVER_KEY,
     host: parsed.HOST,
     logLevel: parsed.LOG_LEVEL,
+    maxWebSocketsPerUser: parsed.MAX_WEBSOCKETS_PER_USER,
     monthlyProviderBudgetUsd: parsed.MONTHLY_PROVIDER_BUDGET_USD,
     nodeEnv: parsed.NODE_ENV,
     openRouterApiKey: parsed.OPENROUTER_API_KEY,

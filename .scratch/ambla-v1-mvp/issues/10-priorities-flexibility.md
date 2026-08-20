@@ -1,6 +1,6 @@
 # 10 — Express individual priorities and every Fixed/Flexible dimension
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-20 — Individual MUST_SEE / INTERESTED / IF_TIME plus per-dimension FIXED / FLEXIBLE / UNSPECIFIED. Itinerary exposes Must see and Place and date fixed. PARTICIPATE may set own priority; official flexibility requires EDIT.
 

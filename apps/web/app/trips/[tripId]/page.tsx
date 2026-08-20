@@ -34,6 +34,11 @@ export default function TripOverviewPage() {
   return (
     <TripShell
       activeTrip="overview"
+      headerActions={
+        <>
+          <Link href={`/trips/${tripId}/travelers`}>Travelers</Link>
+        </>
+      }
       tripContext={`${detail.phase} · ${detail.trip.destinationName ?? "Dates and destination still open"}`}
       tripId={tripId}
       tripName={detail.trip.name}

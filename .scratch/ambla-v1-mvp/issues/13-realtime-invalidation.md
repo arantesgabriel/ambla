@@ -1,6 +1,6 @@
 # 13 — Refresh collaborators from committed realtime Trip invalidations
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-20 — `pg_notify('ambla_trip_changes')` after commit; `/v1/realtime` sends `{type, tripId, revision}` only. Client `useTripLive` refetches. `ENABLE_REALTIME=false` leaves REST usable. Default 5 sockets per actor.
 

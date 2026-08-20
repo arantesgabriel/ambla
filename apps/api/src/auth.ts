@@ -139,7 +139,9 @@ export interface AuthRuntime {
   readonly auth: ReturnType<typeof createBetterAuth>;
   readonly googleEnabled: boolean;
   readonly mailbox?: DevelopmentMailbox;
-  currentUser(request: FastifyRequest): Promise<
+  currentUser(
+    request: FastifyRequest,
+  ): Promise<
     | { ok: true; user: Awaited<ReturnType<ReturnType<typeof createEstablishRegisteredUser>>> }
     | { ok: false }
   >;
@@ -197,7 +199,10 @@ export function createAuthRuntime(options: CreateAuthRuntimeOptions): AuthRuntim
       const ipDecision = ipLimiter.take(ip);
       if (!emailDecision.allowed || !ipDecision.allowed) {
         return {
-          retryAfterSeconds: Math.max(emailDecision.retryAfterSeconds, ipDecision.retryAfterSeconds),
+          retryAfterSeconds: Math.max(
+            emailDecision.retryAfterSeconds,
+            ipDecision.retryAfterSeconds,
+          ),
           status: "rate-limited",
         };
       }
@@ -295,9 +300,10 @@ export function registerAuthRoutes(api: FastifyInstance, runtime: AuthRuntime): 
 
   if (runtime.mailbox) {
     api.get("/v1/dev/mailbox", async (request, reply) => {
-      const email = typeof request.query === "object" && request.query && "email" in request.query
-        ? String(request.query.email)
-        : "";
+      const email =
+        typeof request.query === "object" && request.query && "email" in request.query
+          ? String(request.query.email)
+          : "";
       const message = runtime.mailbox?.latestFor(email);
       if (!message) {
         return reply.status(404).send({ status: "empty" });
@@ -333,7 +339,8 @@ async function forwardBetterAuth(
   const url = new URL(request.url, `http://${request.headers.host ?? "localhost"}`);
   const headers = fromNodeHeaders(request.headers);
   const method = request.method.toUpperCase();
-  const rawBody = method === "GET" || method === "HEAD" ? undefined : JSON.stringify(request.body ?? {});
+  const rawBody =
+    method === "GET" || method === "HEAD" ? undefined : JSON.stringify(request.body ?? {});
   if (rawBody) {
     headers.set("content-type", "application/json");
   }

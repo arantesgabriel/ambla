@@ -32,3 +32,13 @@ export class ConflictError extends ApplicationError {
     this.name = "ConflictError";
   }
 }
+
+export class RateLimitedError extends ApplicationError {
+  public constructor(
+    message = "Too many attempts. Try again later.",
+    readonly retryAfterSeconds = 60,
+  ) {
+    super(message);
+    this.name = "RateLimitedError";
+  }
+}

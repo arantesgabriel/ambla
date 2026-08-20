@@ -6,6 +6,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { requestJson } from "../../../../lib/api";
+import { useTripLive } from "../../../../lib/trip-live";
 import styles from "./itinerary.module.css";
 
 const itemTypes: Array<{ label: string; value: TripItemType }> = [
@@ -51,9 +52,15 @@ function ItineraryPage() {
     }
   }, [tripId]);
 
+  const onInvalidate = useCallback(() => {
+    void load();
+  }, [load]);
+
   useEffect(() => {
     void load();
   }, [load]);
+
+  useTripLive(tripId, detail?.revision, onInvalidate);
 
   function select(selection: { dayId?: string; itemId?: string }) {
     const params = new URLSearchParams();
@@ -76,7 +83,11 @@ function ItineraryPage() {
       headers: { "if-match": String(detail.revision), ...init?.headers },
     });
     if (!result.ok) {
-      setError(typeof result.data.detail === "string" ? result.data.detail : "That change could not be saved.");
+      setError(
+        typeof result.data.detail === "string"
+          ? result.data.detail
+          : "That change could not be saved.",
+      );
       return;
     }
     await load();
@@ -169,7 +180,13 @@ function ItineraryPage() {
             <Button type="submit">Add destination</Button>
           </form>
           <form className={styles.itemForm} onSubmit={(event) => void addItem(event)}>
-            <TextField isRequired label="Item title" name="title" onChange={setTitle} value={title} />
+            <TextField
+              isRequired
+              label="Item title"
+              name="title"
+              onChange={setTitle}
+              value={title}
+            />
             <FormField htmlFor="item-type" label="Type">
               <select
                 className={styles.select}
@@ -200,31 +217,43 @@ function ItineraryPage() {
             <div className={styles.actions}>
               <StatusLabel tone="neutral">{selectedItem.type.replace("_", " ")}</StatusLabel>
               <Button
-                onPress={() => void command(`/v1/trips/${tripId}/items/${selectedItem.id}/move`, {
-                  body: JSON.stringify({ direction: "up" }),
-                  method: "POST",
-                })}
+                onPress={() =>
+                  void command(`/v1/trips/${tripId}/items/${selectedItem.id}/move`, {
+                    body: JSON.stringify({ direction: "up" }),
+                    method: "POST",
+                  })
+                }
                 variant="secondary"
               >
                 Move up
               </Button>
               <Button
-                onPress={() => void command(`/v1/trips/${tripId}/items/${selectedItem.id}/move`, {
-                  body: JSON.stringify({ direction: "down" }),
-                  method: "POST",
-                })}
+                onPress={() =>
+                  void command(`/v1/trips/${tripId}/items/${selectedItem.id}/move`, {
+                    body: JSON.stringify({ direction: "down" }),
+                    method: "POST",
+                  })
+                }
                 variant="secondary"
               >
                 Move down
               </Button>
               <Button
-                onPress={() => void command(`/v1/trips/${tripId}/items/${selectedItem.id}/ideas`, { method: "POST" })}
+                onPress={() =>
+                  void command(`/v1/trips/${tripId}/items/${selectedItem.id}/ideas`, {
+                    method: "POST",
+                  })
+                }
                 variant="tertiary"
               >
                 Send to Ideas
               </Button>
               <Button
-                onPress={() => void command(`/v1/trips/${tripId}/items/${selectedItem.id}/skip`, { method: "POST" })}
+                onPress={() =>
+                  void command(`/v1/trips/${tripId}/items/${selectedItem.id}/skip`, {
+                    method: "POST",
+                  })
+                }
                 variant="tertiary"
               >
                 Skip
@@ -236,6 +265,29 @@ function ItineraryPage() {
                 variant="destructive"
               >
                 Delete
+              </Button>
+              <Button
+                onPress={() =>
+                  void requestJson(`/v1/trips/${tripId}/items/${selectedItem.id}/priority`, {
+                    body: JSON.stringify({ level: "MUST_SEE" }),
+                    method: "POST",
+                  })
+                }
+                variant="secondary"
+              >
+                Must see
+              </Button>
+              <Button
+                onPress={() =>
+                  void requestJson(`/v1/trips/${tripId}/items/${selectedItem.id}/flexibility`, {
+                    body: JSON.stringify({ date: "FIXED", place: "FIXED", startTime: "FLEXIBLE" }),
+                    headers: { "if-match": String(detail.revision) },
+                    method: "PATCH",
+                  }).then(() => void load())
+                }
+                variant="tertiary"
+              >
+                Place and date fixed
               </Button>
             </div>
           ) : null}

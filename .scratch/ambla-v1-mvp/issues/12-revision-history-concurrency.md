@@ -1,6 +1,6 @@
 # 12 — Reject stale writes and record meaningful Trip changes
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-20 — Mutations use `SELECT … FOR UPDATE`, If-Match, 409 Problem Details, ChangeRecord with actor vs executionSource, and Idempotency-Key replay.
 

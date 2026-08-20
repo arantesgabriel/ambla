@@ -1,6 +1,6 @@
 # 09 — Share a Trip with a guest and preserve identity through account claim
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-20 — Share secrets returned once; hashes at rest. Guest cookie `ambla.guest_session`. Join + claim keep the same `TripParticipant` id. Playwright `e2e/collaboration.spec.ts` covers join without password.
 

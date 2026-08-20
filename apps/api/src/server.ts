@@ -1,7 +1,7 @@
 import { createTripCommands } from "@ambla/application";
 import { ConfigValidationError, parseApiConfig } from "@ambla/config";
 import { getRuntimeTracer } from "@ambla/config/observability";
-import { createDatabase, type DatabaseTracer } from "@ambla/database";
+import { createDatabase, createTripChangeListener, type DatabaseTracer } from "@ambla/database";
 
 import { buildApi } from "./app.js";
 import { createAuthRuntime, DevelopmentMailbox } from "./auth.js";
@@ -38,12 +38,16 @@ async function start(): Promise<void> {
     users: createPrismaUserRepository(database.client),
     ...(config.webAppUrl ? { webAppUrl: config.webAppUrl } : {}),
   });
+  const listener = createTripChangeListener(config.databaseUrl);
   const api = buildApi({
     auth,
     corsOrigins: config.corsOrigins,
+    enableRealtime: config.enableRealtime,
     logger,
+    maxWebSocketsPerUser: config.maxWebSocketsPerUser,
     readiness: database,
     readinessTimeoutMs: config.databaseReadinessTimeoutMs,
+    subscribeTripChanges: async (onChange) => listener.listen(onChange),
     tracer,
     trips: createTripCommands({ workspace: createPrismaTripWorkspace(database.client) }),
   });

@@ -20,7 +20,9 @@ let databaseUrl: string;
 function assertIsIsolatedDatabase(url: string): void {
   const databaseName = new URL(url).pathname.slice(1);
   if (!databaseName.toLowerCase().includes("test")) {
-    throw new Error("TEST_DATABASE_URL must identify an isolated database whose name includes 'test'.");
+    throw new Error(
+      "TEST_DATABASE_URL must identify an isolated database whose name includes 'test'.",
+    );
   }
 }
 
@@ -114,7 +116,10 @@ describe("passwordless account boundary", () => {
     });
     const magicUrl = mailbox.latestFor("ana@example.com")?.url;
     expect(magicUrl).toBeDefined();
-    const verify = await api.inject({ method: "GET", url: new URL(magicUrl ?? "").pathname + new URL(magicUrl ?? "").search });
+    const verify = await api.inject({
+      method: "GET",
+      url: new URL(magicUrl ?? "").pathname + new URL(magicUrl ?? "").search,
+    });
     const magicCookie = String(verify.headers["set-cookie"] ?? "");
     const googleCookie = await completeGoogleSignInForTests(auth, {
       displayName: "Leo",
@@ -133,7 +138,10 @@ describe("passwordless account boundary", () => {
     });
 
     expect(magicMe.statusCode).toBe(200);
-    expect(magicMe.json()).toMatchObject({ displayName: expect.any(String), id: expect.any(String) });
+    expect(magicMe.json()).toMatchObject({
+      displayName: expect.any(String),
+      id: expect.any(String),
+    });
     expect(googleMe.statusCode).toBe(200);
     expect(googleMe.json().id).not.toBe(magicMe.json().id);
     expect(await database.client.user.count()).toBe(2);

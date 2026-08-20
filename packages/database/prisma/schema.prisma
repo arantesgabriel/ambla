@@ -93,6 +93,7 @@ model User {
   createdAt    DateTime          @db.Timestamptz(6)
   updatedAt    DateTime          @db.Timestamptz(6)
   participants TripParticipant[]
+  guestIdentities GuestIdentity[]
 
   @@index([authUserId])
   @@map("users")
@@ -135,6 +136,78 @@ enum TripItemStatus {
   SKIPPED
 }
 
+enum ShareLinkState {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+enum FlexibilityValue {
+  FIXED
+  FLEXIBLE
+  UNSPECIFIED
+}
+
+enum ItemPriorityLevel {
+  MUST_SEE
+  INTERESTED
+  IF_TIME
+}
+
+enum BookingType {
+  FLIGHT
+  LODGING
+  TRAIN
+  RESTAURANT
+  ACTIVITY
+  RENTAL_CAR
+  OTHER
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum BookingComponentType {
+  SEGMENT
+  STAY
+  SEAT
+  TRANSFER
+  OTHER
+}
+
+enum ConstraintScope {
+  TRIP
+  PARTICIPANT
+}
+
+enum ExecutionSource {
+  MANUAL
+  AMBLA
+  SYSTEM
+}
+
+enum PacePreference {
+  RELAXED
+  BALANCED
+  PACKED
+}
+
+enum WalkingPreference {
+  LOW
+  MODERATE
+  HIGH
+}
+
+enum BudgetSensitivity {
+  LOW
+  MODERATE
+  HIGH
+}
+
 model Trip {
   id                   String                   @id
   name                 String
@@ -152,29 +225,146 @@ model Trip {
   destinations         TripDestination[]
   days                 TripDay[]
   items                TripItem[]
+  shareLinks           TripShareLink[]
+  guestSessions        GuestSession[]
+  profile              TripProfile?
+  constraints          TravelConstraint[]
+  bookings             Booking[]
+  changeRecords        ChangeRecord[]
+  idempotencyKeys      CommandIdempotency[]
 
   @@index([administrativeState, updatedAt])
   @@map("trips")
 }
 
+model GuestIdentity {
+  id             String            @id
+  displayName    String
+  claimedByUserId String?
+  claimedByUser  User?             @relation(fields: [claimedByUserId], references: [id], onDelete: SetNull)
+  claimedAt      DateTime?         @db.Timestamptz(6)
+  createdAt      DateTime          @db.Timestamptz(6)
+  participants   TripParticipant[]
+  sessions       GuestSession[]
+
+  @@index([claimedByUserId])
+  @@map("guest_identities")
+}
+
 model TripParticipant {
-  id          String                 @id
-  tripId      String
-  trip        Trip                   @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  userId      String
-  user        User                   @relation(fields: [userId], references: [id], onDelete: Restrict)
-  displayName String
-  accessLevel ParticipantAccessLevel
-  isOwner     Boolean
-  state       ParticipantState
-  joinedAt    DateTime               @db.Timestamptz(6)
-  leftAt      DateTime?              @db.Timestamptz(6)
-  removedAt   DateTime?              @db.Timestamptz(6)
+  id              String                  @id
+  tripId          String
+  trip            Trip                    @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  userId          String?
+  user            User?                   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  guestIdentityId String?
+  guestIdentity   GuestIdentity?          @relation(fields: [guestIdentityId], references: [id], onDelete: Restrict)
+  displayName     String
+  accessLevel     ParticipantAccessLevel
+  isOwner         Boolean
+  state           ParticipantState
+  joinedAt        DateTime                @db.Timestamptz(6)
+  leftAt          DateTime?               @db.Timestamptz(6)
+  removedAt       DateTime?               @db.Timestamptz(6)
+  profile         ParticipantTripProfile?
+  priorities      ParticipantItemPriority[]
+  guestSessions   GuestSession[]
 
   @@unique([tripId, userId])
+  @@unique([tripId, guestIdentityId])
   @@index([userId, state])
+  @@index([guestIdentityId, state])
   @@index([tripId, state])
   @@map("trip_participants")
+}
+
+model TripShareLink {
+  id                     String                 @id
+  tripId                 String
+  trip                   Trip                   @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  tokenHash              String                 @unique
+  codeHash               String                 @unique
+  accessLevel            ParticipantAccessLevel
+  createdByParticipantId String
+  createdAt              DateTime               @db.Timestamptz(6)
+  expiresAt              DateTime?              @db.Timestamptz(6)
+  revokedAt              DateTime?              @db.Timestamptz(6)
+
+  @@index([tripId])
+  @@map("trip_share_links")
+}
+
+model GuestSession {
+  id              String          @id
+  tokenHash       String          @unique
+  guestIdentityId String
+  guestIdentity   GuestIdentity   @relation(fields: [guestIdentityId], references: [id], onDelete: Cascade)
+  participantId   String
+  participant     TripParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  tripId          String
+  trip            Trip            @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  createdAt       DateTime        @db.Timestamptz(6)
+  lastActiveAt    DateTime        @db.Timestamptz(6)
+  expiresAt       DateTime        @db.Timestamptz(6)
+  revokedAt       DateTime?       @db.Timestamptz(6)
+
+  @@index([guestIdentityId])
+  @@index([tripId, participantId])
+  @@map("guest_sessions")
+}
+
+model TripProfile {
+  tripId               String              @id
+  trip                 Trip                @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  pace                 PacePreference?
+  walkingPreference    WalkingPreference?
+  budgetSensitivity    BudgetSensitivity?
+  earliestStart        String?             @db.Char(5)
+  latestEnd            String?             @db.Char(5)
+  interests            String[]
+  transportPreferences String[]
+
+  @@map("trip_profiles")
+}
+
+model ParticipantTripProfile {
+  tripParticipantId    String             @id
+  participant          TripParticipant    @relation(fields: [tripParticipantId], references: [id], onDelete: Cascade)
+  pace                 PacePreference?
+  walkingPreference    WalkingPreference?
+  budgetSensitivity    BudgetSensitivity?
+  interests            String[]
+  transportPreferences String[]
+
+  @@map("participant_trip_profiles")
+}
+
+model TravelConstraint {
+  id                     String          @id
+  tripId                 String
+  trip                   Trip            @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  scope                  ConstraintScope
+  targetId               String?
+  type                   String
+  value                  String
+  strength               String          @default("HARD")
+  source                 String          @default("TRAVELER")
+  createdByParticipantId String?
+
+  @@index([tripId, scope])
+  @@map("travel_constraints")
+}
+
+model ParticipantItemPriority {
+  tripParticipantId String
+  participant       TripParticipant  @relation(fields: [tripParticipantId], references: [id], onDelete: Cascade)
+  tripItemId        String
+  item              TripItem         @relation(fields: [tripItemId], references: [id], onDelete: Cascade)
+  level             ItemPriorityLevel
+
+  @@id([tripParticipantId, tripItemId])
+  @@index([tripItemId])
+  @@map("participant_item_priorities")
 }
 
 model TripDestination {
@@ -212,29 +402,108 @@ model TripDay {
 }
 
 model TripItem {
-  id                     String           @id
-  tripId                 String
-  trip                   Trip             @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  type                   TripItemType
-  status                 TripItemStatus
-  title                  String
-  notes                  String?
-  dayId                  String?
-  day                    TripDay?         @relation(fields: [dayId], references: [id], onDelete: SetNull)
-  destinationId          String?
-  destination            TripDestination? @relation(fields: [destinationId], references: [id], onDelete: SetNull)
-  placeId                String?
-  createdByParticipantId String
-  position               Int
-  scheduledDate          DateTime?        @db.Date
-  startTime              String?          @db.Char(5)
-  endTime                String?          @db.Char(5)
-  durationMinutes        Int?
-  createdAt              DateTime         @db.Timestamptz(6)
-  updatedAt              DateTime         @db.Timestamptz(6)
-  deletedAt              DateTime?        @db.Timestamptz(6)
+  id                       String           @id
+  tripId                   String
+  trip                     Trip             @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  type                     TripItemType
+  status                   TripItemStatus
+  title                    String
+  notes                    String?
+  dayId                    String?
+  day                      TripDay?         @relation(fields: [dayId], references: [id], onDelete: SetNull)
+  destinationId            String?
+  destination              TripDestination? @relation(fields: [destinationId], references: [id], onDelete: SetNull)
+  placeId                  String?
+  createdByParticipantId   String
+  position                 Int
+  scheduledDate            DateTime?        @db.Date
+  startTime                String?          @db.Char(5)
+  endTime                  String?          @db.Char(5)
+  durationMinutes          Int?
+  assignedParticipantIds   String[]
+  flexibilityPlace         FlexibilityValue @default(UNSPECIFIED)
+  flexibilityDate          FlexibilityValue @default(UNSPECIFIED)
+  flexibilityStartTime     FlexibilityValue @default(UNSPECIFIED)
+  flexibilityEndTime       FlexibilityValue @default(UNSPECIFIED)
+  flexibilityDuration      FlexibilityValue @default(UNSPECIFIED)
+  flexibilityParticipants  FlexibilityValue @default(UNSPECIFIED)
+  createdAt                DateTime         @db.Timestamptz(6)
+  updatedAt                DateTime         @db.Timestamptz(6)
+  deletedAt                DateTime?        @db.Timestamptz(6)
+  priorities               ParticipantItemPriority[]
+  bookingComponents        BookingComponent[]
 
   @@index([tripId, dayId, position])
   @@index([tripId, deletedAt])
   @@map("trip_items")
+}
+
+model Booking {
+  id                     String              @id
+  tripId                 String
+  trip                   Trip                @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  type                   BookingType
+  provider               String?
+  confirmationCode       String?
+  status                 BookingStatus
+  totalAmount            Decimal?            @db.Decimal(12, 2)
+  totalCurrency          String?             @db.Char(3)
+  sourceReferenceId      String?
+  createdByParticipantId String
+  createdAt              DateTime            @db.Timestamptz(6)
+  updatedAt              DateTime            @db.Timestamptz(6)
+  components             BookingComponent[]
+
+  @@index([tripId, status])
+  @@map("bookings")
+}
+
+model BookingComponent {
+  id                 String                @id
+  bookingId          String
+  booking            Booking               @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  type               BookingComponentType
+  status             BookingStatus
+  startLocalDate     DateTime?             @db.Date
+  startLocalTime     String?               @db.Char(5)
+  endLocalDate       DateTime?             @db.Date
+  endLocalTime       String?               @db.Char(5)
+  timezone           String?
+  originPlaceId      String?
+  destinationPlaceId String?
+  placeId            String?
+  participantIds     String[]
+  tripItemId         String?
+  tripItem           TripItem?             @relation(fields: [tripItemId], references: [id], onDelete: SetNull)
+
+  @@index([bookingId])
+  @@map("booking_components")
+}
+
+model ChangeRecord {
+  id                  String           @id
+  tripId              String
+  trip                Trip             @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  revision            Int
+  actorParticipantId  String
+  executionSource     ExecutionSource
+  summary             String
+  createdAt           DateTime         @db.Timestamptz(6)
+
+  @@index([tripId, revision])
+  @@map("change_records")
+}
+
+model CommandIdempotency {
+  id            String   @id
+  tripId        String
+  trip          Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  participantId String
+  key           String
+  responseJson  String
+  createdAt     DateTime @db.Timestamptz(6)
+
+  @@unique([participantId, key])
+  @@index([tripId])
+  @@map("command_idempotency")
 }

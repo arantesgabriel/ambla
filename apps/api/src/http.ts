@@ -2,8 +2,12 @@ import { DomainError, OwnerInvariantError } from "@ambla/domain";
 import {
   ConflictError,
   ForbiddenError,
+  GUEST_SESSION_COOKIE,
   NotFoundError,
+  RateLimitedError,
   UnauthenticatedError,
+  type Actor,
+  type TripCommands,
 } from "@ambla/application";
 import { problemDetails } from "@ambla/contracts";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -18,6 +22,53 @@ export async function requireCurrentUser(runtime: AuthRuntime, request: FastifyR
   return current.user;
 }
 
+export async function requireActor(
+  runtime: AuthRuntime,
+  trips: TripCommands,
+  request: FastifyRequest,
+): Promise<Actor> {
+  const current = await runtime.currentUser(request);
+  if (current.ok) {
+    return { kind: "user", user: current.user };
+  }
+  const token = readCookie(request, GUEST_SESSION_COOKIE);
+  if (token) {
+    const guest = await trips.resolveGuestSession(token);
+    if (guest.ok) {
+      return guest.actor;
+    }
+  }
+  throw new UnauthenticatedError();
+}
+
+export function readCookie(request: FastifyRequest, name: string): string | undefined {
+  const header = request.headers.cookie;
+  if (typeof header !== "string") {
+    return undefined;
+  }
+  for (const part of header.split(";")) {
+    const [rawName, ...rest] = part.trim().split("=");
+    if (rawName === name) {
+      return decodeURIComponent(rest.join("="));
+    }
+  }
+  return undefined;
+}
+
+export function guestSessionCookie(token: string, secure: boolean): string {
+  const parts = [
+    `${GUEST_SESSION_COOKIE}=${encodeURIComponent(token)}`,
+    "Path=/",
+    "HttpOnly",
+    "SameSite=Lax",
+    `Max-Age=${90 * 24 * 60 * 60}`,
+  ];
+  if (secure) {
+    parts.push("Secure");
+  }
+  return parts.join("; ");
+}
+
 export function expectedRevision(request: FastifyRequest): number | undefined {
   const header = request.headers["if-match"];
   if (typeof header !== "string" || header.trim().length === 0) {
@@ -26,6 +77,11 @@ export function expectedRevision(request: FastifyRequest): number | undefined {
   const value = header.replaceAll('"', "");
   const revision = Number.parseInt(value, 10);
   return Number.isInteger(revision) ? revision : undefined;
+}
+
+export function idempotencyKey(request: FastifyRequest): string | undefined {
+  const header = request.headers["idempotency-key"];
+  return typeof header === "string" && header.trim().length > 0 ? header.trim() : undefined;
 }
 
 export function sendApplicationError(reply: FastifyReply, error: unknown): FastifyReply {
@@ -66,6 +122,17 @@ export function sendApplicationError(reply: FastifyReply, error: unknown): Fasti
         status: 409,
         title: "Conflict",
         type: "https://ambla.app/problems/conflict",
+      }),
+    );
+  }
+  if (error instanceof RateLimitedError) {
+    void reply.header("retry-after", String(error.retryAfterSeconds));
+    return reply.status(429).send(
+      problemDetails({
+        detail: error.message,
+        status: 429,
+        title: "Too Many Requests",
+        type: "https://ambla.app/problems/rate-limited",
       }),
     );
   }

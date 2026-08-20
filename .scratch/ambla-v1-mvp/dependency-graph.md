@@ -28,9 +28,9 @@
 
 ## Current ready frontier
 
-1. `08-participant-policy-profiles.md`
+1. `14-places-search-normalize.md`
 
-Tickets 01–07 are Done. M0 and M1 are closed. Ticket 08 is the next blockers-first slice.
+Tickets 01–13 are Done. M0, M1 and M2 are closed. Ticket 14 is the next blockers-first slice.
 
 ## Critical spine
 

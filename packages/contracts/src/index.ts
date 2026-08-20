@@ -46,11 +46,20 @@ export const magicLinkAcceptedSchema = z.object({
 
 export const tripDraftSchema = z
   .object({
-    defaultCurrency: z.string().regex(/^[A-Z]{3}$/).default("USD"),
+    defaultCurrency: z
+      .string()
+      .regex(/^[A-Z]{3}$/)
+      .default("USD"),
     destination: z.string().min(1).optional(),
-    endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    endDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
     name: z.string().min(1),
-    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    startDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
   })
   .superRefine((draft, context) => {
     if (draft.startDate && draft.endDate && draft.endDate < draft.startDate) {
@@ -77,7 +86,13 @@ export const tripItemTypeSchema = z.enum([
   "FREE_TIME",
 ]);
 export type TripItemType = z.infer<typeof tripItemTypeSchema>;
-export const tripItemStatusSchema = z.enum(["IDEA", "PLANNED", "CONFIRMED", "COMPLETED", "SKIPPED"]);
+export const tripItemStatusSchema = z.enum([
+  "IDEA",
+  "PLANNED",
+  "CONFIRMED",
+  "COMPLETED",
+  "SKIPPED",
+]);
 
 export const tripSummarySchema = z.object({
   administrativeState: tripAdministrativeStateSchema,
@@ -121,10 +136,19 @@ export const tripDestinationSchema = z.object({
 });
 
 export const tripItemSchema = z.object({
+  assignedParticipantIds: z.array(z.string()).optional(),
   dayId: z.string().optional(),
   destinationId: z.string().optional(),
   durationMinutes: z.number().int().optional(),
   endTime: z.string().optional(),
+  flexibility: z.object({
+    date: z.enum(["FIXED", "FLEXIBLE", "UNSPECIFIED"]),
+    duration: z.enum(["FIXED", "FLEXIBLE", "UNSPECIFIED"]),
+    endTime: z.enum(["FIXED", "FLEXIBLE", "UNSPECIFIED"]),
+    participants: z.enum(["FIXED", "FLEXIBLE", "UNSPECIFIED"]),
+    place: z.enum(["FIXED", "FLEXIBLE", "UNSPECIFIED"]),
+    startTime: z.enum(["FIXED", "FLEXIBLE", "UNSPECIFIED"]),
+  }),
   id: z.string(),
   notes: z.string().optional(),
   position: z.number().int(),
@@ -182,7 +206,10 @@ export const tripDetailSchema = z.object({
 export type TripDetail = z.infer<typeof tripDetailSchema>;
 
 export const createDayRequestSchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
   title: z.string().min(1).optional(),
 });
 
@@ -194,10 +221,19 @@ export const createDestinationRequestSchema = z.object({
 export const createItemRequestSchema = z.object({
   dayId: z.string().optional(),
   durationMinutes: z.number().int().positive().optional(),
-  endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+  endTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .optional(),
   notes: z.string().optional(),
-  scheduledDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+  scheduledDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  startTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .optional(),
   title: z.string().min(1),
   type: tripItemTypeSchema,
 });
@@ -206,10 +242,22 @@ export const updateItemRequestSchema = createItemRequestSchema.partial().extend(
   dayId: z.string().nullable().optional(),
   destinationId: z.string().nullable().optional(),
   durationMinutes: z.number().int().positive().nullable().optional(),
-  endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
+  endTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .nullable()
+    .optional(),
   notes: z.string().nullable().optional(),
-  scheduledDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
-  startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
+  scheduledDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .optional(),
+  startTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .nullable()
+    .optional(),
 });
 
 export const moveItemRequestSchema = z.object({
@@ -217,3 +265,121 @@ export const moveItemRequestSchema = z.object({
   direction: z.enum(["up", "down"]).optional(),
 });
 
+export const participantAccessSchema = z.enum(["VIEW", "PARTICIPATE", "EDIT"]);
+export const itemPriorityLevelSchema = z.enum(["MUST_SEE", "INTERESTED", "IF_TIME"]);
+export const bookingTypeSchema = z.enum([
+  "FLIGHT",
+  "LODGING",
+  "TRAIN",
+  "RESTAURANT",
+  "ACTIVITY",
+  "RENTAL_CAR",
+  "OTHER",
+]);
+export const bookingStatusSchema = z.enum(["PENDING", "CONFIRMED", "CANCELLED", "COMPLETED"]);
+export const flexibilityValueSchema = z.enum(["FIXED", "FLEXIBLE", "UNSPECIFIED"]);
+
+export const joinTripRequestSchema = z.object({
+  code: z.string().min(4).optional(),
+  displayName: z.string().min(1).optional(),
+  token: z.string().min(16).optional(),
+});
+
+export const createShareLinkRequestSchema = z.object({
+  expiresAt: z.string().datetime().optional(),
+});
+
+export const changeAccessRequestSchema = z.object({
+  accessLevel: participantAccessSchema,
+});
+
+export const setPriorityRequestSchema = z.object({
+  level: itemPriorityLevelSchema,
+});
+
+export const updateFlexibilityRequestSchema = z.object({
+  date: flexibilityValueSchema.optional(),
+  duration: flexibilityValueSchema.optional(),
+  endTime: flexibilityValueSchema.optional(),
+  participants: flexibilityValueSchema.optional(),
+  place: flexibilityValueSchema.optional(),
+  startTime: flexibilityValueSchema.optional(),
+});
+
+export const createBookingRequestSchema = z.object({
+  components: z
+    .array(
+      z.object({
+        destinationPlaceId: z.string().optional(),
+        endLocalDate: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
+        endLocalTime: z
+          .string()
+          .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+          .optional(),
+        originPlaceId: z.string().optional(),
+        placeId: z.string().optional(),
+        startLocalDate: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
+        startLocalTime: z
+          .string()
+          .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+          .optional(),
+        timezone: z.string().optional(),
+        tripItemId: z.string().optional(),
+        type: z.enum(["SEGMENT", "STAY", "SEAT", "TRANSFER", "OTHER"]).optional(),
+      }),
+    )
+    .min(1),
+  confirmationCode: z.string().optional(),
+  provider: z.string().optional(),
+  status: bookingStatusSchema.optional(),
+  type: bookingTypeSchema,
+});
+
+export const updateProfileRequestSchema = z.object({
+  budgetSensitivity: z.enum(["LOW", "MODERATE", "HIGH"]).optional(),
+  interests: z.array(z.string()).optional(),
+  pace: z.enum(["RELAXED", "BALANCED", "PACKED"]).optional(),
+  transportPreferences: z.array(z.string()).optional(),
+  walkingPreference: z.enum(["LOW", "MODERATE", "HIGH"]).optional(),
+});
+
+export const createConstraintRequestSchema = z.object({
+  scope: z.enum(["TRIP", "PARTICIPANT"]),
+  targetId: z.string().optional(),
+  type: z.string().min(1),
+  value: z.string().min(1),
+});
+
+export const tripParticipantSchema = z.object({
+  accessLevel: participantAccessSchema,
+  displayName: z.string(),
+  id: z.string(),
+  isOwner: z.boolean(),
+  kind: z.enum(["guest", "user"]),
+  state: z.enum(["ACTIVE", "LEFT", "REMOVED"]),
+});
+
+export const bookingContractSchema = z.object({
+  components: z.array(
+    z.object({
+      id: z.string(),
+      startLocalDate: z.string().optional(),
+      startLocalTime: z.string().optional(),
+      timezone: z.string().optional(),
+      tripItemId: z.string().optional(),
+      type: z.string(),
+    }),
+  ),
+  confirmationCode: z.string().optional(),
+  id: z.string(),
+  provider: z.string().optional(),
+  status: bookingStatusSchema,
+  totalPrice: z.object({ amount: z.string(), currency: z.string() }).optional(),
+  type: bookingTypeSchema,
+});

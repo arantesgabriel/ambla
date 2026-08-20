@@ -26,7 +26,8 @@ export interface EstablishUserInput {
 }
 
 export function establishUser(input: EstablishUserInput): User {
-  const displayName = input.authIdentity.displayName.trim() || emailLocalPart(input.authIdentity.email);
+  const displayName =
+    input.authIdentity.displayName.trim() || emailLocalPart(input.authIdentity.email);
   return {
     authUserId: input.authIdentity.authUserId,
     createdAt: input.createdAt,

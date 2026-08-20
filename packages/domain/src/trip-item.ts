@@ -1,5 +1,10 @@
 import { InvalidTripItemError } from "./errors.js";
 import { isCivilDate, isClockTime } from "./civil-date.js";
+import {
+  assertDimensionMayChange,
+  createFlexibilityProfile,
+  type FlexibilityProfile,
+} from "./flexibility.js";
 
 export const TRIP_ITEM_TYPES = [
   "PLACE",
@@ -26,12 +31,14 @@ const allowedTransitions: Record<TripItemStatus, readonly TripItemStatus[]> = {
 
 export interface TripItem {
   readonly createdAt: Date;
+  readonly assignedParticipantIds?: readonly string[];
   readonly createdByParticipantId: string;
   readonly dayId?: string;
   readonly deletedAt?: Date;
   readonly destinationId?: string;
   readonly durationMinutes?: number;
   readonly endTime?: string;
+  readonly flexibility: FlexibilityProfile;
   readonly id: string;
   readonly notes?: string;
   readonly placeId?: string;
@@ -47,11 +54,13 @@ export interface TripItem {
 
 export function createTripItem(input: {
   createdAt: Date;
+  assignedParticipantIds?: readonly string[];
   createdByParticipantId: string;
   dayId?: string;
   destinationId?: string;
   durationMinutes?: number;
   endTime?: string;
+  flexibility?: Partial<FlexibilityProfile>;
   id: string;
   notes?: string;
   placeId?: string;
@@ -77,6 +86,7 @@ export function createTripItem(input: {
   const item: TripItem = {
     createdAt: input.createdAt,
     createdByParticipantId: input.createdByParticipantId,
+    flexibility: createFlexibilityProfile(input.flexibility),
     id: input.id,
     position: input.position,
     status,
@@ -84,6 +94,9 @@ export function createTripItem(input: {
     tripId: input.tripId,
     type: input.type,
     updatedAt: input.createdAt,
+    ...(input.assignedParticipantIds
+      ? { assignedParticipantIds: [...input.assignedParticipantIds] }
+      : {}),
     ...(input.dayId === undefined ? {} : { dayId: input.dayId }),
     ...(input.destinationId === undefined ? {} : { destinationId: input.destinationId }),
     ...(input.durationMinutes === undefined ? {} : { durationMinutes: input.durationMinutes }),
@@ -97,10 +110,9 @@ export function createTripItem(input: {
   return item;
 }
 
-export function assertPartialSchedule(item: Pick<
-  TripItem,
-  "durationMinutes" | "endTime" | "scheduledDate" | "startTime"
->): void {
+export function assertPartialSchedule(
+  item: Pick<TripItem, "durationMinutes" | "endTime" | "scheduledDate" | "startTime">,
+): void {
   if (item.scheduledDate && !isCivilDate(item.scheduledDate)) {
     throw new InvalidTripItemError("A scheduled date must be a calendar date.");
   }
@@ -113,12 +125,19 @@ export function assertPartialSchedule(item: Pick<
   if (item.startTime && item.endTime && item.endTime < item.startTime) {
     throw new InvalidTripItemError("End time cannot be before start time.");
   }
-  if (item.durationMinutes !== undefined && (!Number.isInteger(item.durationMinutes) || item.durationMinutes <= 0)) {
+  if (
+    item.durationMinutes !== undefined &&
+    (!Number.isInteger(item.durationMinutes) || item.durationMinutes <= 0)
+  ) {
     throw new InvalidTripItemError("Duration must be a positive number of minutes.");
   }
 }
 
-export function transitionTripItemStatus(item: TripItem, status: TripItemStatus, at: Date): TripItem {
+export function transitionTripItemStatus(
+  item: TripItem,
+  status: TripItemStatus,
+  at: Date,
+): TripItem {
   if (item.status === status) {
     return item;
   }
@@ -131,19 +150,9 @@ export function transitionTripItemStatus(item: TripItem, status: TripItemStatus,
 export function sendTripItemToIdeas(item: TripItem, at: Date): TripItem {
   const next = transitionTripItemStatus(item, "IDEA", at);
   return {
-    createdAt: next.createdAt,
-    createdByParticipantId: next.createdByParticipantId,
-    id: next.id,
-    position: next.position,
+    ...copyStableItem(next),
     status: "IDEA",
-    title: next.title,
-    tripId: next.tripId,
-    type: next.type,
     updatedAt: at,
-    ...(next.destinationId === undefined ? {} : { destinationId: next.destinationId }),
-    ...(next.durationMinutes === undefined ? {} : { durationMinutes: next.durationMinutes }),
-    ...(next.notes === undefined ? {} : { notes: next.notes }),
-    ...(next.placeId === undefined ? {} : { placeId: next.placeId }),
   };
 }
 
@@ -162,38 +171,35 @@ export function isActivePlanItem(item: TripItem): boolean {
   return item.deletedAt === undefined;
 }
 
-export function moveTripItem(item: TripItem, input: { dayId?: string; position: number; updatedAt: Date }): TripItem {
+export function moveTripItem(
+  item: TripItem,
+  input: { dayId?: string; position: number; updatedAt: Date },
+): TripItem {
   if (!Number.isInteger(input.position) || input.position < 0) {
     throw new InvalidTripItemError("Item order must be a non-negative integer.");
   }
   const status = input.dayId ? (item.status === "IDEA" ? "PLANNED" : item.status) : item.status;
   return {
-    createdAt: item.createdAt,
-    createdByParticipantId: item.createdByParticipantId,
-    id: item.id,
+    ...copyStableItem(item),
     position: input.position,
     status,
-    title: item.title,
-    tripId: item.tripId,
-    type: item.type,
     updatedAt: input.updatedAt,
     ...(input.dayId === undefined ? {} : { dayId: input.dayId }),
     ...(item.deletedAt === undefined ? {} : { deletedAt: item.deletedAt }),
-    ...(item.destinationId === undefined ? {} : { destinationId: item.destinationId }),
     ...(item.durationMinutes === undefined ? {} : { durationMinutes: item.durationMinutes }),
     ...(item.endTime === undefined ? {} : { endTime: item.endTime }),
-    ...(item.notes === undefined ? {} : { notes: item.notes }),
-    ...(item.placeId === undefined ? {} : { placeId: item.placeId }),
     ...(item.scheduledDate === undefined ? {} : { scheduledDate: item.scheduledDate }),
     ...(item.startTime === undefined ? {} : { startTime: item.startTime }),
   };
 }
 
 export interface TripItemDetailsPatch {
+  readonly assignedParticipantIds?: readonly string[] | null;
   readonly dayId?: string | null;
   readonly destinationId?: string | null;
   readonly durationMinutes?: number | null;
   readonly endTime?: string | null;
+  readonly flexibility?: Partial<FlexibilityProfile>;
   readonly notes?: string | null;
   readonly scheduledDate?: string | null;
   readonly startTime?: string | null;
@@ -201,7 +207,11 @@ export interface TripItemDetailsPatch {
   readonly type?: TripItemType;
 }
 
-export function updateTripItemDetails(item: TripItem, patch: TripItemDetailsPatch, at: Date): TripItem {
+export function updateTripItemDetails(
+  item: TripItem,
+  patch: TripItemDetailsPatch,
+  at: Date,
+): TripItem {
   const title = patch.title === undefined ? item.title : patch.title.trim();
   if (title.length === 0) {
     throw new InvalidTripItemError("An itinerary item needs a title.");
@@ -213,17 +223,44 @@ export function updateTripItemDetails(item: TripItem, patch: TripItemDetailsPatc
   const notes = optionalOrKeep(patch.notes, item.notes);
   const scheduledDate = optionalOrKeep(patch.scheduledDate, item.scheduledDate);
   const startTime = optionalOrKeep(patch.startTime, item.startTime);
+  const assignedParticipantIds = optionalOrKeep(
+    patch.assignedParticipantIds === null ? null : patch.assignedParticipantIds,
+    item.assignedParticipantIds,
+  );
+  if (destinationId !== item.destinationId || (patch as { placeId?: string }).placeId) {
+    assertDimensionMayChange(item.flexibility, "place", "place");
+  }
+  if (scheduledDate !== item.scheduledDate) {
+    assertDimensionMayChange(item.flexibility, "date", "date");
+  }
+  if (startTime !== item.startTime) {
+    assertDimensionMayChange(item.flexibility, "startTime", "start time");
+  }
+  if (endTime !== item.endTime) {
+    assertDimensionMayChange(item.flexibility, "endTime", "end time");
+  }
+  if (durationMinutes !== item.durationMinutes) {
+    assertDimensionMayChange(item.flexibility, "duration", "duration");
+  }
+  if (
+    JSON.stringify(assignedParticipantIds ?? []) !==
+    JSON.stringify(item.assignedParticipantIds ?? [])
+  ) {
+    assertDimensionMayChange(item.flexibility, "participants", "participant set");
+  }
   const next: TripItem = {
-    createdAt: item.createdAt,
-    createdByParticipantId: item.createdByParticipantId,
-    id: item.id,
-    position: item.position,
+    ...copyStableItem(item),
+    flexibility: patch.flexibility
+      ? createFlexibilityProfile({ ...item.flexibility, ...patch.flexibility })
+      : item.flexibility,
     status: item.status,
     title,
-    tripId: item.tripId,
     type: patch.type ?? item.type,
     updatedAt: at,
     ...(item.deletedAt === undefined ? {} : { deletedAt: item.deletedAt }),
+    ...(assignedParticipantIds === undefined
+      ? {}
+      : { assignedParticipantIds: [...assignedParticipantIds] }),
     ...(dayId === undefined ? {} : { dayId }),
     ...(destinationId === undefined ? {} : { destinationId }),
     ...(durationMinutes === undefined ? {} : { durationMinutes }),
@@ -238,6 +275,41 @@ export function updateTripItemDetails(item: TripItem, patch: TripItemDetailsPatc
   }
   assertPartialSchedule(next);
   return next;
+}
+
+function copyStableItem(
+  item: TripItem,
+): Pick<
+  TripItem,
+  | "createdAt"
+  | "createdByParticipantId"
+  | "destinationId"
+  | "flexibility"
+  | "id"
+  | "notes"
+  | "placeId"
+  | "position"
+  | "title"
+  | "tripId"
+  | "type"
+> &
+  Partial<Pick<TripItem, "assignedParticipantIds">> {
+  return {
+    createdAt: item.createdAt,
+    createdByParticipantId: item.createdByParticipantId,
+    flexibility: item.flexibility,
+    id: item.id,
+    position: item.position,
+    title: item.title,
+    tripId: item.tripId,
+    type: item.type,
+    ...(item.assignedParticipantIds === undefined
+      ? {}
+      : { assignedParticipantIds: [...item.assignedParticipantIds] }),
+    ...(item.destinationId === undefined ? {} : { destinationId: item.destinationId }),
+    ...(item.notes === undefined ? {} : { notes: item.notes }),
+    ...(item.placeId === undefined ? {} : { placeId: item.placeId }),
+  };
 }
 
 function optionalOrKeep<T>(patch: T | null | undefined, current: T | undefined): T | undefined {

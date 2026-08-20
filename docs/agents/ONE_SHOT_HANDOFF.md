@@ -9,19 +9,18 @@ Este arquivo é um guia operacional de retomada. Ele não substitui os documento
 
 ## Resumo executivo
 
-A missão One-Shot foi preparada, especificada e decomposta em 35 tickets. O monorepo e a fundação M0 foram implementados no branch `feat/mvp-one-shot`.
+A missão One-Shot foi preparada, especificada e decomposta em 35 tickets. M0, M1 e M2 estão implementados no branch `feat/mvp-one-shot`.
 
 Estado real:
 
-- Tickets 01–03 estão `done`. M0 está fechado.
-- Ticket 02 foi reauditado; o finding OTel de `url.path` com query string foi corrigido.
-- Ticket 03 foi revisado e corrigido: testes comportamentais/axe/Chromium, seam público de `@ambla/ui` e `FormField` acessível.
-- Nenhuma feature de produto M1–M8 foi implementada. Ainda não existem autenticação, Trip persistido, TripItems, colaboração, providers, Ambla, Today ou Road Journey.
-- A próxima feature é o ticket 04: intent/value/account com autenticação passwordless. Não iniciar M1 sem orientação explícita.
+- Tickets 01–13 estão `done`. M0, M1 e M2 estão fechados.
+- M1 está no commit `cc1893d`. M2 ainda está uncommitted no worktree.
+- Colaboração segura existe: participantes, share/guest/claim, prioridades, Fixed/Flexible, Bookings, TripRevision/ChangeRecord e invalidation realtime.
+- A próxima feature é o ticket 14: Places Search e normalização de provider facts. Não iniciar M3 sem orientação explícita.
 
 ## Estado Git e checkpoints
 
-Antes da criação deste guia, o worktree estava limpo em `58f0dbb`.
+Antes da criação deste guia, o worktree estava limpo em `58f0dbb`. M0 review findings fecharam em `fb56879`. M1 fechou em `cc1893d`. M2 está no worktree, ainda sem commit.
 
 Commits relevantes, em ordem:
 
@@ -34,6 +33,9 @@ d98f429 chore: configure one-shot MVP implementation
 93abfbd feat: establish typed PostgreSQL platform
 9e89581 feat: add accessible AMBLA UI foundations
 58f0dbb fix: harden M0 runtime boundaries
+f1bef93 docs: add one-shot implementation handoff
+fb56879 fix: close M0 review findings
+cc1893d feat: add magic-link auth, private trips, and itinerary timeline workspace
 ```
 
 O branch ainda é local. Não há push ou PR registrado. A autenticação do GitHub CLI estava inválida; por isso o tracker oficial desta missão é Markdown local.
@@ -47,7 +49,7 @@ O branch ainda é local. Não há push ou PR registrado. A autenticação do Git
 - Convenção de domínio: `docs/agents/domain.md`
 - Contrato persistente dos agentes: `AGENTS.md`
 
-O grafo foi validado como acíclico. Entretanto, a seção `Current ready frontier` ainda está desatualizada e continua mostrando 02/03. Atualize-a somente depois que ambos passarem revisão e forem marcados como `done`.
+O grafo foi validado como acíclico. A ready frontier aponta para o ticket 14.
 
 ## Workflow e skills já configurados
 
@@ -171,9 +173,27 @@ Validação visual já executada:
 - Reduced-motion coberto por testes de token/CSS.
 - Bundle inicial após Sentry lazy: 232.653 bytes gzip, abaixo do limite de 250 KB.
 
+### Tickets 08–13 — M2 colaboração segura
+
+Status formal: `done`. Implementação uncommitted no worktree.
+
+Entregas:
+
+- Policy matrix VIEW / PARTICIPATE / EDIT + ações de owner (`manageSharing`, `manageParticipants`, `administerTrip`).
+- `User ≠ GuestIdentity ≠ TripParticipant`; claim preserva o mesmo participant id.
+- Share links com hash only, default PARTICIPATE, estados ACTIVE/REVOKED/EXPIRED; GuestSession hashed, finita, revogável; cookie `ambla.guest_session`.
+- Join rate limit 10 / 15 min / IP; outsider e cross-Trip isolados.
+- Trip vs participant profiles; hard constraints outrank preferences; desacordo de grupo visível.
+- Prioridades MUST_SEE / INTERESTED / IF_TIME com projeção atribuída; Fixed/Flexible/Unspecified por dimensão.
+- Bookings ≠ TripItems; Money decimal + ISO currency; mismatch Confirmed vs Flexible visível.
+- `applyMutation` com `SELECT … FOR UPDATE`, TripRevision, ChangeRecord (`actor` ≠ `executionSource`), If-Match e Idempotency-Key.
+- PostgreSQL `NOTIFY ambla_trip_changes` pós-commit; WebSocket `/v1/realtime` com payload só de invalidation; `ENABLE_REALTIME` e `MAX_WEBSOCKETS_PER_USER=5`.
+- UI: `/join`, `/trips/[tripId]/travelers`, Bookings real, itinerary Must see / Place and date fixed, `useTripLive`.
+- Migration `20260820160000_collaboration`.
+
 ## Evidência de qualidade atual
 
-Última rodada integrada executada no commit `58f0dbb`:
+Última rodada integrada após M2 (worktree uncommitted, HEAD `cc1893d`):
 
 ```bash
 CI=true \
@@ -185,21 +205,22 @@ pnpm verify
 Resultado:
 
 - lint: 11/11 workspaces.
-- strict typecheck: 14/14 tasks.
+- strict typecheck: 17/17 tasks.
 - unit/tooling smoke: 12 smoke tests; todos os packages verdes.
 - config: 7/7.
+- domain: 28/28, incluindo collaboration/policy/priority/flexibility/booking.
+- application: 12/12, incluindo guest join/claim, booking mismatch, idempotency e 409.
 - database unit: 7/7.
-- API unit: 7/7.
-- API integration: 8/8, incluindo CORS e readiness.
-- Web: 8/8.
+- API unit + observability/tracing: verdes.
+- API integration: 16/16, incluindo guest join/claim/isolation, booking e stale 409.
+- Web unit: verdes.
+- Playwright Chromium: 7/7, incluindo `e2e/collaboration.spec.ts`.
 - PostgreSQL 18 real via Testcontainers: 2/2.
-- integration Turbo: 14/14 tasks.
 - build: 11/11 workspaces.
 - architecture: 3/3.
 - secret scan: verde.
-- dependency audit: nenhuma vulnerabilidade conhecida.
+- `pnpm format:check`: verde.
 - Prisma generate: verde.
-- `git diff --check`: verde.
 
 O teste PostgreSQL real exige Docker. No sandbox, o socket Docker precisou de execução escalada.
 
@@ -211,7 +232,7 @@ Tickets 02 e 03 estão `done`.
 
 ## M1 fechado
 
-Tickets 04–07 estão `done`. A ready frontier aponta para o ticket 08.
+Tickets 04–07 estão `done`. A ready frontier apontava para o ticket 08; M2 fechou essa fronteira.
 
 Um viajante registrado consegue:
 
@@ -234,7 +255,32 @@ Residual não bloqueante:
 - Medição dedicada do budget público 180 KB gzip no ticket 32, se o shell autenticado crescer.
 - Hydration warning em `/trips/new` quando sessionStorage já tem rascunho.
 
-## Escopo que ainda falta: M2–M8
+## M2 fechado
+
+Tickets 08–13 estão `done`. A ready frontier aponta para o ticket 14.
+
+Um owner consegue compartilhar; um guest consegue:
+
+```text
+join por code/token
+→ GuestSession HttpOnly
+→ participar (prioridade, perfil)
+→ claim de conta sem perder o mesmo TripParticipant
+→ ver Bookings distintos de TripItems
+→ receber invalidation e refetch após commit
+```
+
+Mutations oficiais passam por `applyMutation`: `SELECT … FOR UPDATE`, revision monotônica, ChangeRecord, idempotency e `pg_notify` pós-commit. WebSocket em `/v1/realtime` autentica, limita 5 sockets/ator e envia somente `{tripId, revision}` — nunca snapshot.
+
+Residual não bloqueante:
+
+- Firefox/WebKit e VoiceOver no ticket 32.
+- Hydration warning em `/trips/new` quando sessionStorage já tem rascunho.
+- `ShareLinkState` enum no Prisma ainda não é usado como coluna de modelo.
+- Unique `(tripId, userId)` / `(tripId, guestIdentityId)` depende de NULLS DISTINCT no PostgreSQL.
+- Playwright local precisa de `NEXT_PUBLIC_API_URL` (o `playwright.config.ts` agora defaulta para `http://127.0.0.1:3001`).
+
+## Escopo que ainda falta: M3–M8
 
 ### M1 — Private manual Trip, auth e Timeline — feito
 
@@ -243,7 +289,7 @@ Residual não bloqueante:
 - 06 — Editor manual de TripItems e Free Time explícito.
 - 07 — Destinations/Days e Timeline signature.
 
-### M2 — Colaboração segura e Trip truth
+### M2 — Colaboração segura e Trip truth — feito
 
 - 08 — Participants, políticas centrais, profiles, preferences e constraints.
 - 09 — Share link, GuestSession e claim de identidade.
@@ -298,25 +344,26 @@ Os arquivos individuais dos tickets são autoritativos para blockers e acceptanc
 
 ```text
 M0 closed
-→ wait for human go-ahead on M1
-→ 04 auth
-→ 05 private Trip
-→ 06 manual editor
-→ 07 Timeline
+→ M1 closed
+→ M2 closed
+→ wait for human go-ahead on M3
+→ 14 Places Search / normalize
+→ 15 Map + Timeline
+→ 16 Routes / TravelLegs
 → recalculate frontier
 ```
 
-O ticket 04 é HIGH risk. Não começar até haver autorização explícita para M1.
+O ticket 14 é o próximo blockers-first. Não começar M3 até haver autorização explícita.
 
-Para o ticket 04, releia integralmente:
+Para o ticket 14, releia integralmente:
 
 1. `CONTEXT.md`;
-2. `PRODUCT.md`, `DOMAIN.md`, `ARCHITECTURE.md`, `NFR.md`, `IMPLEMENTATION.md` e, para a UI, `DESIGN.md`;
-3. canônicos detalhados vinculados;
-4. ticket 04 e blockers;
+2. `PRODUCT.md`, `DOMAIN.md`, `ARCHITECTURE.md`, `INTEGRATIONS.md`, `NFR.md`, `IMPLEMENTATION.md` e, para a UI, `DESIGN.md`;
+3. canônicos detalhados vinculados, especialmente `docs/integrations/AI_Maps_Location_Integrations.md`;
+4. ticket 14 e blockers (07 Timeline; 12 Revision);
 5. schema/config/API/Web existentes e testes próximos.
 
-Use TDD. Preserve a distinção `AuthUser ≠ User ≠ TripParticipant`. Não crie password endpoint/UI. Não invente credenciais OAuth/email. A ação humana de provisioning deve virar checkpoint preciso sem bloquear trabalho independente.
+Use TDD. Preserve `provider fact ≠ domain truth`. Não invente chaves Google Maps. Places Search alimenta candidatos; o TripItem oficial só muda após decisão do viajante.
 
 ## Comandos de retomada
 
@@ -356,17 +403,17 @@ Nunca faça merge/commit cego do trabalho de um subagente. Separe commits por ti
 
 Especializações úteis nas próximas fases:
 
-- Auth/Security para 04.
-- Domain/Application + Persistence/API para 05–12.
-- Frontend/Design System para 06–07 e features seguintes.
+- Places/Maps para 14–16.
+- Domain/Application + Persistence/API para providers e Ambla.
+- Frontend/Design System para Map/Timeline e features seguintes.
 - QA/A11y/NFR independente nos tickets HIGH e no M8.
 
 ## Riscos e checkpoints conhecidos
 
 - GitHub Actions foi validado por gates locais, mas ainda não rodou em infraestrutura GitHub real.
 - Railway, Sentry, OAuth Google, email transacional, Google Maps, OpenRouter, DNS e restore environment exigirão provisioning humano; nenhum deles deve receber credencial fabricada.
-- A migration atual é apenas fundação técnica. Não há tabela de produto ainda.
-- O branch PostgreSQL real de upgrade N−1 só executará predecessor → full quando existir a segunda migration. Ao criá-la, confirme que o harness realmente entra nesse branch.
+- As migrations de produto já cobrem auth/users, trips, items, destinations e colaboração (share/guest/profiles/priorities/bookings/revision/idempotency).
+- O harness N−1 já executa predecessor → full; confirme-o de novo ao adicionar a próxima migration.
 - Remova o override `deepmerge-ts@8.0.1` quando o Prisma adotar versão corrigida compatível e revalide audit/generate/migrations.
 - O Sentry client é lazy. Erros ocorridos antes do chunk carregar podem não ser capturados; observabilidade não pode tornar o core Trip indisponível.
 - Não há axe/Playwright multi-browser instalado neste ponto. O ticket 32 exige a matriz final completa, mesmo que o ticket 03 seja aceito com evidência atual.
@@ -383,18 +430,14 @@ branch feat/mvp-one-shot.
 Leia integralmente AGENTS.md, CONTEXT.md e
 docs/agents/ONE_SHOT_HANDOFF.md. Não confunda gates verdes com ticket Done.
 
-Primeiro, reexecute o code-review paralelo Standards + Spec do ticket 02,
-confirmando a resolução dos findings registrados no handoff. Depois execute a
-revisão paralela Standards + Spec do ticket 03, incluindo o seam de CSS/package
-exports e a evidência real de acessibilidade. Corrija findings TDD-first, rode
-todos os gates, marque 02/03 como done e atualize a ready frontier somente se as
-revisões estiverem limpas. Em seguida implemente o ticket 04 blockers-first,
-seguindo a cadeia obrigatória, sem password auth e sem inventar credenciais.
+M0–M2 (tickets 01–13) estão done. M2 ainda não foi commitado; confirme o
+worktree e só então avance. A ready frontier é o ticket 14 (Places Search).
 
-Continue ticket a ticket até M8/Closed Alpha, mantendo commits auditáveis,
-revisão independente e tracker atualizado. Pare apenas o ticket afetado por
-contradição canônica, risco de autorização/privacy ou dependência realmente
-humana; continue todo trabalho independente seguro.
+Não comece M3 sem autorização explícita. Preserve provider fact ≠ domain truth,
+não invente credenciais de Maps, e continue ticket a ticket até M8/Closed Alpha.
+Pare apenas o ticket afetado por contradição canônica, risco de
+autorização/privacy ou dependência realmente humana; continue todo trabalho
+independente seguro.
 ```
 
 ## Critério final da missão

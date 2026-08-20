@@ -3,7 +3,7 @@
 import { StatusLabel, TripShell } from "@ambla/ui";
 import { useParams } from "next/navigation";
 
-import styles from "../../../page.module.css";
+import styles from "../../page.module.css";
 
 export function UpcomingTripArea(props: {
   activeTrip: "ideas" | "inbox" | "bookings";

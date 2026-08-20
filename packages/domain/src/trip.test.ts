@@ -43,15 +43,15 @@ describe("private trip", () => {
   });
 
   it("derives Upcoming, Active and Past from dates without storing phase", () => {
-    expect(deriveTripPhase(trip({ startDate: "2026-09-01", endDate: "2026-09-10" }), "2026-08-20")).toBe(
-      "UPCOMING",
-    );
-    expect(deriveTripPhase(trip({ startDate: "2026-08-18", endDate: "2026-08-25" }), "2026-08-20")).toBe(
-      "ACTIVE",
-    );
-    expect(deriveTripPhase(trip({ startDate: "2026-07-01", endDate: "2026-07-08" }), "2026-08-20")).toBe(
-      "PAST",
-    );
+    expect(
+      deriveTripPhase(trip({ startDate: "2026-09-01", endDate: "2026-09-10" }), "2026-08-20"),
+    ).toBe("UPCOMING");
+    expect(
+      deriveTripPhase(trip({ startDate: "2026-08-18", endDate: "2026-08-25" }), "2026-08-20"),
+    ).toBe("ACTIVE");
+    expect(
+      deriveTripPhase(trip({ startDate: "2026-07-01", endDate: "2026-07-08" }), "2026-08-20"),
+    ).toBe("PAST");
     expect(trip()).not.toHaveProperty("phase");
   });
 
@@ -199,7 +199,12 @@ describe("timeline projection", () => {
       tripId: "trip-1",
     });
     const days = [
-      createTripDay({ id: "day-1", ordinal: 1, primaryDestinationId: saoPaulo.id, tripId: "trip-1" }),
+      createTripDay({
+        id: "day-1",
+        ordinal: 1,
+        primaryDestinationId: saoPaulo.id,
+        tripId: "trip-1",
+      }),
       createTripDay({ id: "day-2", ordinal: 2, primaryDestinationId: paraty.id, tripId: "trip-1" }),
       createTripDay({
         id: "day-3",
@@ -234,13 +239,17 @@ describe("timeline projection", () => {
       ),
     ];
 
-    const timeline = projectTimeline({ days, destinations: [saoPaulo, paraty, saoPauloAgain], items });
-    expect(timeline.rows.filter((row) => row.kind === "day").map((row) => row.destinationName)).toEqual([
-      "São Paulo",
-      "Paraty",
-      "São Paulo",
-    ]);
+    const timeline = projectTimeline({
+      days,
+      destinations: [saoPaulo, paraty, saoPauloAgain],
+      items,
+    });
+    expect(
+      timeline.rows.filter((row) => row.kind === "day").map((row) => row.destinationName),
+    ).toEqual(["São Paulo", "Paraty", "São Paulo"]);
     expect(timeline.rows.some((row) => row.kind === "item" && row.title === "Boat")).toBe(true);
-    expect(timeline.rows.some((row) => row.kind === "item" && row.title === "Deleted lunch")).toBe(false);
+    expect(timeline.rows.some((row) => row.kind === "item" && row.title === "Deleted lunch")).toBe(
+      false,
+    );
   });
 });
