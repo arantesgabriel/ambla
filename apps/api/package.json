@@ -19,6 +19,7 @@
     "@ambla/contracts": "workspace:*",
     "@ambla/database": "workspace:*",
     "@ambla/domain": "workspace:*",
+    "@ambla/integrations": "workspace:*",
     "@fastify/cors": "^11.3.0",
     "@fastify/websocket": "^11.3.0",
     "better-auth": "^1.4.18",

@@ -225,6 +225,7 @@ model Trip {
   destinations         TripDestination[]
   days                 TripDay[]
   items                TripItem[]
+  travelLegs           TravelLeg[]
   shareLinks           TripShareLink[]
   guestSessions        GuestSession[]
   profile              TripProfile?
@@ -414,6 +415,7 @@ model TripItem {
   destinationId            String?
   destination              TripDestination? @relation(fields: [destinationId], references: [id], onDelete: SetNull)
   placeId                  String?
+  place                    Place?           @relation(fields: [placeId], references: [id], onDelete: SetNull)
   createdByParticipantId   String
   position                 Int
   scheduledDate            DateTime?        @db.Date
@@ -432,6 +434,8 @@ model TripItem {
   deletedAt                DateTime?        @db.Timestamptz(6)
   priorities               ParticipantItemPriority[]
   bookingComponents        BookingComponent[]
+  originLegs               TravelLeg[] @relation("TravelLegOriginItem")
+  destinationLegs          TravelLeg[] @relation("TravelLegDestinationItem")
 
   @@index([tripId, dayId, position])
   @@index([tripId, deletedAt])
@@ -506,4 +510,90 @@ model CommandIdempotency {
   @@unique([participantId, key])
   @@index([tripId])
   @@map("command_idempotency")
+}
+
+model Place {
+  id                   String                    @id
+  name                 String
+  category             String?
+  latitude             Float?
+  longitude            Float?
+  address              String?
+  timezone             String?
+  createdAt            DateTime                  @default(now()) @db.Timestamptz(6)
+  references           ExternalPlaceReference[]
+  items                TripItem[]
+  originLegs           TravelLeg[]               @relation("TravelLegOriginPlace")
+  destinationLegs      TravelLeg[]               @relation("TravelLegDestinationPlace")
+
+  @@map("places")
+}
+
+model ExternalPlaceReference {
+  id         String @id
+  placeId    String
+  place      Place  @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  provider   String
+  externalId String
+  url        String?
+
+  @@unique([provider, externalId])
+  @@index([placeId])
+  @@map("external_place_references")
+}
+
+model TravelLeg {
+  id                       String          @id
+  tripId                   String
+  trip                     Trip            @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  originItemId             String
+  originItem               TripItem        @relation("TravelLegOriginItem", fields: [originItemId], references: [id], onDelete: Restrict)
+  destinationItemId        String
+  destinationItem          TripItem        @relation("TravelLegDestinationItem", fields: [destinationItemId], references: [id], onDelete: Restrict)
+  originPlaceId            String?
+  originPlace              Place?          @relation("TravelLegOriginPlace", fields: [originPlaceId], references: [id], onDelete: SetNull)
+  destinationPlaceId       String?
+  destinationPlace         Place?          @relation("TravelLegDestinationPlace", fields: [destinationPlaceId], references: [id], onDelete: SetNull)
+  mode                     TravelMode
+  state                    TravelLegState
+  startDayId               String?
+  endDayId                 String?
+  plannedDeparture         String?         @db.Char(5)
+  plannedArrival           String?         @db.Char(5)
+  createdByParticipantId   String
+  distanceMeters           Int?
+  durationSeconds          Int?
+  estimateLive             Boolean         @default(false)
+  estimateConfidence       String?
+  estimateProvider         String?
+  estimateObservedAt       DateTime?       @db.Timestamptz(6)
+  originalAmount           Decimal?        @db.Decimal(12, 2)
+  originalCurrency         String?         @db.Char(3)
+  fxAmount                 Decimal?        @db.Decimal(12, 2)
+  fxCurrency               String?         @db.Char(3)
+  fxSource                 String?
+  fxObservedAt             DateTime?       @db.Timestamptz(6)
+  createdAt                DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt                DateTime        @updatedAt @db.Timestamptz(6)
+
+  @@index([tripId, state])
+  @@map("travel_legs")
+}
+
+enum TravelMode {
+  CAR
+  TRAIN
+  FLIGHT
+  BUS
+  FERRY
+  WALK
+  OTHER
+}
+
+enum TravelLegState {
+  PLANNING
+  READY
+  ACTIVE
+  ARRIVED
+  CANCELLED
 }

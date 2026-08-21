@@ -20,14 +20,6 @@ export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 export const BOOKING_COMPONENT_TYPES = ["SEGMENT", "STAY", "SEAT", "TRANSFER", "OTHER"] as const;
 export type BookingComponentType = (typeof BOOKING_COMPONENT_TYPES)[number];
 
-export const EVIDENCE_LEVELS = [
-  "USER_CONFIRMED",
-  "TRUSTED_SOURCE",
-  "ESTIMATED",
-  "UNVERIFIED",
-] as const;
-export type EvidenceLevel = (typeof EVIDENCE_LEVELS)[number];
-
 export interface BookingComponent {
   readonly destinationPlaceId?: string;
   readonly endLocalDate?: string;

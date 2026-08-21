@@ -2,6 +2,11 @@ import { createTripCommands } from "@ambla/application";
 import { ConfigValidationError, parseApiConfig } from "@ambla/config";
 import { getRuntimeTracer } from "@ambla/config/observability";
 import { createDatabase, createTripChangeListener, type DatabaseTracer } from "@ambla/database";
+import {
+  createEcbFxAdapter,
+  createGooglePlacesAdapter,
+  createGoogleRoutesAdapter,
+} from "@ambla/integrations";
 
 import { buildApi } from "./app.js";
 import { createAuthRuntime, DevelopmentMailbox } from "./auth.js";
@@ -49,7 +54,16 @@ async function start(): Promise<void> {
     readinessTimeoutMs: config.databaseReadinessTimeoutMs,
     subscribeTripChanges: async (onChange) => listener.listen(onChange),
     tracer,
-    trips: createTripCommands({ workspace: createPrismaTripWorkspace(database.client) }),
+    trips: createTripCommands({
+      fx: createEcbFxAdapter(),
+      places: createGooglePlacesAdapter({
+        ...(config.googleMapsServerKey ? { apiKey: config.googleMapsServerKey } : {}),
+      }),
+      routes: createGoogleRoutesAdapter({
+        ...(config.googleMapsServerKey ? { apiKey: config.googleMapsServerKey } : {}),
+      }),
+      workspace: createPrismaTripWorkspace(database.client),
+    }),
   });
 
   api.addHook("onClose", async () => {

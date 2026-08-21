@@ -151,12 +151,54 @@ export const tripItemSchema = z.object({
   }),
   id: z.string(),
   notes: z.string().optional(),
+  placeId: z.string().optional(),
   position: z.number().int(),
   scheduledDate: z.string().optional(),
   startTime: z.string().optional(),
   status: tripItemStatusSchema,
   title: z.string(),
   type: tripItemTypeSchema,
+});
+
+export const placeCandidateSchema = z.object({
+  address: z.string().optional(),
+  category: z.string().optional(),
+  confidence: z.enum(["USER_CONFIRMED", "TRUSTED_SOURCE", "ESTIMATED", "UNVERIFIED"]),
+  externalId: z.string().min(1),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
+  name: z.string().min(1),
+  provider: z.literal("GOOGLE"),
+});
+
+export const placeSchema = z.object({
+  address: z.string().optional(),
+  category: z.string().optional(),
+  id: z.string(),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
+  name: z.string(),
+  timezone: z.string().optional(),
+});
+
+export const travelLegSchema = z.object({
+  destinationItemId: z.string(),
+  distanceLabel: z.string().optional(),
+  durationLabel: z.string().optional(),
+  fxQuote: z
+    .object({
+      amount: z.string(),
+      currency: z.string(),
+      observedAt: z.string(),
+      source: z.string(),
+    })
+    .optional(),
+  id: z.string(),
+  mode: z.enum(["CAR", "TRAIN", "FLIGHT", "BUS", "FERRY", "WALK", "OTHER"]),
+  originItemId: z.string(),
+  originalCost: z.object({ amount: z.string(), currency: z.string() }).optional(),
+  provenanceLabel: z.string(),
+  state: z.enum(["PLANNING", "READY", "ACTIVE", "ARRIVED", "CANCELLED"]),
 });
 
 export const timelineRowSchema = z.discriminatedUnion("kind", [
@@ -181,6 +223,17 @@ export const timelineRowSchema = z.discriminatedUnion("kind", [
     type: tripItemTypeSchema,
   }),
   z.object({
+    dayId: z.string().optional(),
+    distanceLabel: z.string().optional(),
+    durationLabel: z.string().optional(),
+    fromItemId: z.string(),
+    id: z.string(),
+    kind: z.literal("travel"),
+    provenanceLabel: z.string(),
+    title: z.literal("Travel"),
+    toItemId: z.string(),
+  }),
+  z.object({
     id: z.literal("unplaced"),
     kind: z.literal("unplaced"),
     title: z.literal("Unplaced"),
@@ -198,8 +251,10 @@ export const tripDetailSchema = z.object({
   destinations: z.array(tripDestinationSchema),
   items: z.array(tripItemSchema),
   phase: tripPhaseSchema,
+  places: z.array(placeSchema).optional(),
   revision: z.number().int(),
   timeline: timelineSchema,
+  travelLegs: z.array(travelLegSchema).optional(),
   trip: tripSummarySchema,
 });
 
@@ -226,6 +281,7 @@ export const createItemRequestSchema = z.object({
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
     .optional(),
   notes: z.string().optional(),
+  placeCandidate: placeCandidateSchema.optional(),
   scheduledDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -382,4 +438,15 @@ export const bookingContractSchema = z.object({
   status: bookingStatusSchema,
   totalPrice: z.object({ amount: z.string(), currency: z.string() }).optional(),
   type: bookingTypeSchema,
+});
+
+export const searchPlacesRequestSchema = z.object({
+  query: z.string().min(1),
+});
+
+export const createTravelLegRequestSchema = z.object({
+  destinationItemId: z.string().min(1),
+  mode: z.enum(["CAR", "TRAIN", "FLIGHT", "BUS", "FERRY", "WALK", "OTHER"]).optional(),
+  originItemId: z.string().min(1),
+  originalCost: z.object({ amount: z.string(), currency: z.string() }).optional(),
 });

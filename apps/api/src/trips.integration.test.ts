@@ -338,4 +338,50 @@ describe("collaborative trip authorization", () => {
     expect(stale.statusCode).toBe(409);
     expect(listed.json().bookings[0].components).toHaveLength(2);
   });
+
+  it("searches places with degradation and persists a selected place onto a trip item", async () => {
+    const { api, mailbox } = await buildTripApi();
+    const cookie = await signIn(api, mailbox, "mapper@example.com");
+    const created = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { name: "Rome" },
+      url: "/v1/trips",
+    });
+    const tripId = created.json().id as string;
+    const search = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { query: "Colosseum" },
+      url: `/v1/trips/${tripId}/places/search`,
+    });
+    const item = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: {
+        placeCandidate: {
+          confidence: "TRUSTED_SOURCE",
+          externalId: "ChIJcolosseum",
+          latitude: 41.8902,
+          longitude: 12.4922,
+          name: "Colosseum",
+          provider: "GOOGLE",
+        },
+        title: "Visit Colosseum",
+        type: "PLACE",
+      },
+      url: `/v1/trips/${tripId}/items`,
+    });
+    const loaded = await api.inject({
+      headers: { cookie },
+      method: "GET",
+      url: `/v1/trips/${tripId}`,
+    });
+
+    expect(search.statusCode).toBe(200);
+    expect(search.json().degraded).toBe(true);
+    expect(item.statusCode).toBe(201);
+    expect(item.json().item.placeId).toBeDefined();
+    expect(loaded.json().places[0].name).toBe("Colosseum");
+  });
 });

@@ -9,18 +9,18 @@ Este arquivo é um guia operacional de retomada. Ele não substitui os documento
 
 ## Resumo executivo
 
-A missão One-Shot foi preparada, especificada e decomposta em 35 tickets. M0, M1 e M2 estão implementados no branch `feat/mvp-one-shot`.
+A missão One-Shot foi preparada, especificada e decomposta em 35 tickets. M0, M1, M2 e M3 estão implementados no branch `feat/mvp-one-shot`.
 
 Estado real:
 
-- Tickets 01–13 estão `done`. M0, M1 e M2 estão fechados.
-- M1 está no commit `cc1893d`. M2 ainda está uncommitted no worktree.
-- Colaboração segura existe: participantes, share/guest/claim, prioridades, Fixed/Flexible, Bookings, TripRevision/ChangeRecord e invalidation realtime.
-- A próxima feature é o ticket 14: Places Search e normalização de provider facts. Não iniciar M3 sem orientação explícita.
+- Tickets 01–16 estão `done`. M0–M3 estão fechados.
+- M1 está no commit `cc1893d`. M2 está no commit `a954f2e`. M3 ainda está uncommitted no worktree.
+- Places Search normaliza provider facts sem virar Domain types. Map + Timeline sincronizam seleção; o Timeline permanece usável sem Maps. TravelLegs carregam estimates com proveniência; FX nunca substitui o valor original.
+- A próxima feature é o ticket 17: OpenRouter Answer/Insight privacy-safe. Não iniciar M4 sem orientação explícita.
 
 ## Estado Git e checkpoints
 
-Antes da criação deste guia, o worktree estava limpo em `58f0dbb`. M0 review findings fecharam em `fb56879`. M1 fechou em `cc1893d`. M2 está no worktree, ainda sem commit.
+Antes da criação deste guia, o worktree estava limpo em `58f0dbb`. M0 review findings fecharam em `fb56879`. M1 fechou em `cc1893d`. M2 fechou em `a954f2e`. M3 está no worktree, ainda sem commit.
 
 Commits relevantes, em ordem:
 
@@ -36,6 +36,7 @@ d98f429 chore: configure one-shot MVP implementation
 f1bef93 docs: add one-shot implementation handoff
 fb56879 fix: close M0 review findings
 cc1893d feat: add magic-link auth, private trips, and itinerary timeline workspace
+a954f2e feat: add guest collaboration, bookings, revision history, and realtime invalidation
 ```
 
 O branch ainda é local. Não há push ou PR registrado. A autenticação do GitHub CLI estava inválida; por isso o tracker oficial desta missão é Markdown local.
@@ -49,7 +50,7 @@ O branch ainda é local. Não há push ou PR registrado. A autenticação do Git
 - Convenção de domínio: `docs/agents/domain.md`
 - Contrato persistente dos agentes: `AGENTS.md`
 
-O grafo foi validado como acíclico. A ready frontier aponta para o ticket 14.
+O grafo foi validado como acíclico. A ready frontier aponta para o ticket 17.
 
 ## Workflow e skills já configurados
 
@@ -175,7 +176,7 @@ Validação visual já executada:
 
 ### Tickets 08–13 — M2 colaboração segura
 
-Status formal: `done`. Implementação uncommitted no worktree.
+Status formal: `done`. Implementação commitada em `a954f2e`.
 
 Entregas:
 
@@ -193,7 +194,7 @@ Entregas:
 
 ## Evidência de qualidade atual
 
-Última rodada integrada após M2 (worktree uncommitted, HEAD `cc1893d`):
+Última rodada integrada após M3 (worktree uncommitted, HEAD `a954f2e`):
 
 ```bash
 CI=true \
@@ -208,13 +209,13 @@ Resultado:
 - strict typecheck: 17/17 tasks.
 - unit/tooling smoke: 12 smoke tests; todos os packages verdes.
 - config: 7/7.
-- domain: 28/28, incluindo collaboration/policy/priority/flexibility/booking.
-- application: 12/12, incluindo guest join/claim, booking mismatch, idempotency e 409.
+- domain: 32/32, incluindo Place ≠ TripItem, TravelLeg lifecycle e provenance.
+- application: 14/14, incluindo place attach, search degradation e travel without live FX.
 - database unit: 7/7.
 - API unit + observability/tracing: verdes.
-- API integration: 16/16, incluindo guest join/claim/isolation, booking e stale 409.
-- Web unit: verdes.
-- Playwright Chromium: 7/7, incluindo `e2e/collaboration.spec.ts`.
+- API integration: 17/17, incluindo Places search degradation e persistência de Place no item.
+- Web unit: verdes, incluindo Map fallback.
+- Playwright Chromium: 8/8, incluindo `e2e/geography.spec.ts`.
 - PostgreSQL 18 real via Testcontainers: 2/2.
 - build: 11/11 workspaces.
 - architecture: 3/3.
@@ -257,7 +258,7 @@ Residual não bloqueante:
 
 ## M2 fechado
 
-Tickets 08–13 estão `done`. A ready frontier aponta para o ticket 14.
+Tickets 08–13 estão `done`. A ready frontier apontava para o ticket 14; M3 fechou essa fronteira.
 
 Um owner consegue compartilhar; um guest consegue:
 
@@ -280,7 +281,30 @@ Residual não bloqueante:
 - Unique `(tripId, userId)` / `(tripId, guestIdentityId)` depende de NULLS DISTINCT no PostgreSQL.
 - Playwright local precisa de `NEXT_PUBLIC_API_URL` (o `playwright.config.ts` agora defaulta para `http://127.0.0.1:3001`).
 
-## Escopo que ainda falta: M3–M8
+## M3 fechado
+
+Tickets 14–16 estão `done`. A ready frontier aponta para o ticket 17.
+
+Um viajante consegue:
+
+```text
+buscar um place (ou cair no nome manual)
+→ revisar factos normalizados
+→ adicionar um TripItem ancorado num Place AMBLA
+→ selecionar Timeline ↔ mapa (ou continuar só no Timeline)
+→ ligar TravelLegs com estimate/provenance
+→ ver custo original quando FX falha
+```
+
+Places/Routes usam `GOOGLE_MAPS_SERVER_KEY` só no servidor; Maps presentation usa `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY`. Sem chaves, o produto degrada e permanece útil. Field Masks de search não pedem hours/price/rating. Routes de planning são `TRAFFIC_UNAWARE`.
+
+Residual não bloqueante:
+
+- O canvas Google Maps JS não carrega sem browser key; o fallback textual cobre o ticket 15.
+- FX ECB live continua omitido (original currency primary).
+- Hydration warning em `/trips/new` quando sessionStorage já tem rascunho.
+
+## Escopo que ainda falta: M4–M8
 
 ### M1 — Private manual Trip, auth e Timeline — feito
 
@@ -298,7 +322,7 @@ Residual não bloqueante:
 - 12 — TripRevision, stale writes, ChangeRecord e histórico.
 - 13 — Realtime apenas para comunicar invalidation de mudanças já commitadas.
 
-### M3 — Places, Map e Routes
+### M3 — Places, Map e Routes — feito
 
 - 14 — Places Search e normalização de provider facts.
 - 15 — Sincronização Map + Timeline.
@@ -346,24 +370,27 @@ Os arquivos individuais dos tickets são autoritativos para blockers e acceptanc
 M0 closed
 → M1 closed
 → M2 closed
-→ wait for human go-ahead on M3
-→ 14 Places Search / normalize
-→ 15 Map + Timeline
-→ 16 Routes / TravelLegs
+→ M3 closed
+→ wait for human go-ahead on M4
+→ 17 OpenRouter Answer/Insight
+→ 18 Build/Review
+→ 19 Proposal
+→ 20 Apply/Undo
+→ 21 Jobs/evals
 → recalculate frontier
 ```
 
-O ticket 14 é o próximo blockers-first. Não começar M3 até haver autorização explícita.
+O ticket 17 é o próximo blockers-first. Não começar M4 até haver autorização explícita.
 
-Para o ticket 14, releia integralmente:
+Para o ticket 17, releia integralmente:
 
 1. `CONTEXT.md`;
-2. `PRODUCT.md`, `DOMAIN.md`, `ARCHITECTURE.md`, `INTEGRATIONS.md`, `NFR.md`, `IMPLEMENTATION.md` e, para a UI, `DESIGN.md`;
-3. canônicos detalhados vinculados, especialmente `docs/integrations/AI_Maps_Location_Integrations.md`;
-4. ticket 14 e blockers (07 Timeline; 12 Revision);
+2. `PRODUCT.md`, `DOMAIN.md`, `ARCHITECTURE.md`, `INTEGRATIONS.md`, `NFR.md` e `IMPLEMENTATION.md`;
+3. canônicos detalhados vinculados, especialmente `docs/integrations/AI_Maps_Location_Integrations.md` e a política de privacidade do OpenRouter;
+4. ticket 17 e blockers (16 Routes/travel legs; 12 Revision; 10 Profiles/priorities);
 5. schema/config/API/Web existentes e testes próximos.
 
-Use TDD. Preserve `provider fact ≠ domain truth`. Não invente chaves Google Maps. Places Search alimenta candidatos; o TripItem oficial só muda após decisão do viajante.
+Use TDD. LLM nunca escreve direto na persistência. Fail closed se o endpoint não cumprir privacy. Não invente chaves OpenRouter.
 
 ## Comandos de retomada
 
@@ -430,11 +457,12 @@ branch feat/mvp-one-shot.
 Leia integralmente AGENTS.md, CONTEXT.md e
 docs/agents/ONE_SHOT_HANDOFF.md. Não confunda gates verdes com ticket Done.
 
-M0–M2 (tickets 01–13) estão done. M2 ainda não foi commitado; confirme o
-worktree e só então avance. A ready frontier é o ticket 14 (Places Search).
+M0–M3 (tickets 01–16) estão done. M3 ainda não foi commitado; confirme o
+worktree e só então avance. A ready frontier é o ticket 17 (OpenRouter Answer/Insight).
 
-Não comece M3 sem autorização explícita. Preserve provider fact ≠ domain truth,
-não invente credenciais de Maps, e continue ticket a ticket até M8/Closed Alpha.
+Não comece M4 sem autorização explícita. LLM nunca escreve direto na
+persistência. Preserve provider fact ≠ domain truth, não invente credenciais,
+e continue ticket a ticket até M8/Closed Alpha.
 Pare apenas o ticket afetado por contradição canônica, risco de
 autorização/privacy ou dependência realmente humana; continue todo trabalho
 independente seguro.

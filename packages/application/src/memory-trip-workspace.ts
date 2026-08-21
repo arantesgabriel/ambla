@@ -5,7 +5,9 @@ import type {
   GuestSession,
   ParticipantItemPriority,
   ParticipantTripProfile,
+  Place,
   TravelConstraint,
+  TravelLeg,
   Trip,
   TripDay,
   TripDestination,
@@ -30,8 +32,10 @@ export class MemoryTripWorkspace implements TripWorkspace {
   public readonly notifications: Array<{ revision: number; tripId: string }> = [];
   public readonly participantProfiles: ParticipantTripProfile[] = [];
   public readonly participants: TripParticipant[] = [];
+  public readonly places: Place[] = [];
   public readonly priorities: ParticipantItemPriority[] = [];
   public readonly shareLinks: TripShareLink[] = [];
+  public readonly travelLegs: TravelLeg[] = [];
   public readonly tripProfiles: TripProfile[] = [];
   public readonly trips: Trip[] = [];
 
@@ -48,6 +52,8 @@ export class MemoryTripWorkspace implements TripWorkspace {
     mutation.priorities?.forEach((priority) => this.replacePriority(priority));
     mutation.constraints?.forEach((constraint) => this.replace(this.constraints, constraint));
     mutation.bookings?.forEach((booking) => this.replace(this.bookings, booking));
+    mutation.places?.forEach((place) => this.replace(this.places, place));
+    mutation.travelLegs?.forEach((leg) => this.replace(this.travelLegs, leg));
     mutation.participantProfiles?.forEach((profile) => this.replaceProfile(profile));
     if (mutation.tripProfile) {
       this.replaceTripProfile(mutation.tripProfile);
@@ -101,6 +107,21 @@ export class MemoryTripWorkspace implements TripWorkspace {
   ): Promise<TripParticipant | undefined> {
     return this.participants.find(
       (participant) => participant.tripId === tripId && participant.userId === userId,
+    );
+  }
+
+  public async findPlace(id: string): Promise<Place | undefined> {
+    return this.places.find((place) => place.id === id);
+  }
+
+  public async findPlaceByExternalId(
+    provider: string,
+    externalId: string,
+  ): Promise<Place | undefined> {
+    return this.places.find((place) =>
+      place.externalReferences.some(
+        (reference) => reference.provider === provider && reference.externalId === externalId,
+      ),
     );
   }
 
@@ -179,6 +200,10 @@ export class MemoryTripWorkspace implements TripWorkspace {
 
   public async listShareLinks(tripId: string): Promise<TripShareLink[]> {
     return this.shareLinks.filter((link) => link.tripId === tripId);
+  }
+
+  public async listTravelLegs(tripId: string): Promise<TravelLeg[]> {
+    return this.travelLegs.filter((leg) => leg.tripId === tripId);
   }
 
   public async listTripsForGuest(guestIdentityId: string): Promise<Trip[]> {

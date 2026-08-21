@@ -7,9 +7,11 @@ import {
   createDestinationRequestSchema,
   createItemRequestSchema,
   createShareLinkRequestSchema,
+  createTravelLegRequestSchema,
   joinTripRequestSchema,
   moveItemRequestSchema,
   problemDetails,
+  searchPlacesRequestSchema,
   setPriorityRequestSchema,
   tripDraftSchema,
   updateFlexibilityRequestSchema,
@@ -152,6 +154,45 @@ export function registerTripRoutes(
         priorities: loaded.priorities,
         revision: loaded.trip.revision,
         timeline: loaded.timeline,
+        places: loaded.places.map((place) => ({
+          id: place.id,
+          name: place.name,
+          ...(place.address === undefined ? {} : { address: place.address }),
+          ...(place.category === undefined ? {} : { category: place.category }),
+          ...(place.latitude === undefined ? {} : { latitude: place.latitude }),
+          ...(place.longitude === undefined ? {} : { longitude: place.longitude }),
+          ...(place.timezone === undefined ? {} : { timezone: place.timezone }),
+        })),
+        travelLegs: loaded.travelLegs.map((leg) => ({
+          destinationItemId: leg.destinationItemId,
+          id: leg.id,
+          mode: leg.mode,
+          originItemId: leg.originItemId,
+          provenanceLabel:
+            leg.estimate?.live === false
+              ? "Saved estimate"
+              : leg.estimate
+                ? "Estimated"
+                : "Unverified",
+          state: leg.state,
+          ...(leg.estimate
+            ? {
+                distanceLabel: `${(leg.estimate.distanceMeters / 1000).toFixed(1)} km`,
+                durationLabel: `${Math.round(leg.estimate.durationSeconds / 60)} min`,
+              }
+            : {}),
+          ...(leg.originalCost === undefined ? {} : { originalCost: leg.originalCost }),
+          ...(leg.fxQuote
+            ? {
+                fxQuote: {
+                  amount: leg.fxQuote.amount,
+                  currency: leg.fxQuote.currency,
+                  observedAt: leg.fxQuote.observedAt.toISOString(),
+                  source: leg.fxQuote.source,
+                },
+              }
+            : {}),
+        })),
         trip: summarizeTrip(loaded.trip, {
           phase: loaded.phase,
           travelerCount: loaded.participants.filter((participant) => participant.state === "ACTIVE")
@@ -290,6 +331,33 @@ export function registerTripRoutes(
           ? {}
           : { scheduledDate: parsed.data.scheduledDate }),
         ...(parsed.data.startTime === undefined ? {} : { startTime: parsed.data.startTime }),
+        ...(parsed.data.placeCandidate === undefined
+          ? {}
+          : {
+              placeCandidate: {
+                confidence: parsed.data.placeCandidate.confidence,
+                externalId: parsed.data.placeCandidate.externalId,
+                name: parsed.data.placeCandidate.name,
+                provider: parsed.data.placeCandidate.provider,
+                source: {
+                  observedAt: new Date(),
+                  provider: parsed.data.placeCandidate.provider,
+                  sourceType: "OFFICIAL_PROVIDER" as const,
+                },
+                ...(parsed.data.placeCandidate.address === undefined
+                  ? {}
+                  : { address: parsed.data.placeCandidate.address }),
+                ...(parsed.data.placeCandidate.category === undefined
+                  ? {}
+                  : { category: parsed.data.placeCandidate.category }),
+                ...(parsed.data.placeCandidate.latitude === undefined
+                  ? {}
+                  : { latitude: parsed.data.placeCandidate.latitude }),
+                ...(parsed.data.placeCandidate.longitude === undefined
+                  ? {}
+                  : { longitude: parsed.data.placeCandidate.longitude }),
+              },
+            }),
       });
       void reply.status(201);
       return { item: toItemContract(created.item), revision: created.trip.revision };
@@ -783,6 +851,68 @@ export function registerTripRoutes(
       });
       void reply.status(201);
       return constraint;
+    }),
+  );
+
+  api.post("/v1/trips/:tripId/places/search", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = searchPlacesRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "A search query is required.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      const tripId = String((request.params as { tripId: string }).tripId);
+      return trips.searchPlaces({ actor, query: parsed.data.query, tripId });
+    }),
+  );
+
+  api.post("/v1/trips/:tripId/travel-legs", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = createTravelLegRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: parsed.error.issues[0]?.message ?? "The travel leg is invalid.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      const tripId = String((request.params as { tripId: string }).tripId);
+      const created = await trips.createTravelLeg({
+        actor,
+        destinationItemId: parsed.data.destinationItemId,
+        originItemId: parsed.data.originItemId,
+        tripId,
+        ...revisionFields(request),
+        ...(parsed.data.mode === undefined ? {} : { mode: parsed.data.mode }),
+        ...(parsed.data.originalCost === undefined
+          ? {}
+          : { originalCost: parsed.data.originalCost }),
+      });
+      void reply.status(201);
+      return { revision: created.trip.revision, travelLeg: created.travelLeg };
+    }),
+  );
+
+  api.post("/v1/trips/:tripId/travel-legs/:legId/estimate", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const tripId = String((request.params as { tripId: string }).tripId);
+      const travelLegId = String((request.params as { legId: string }).legId);
+      const estimated = await trips.estimateTravelLeg({
+        actor,
+        travelLegId,
+        tripId,
+        ...revisionFields(request),
+      });
+      return { revision: estimated.trip.revision, travelLeg: estimated.travelLeg };
     }),
   );
 }

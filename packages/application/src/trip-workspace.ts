@@ -5,7 +5,9 @@ import type {
   GuestSession,
   ParticipantItemPriority,
   ParticipantTripProfile,
+  Place,
   TravelConstraint,
+  TravelLeg,
   Trip,
   TripDay,
   TripDestination,
@@ -35,8 +37,10 @@ export interface TripMutation {
   readonly notify?: boolean;
   readonly participantProfiles?: readonly ParticipantTripProfile[];
   readonly participants?: readonly TripParticipant[];
+  readonly places?: readonly Place[];
   readonly priorities?: readonly ParticipantItemPriority[];
   readonly shareLinks?: readonly TripShareLink[];
+  readonly travelLegs?: readonly TravelLeg[];
   readonly trip: Trip;
   readonly tripProfile?: TripProfile;
 }
@@ -58,6 +62,8 @@ export interface TripWorkspace {
     guestIdentityId: string,
   ): Promise<TripParticipant | undefined>;
   findParticipantByUser(tripId: string, userId: string): Promise<TripParticipant | undefined>;
+  findPlace(id: string): Promise<Place | undefined>;
+  findPlaceByExternalId(provider: string, externalId: string): Promise<Place | undefined>;
   findShareByCodeHash(codeHash: string): Promise<TripShareLink | undefined>;
   findShareByTokenHash(tokenHash: string): Promise<TripShareLink | undefined>;
   findShareLink(tripId: string, shareLinkId: string): Promise<TripShareLink | undefined>;
@@ -74,6 +80,7 @@ export interface TripWorkspace {
   listParticipants(tripId: string): Promise<TripParticipant[]>;
   listPriorities(tripId: string): Promise<ParticipantItemPriority[]>;
   listShareLinks(tripId: string): Promise<TripShareLink[]>;
+  listTravelLegs(tripId: string): Promise<TravelLeg[]>;
   listTripsForGuest(guestIdentityId: string): Promise<Trip[]>;
   listTripsForUser(userId: string): Promise<Trip[]>;
   savePrivateTrip(input: { owner: TripParticipant; trip: Trip }): Promise<void>;

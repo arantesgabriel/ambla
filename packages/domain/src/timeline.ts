@@ -1,6 +1,7 @@
 import type { TripDay } from "./trip-day.js";
 import type { TripDestination } from "./trip-destination.js";
 import { isActivePlanItem, type TripItem } from "./trip-item.js";
+import { travelEstimateCopy, type TravelLeg } from "./travel-leg.js";
 
 export type TimelineRow =
   | {
@@ -24,6 +25,17 @@ export type TimelineRow =
       readonly type: TripItem["type"];
     }
   | {
+      readonly dayId?: string;
+      readonly distanceLabel?: string;
+      readonly durationLabel?: string;
+      readonly fromItemId: string;
+      readonly id: string;
+      readonly kind: "travel";
+      readonly provenanceLabel: string;
+      readonly title: "Travel";
+      readonly toItemId: string;
+    }
+  | {
       readonly id: "unplaced";
       readonly kind: "unplaced";
       readonly title: "Unplaced";
@@ -37,6 +49,7 @@ export function projectTimeline(input: {
   days: readonly TripDay[];
   destinations: readonly TripDestination[];
   items: readonly TripItem[];
+  travelLegs?: readonly TravelLeg[];
 }): TimelineProjection {
   const destinationsById = new Map(
     input.destinations.map((destination) => [destination.id, destination]),
@@ -58,8 +71,32 @@ export function projectTimeline(input: {
       ...(destination ? { destinationName: destination.name } : {}),
     });
     const dayItems = activeItems.filter((item) => item.dayId === day.id).sort(compareItems);
-    for (const item of dayItems) {
+    for (const [index, item] of dayItems.entries()) {
       rows.push(toItemRow(item));
+      const next = dayItems[index + 1];
+      if (!next) {
+        continue;
+      }
+      const leg = (input.travelLegs ?? []).find(
+        (entry) =>
+          entry.state !== "CANCELLED" &&
+          entry.originItemId === item.id &&
+          entry.destinationItemId === next.id,
+      );
+      if (leg) {
+        const copy = travelEstimateCopy(leg);
+        rows.push({
+          fromItemId: item.id,
+          id: leg.id,
+          kind: "travel",
+          provenanceLabel: copy.provenanceLabel,
+          title: "Travel",
+          toItemId: next.id,
+          ...(item.dayId === undefined ? {} : { dayId: item.dayId }),
+          ...(copy.distanceLabel === undefined ? {} : { distanceLabel: copy.distanceLabel }),
+          ...(copy.durationLabel === undefined ? {} : { durationLabel: copy.durationLabel }),
+        });
+      }
     }
   }
 

@@ -76,6 +76,15 @@
   min-width: 0;
 }
 
+.travel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-6);
+  color: var(--text-secondary);
+}
+
 .selected .dayButton,
 .selected .itemButton {
   outline: 2px solid var(--border-active);

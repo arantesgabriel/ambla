@@ -11,6 +11,7 @@ declare const styles: Readonly<{
   itemTitle: string;
   marker: string;
   selected: string;
+  travel: string;
   timeline: string;
 }>;
 

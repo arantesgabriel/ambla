@@ -201,6 +201,7 @@ export interface TripItemDetailsPatch {
   readonly endTime?: string | null;
   readonly flexibility?: Partial<FlexibilityProfile>;
   readonly notes?: string | null;
+  readonly placeId?: string | null;
   readonly scheduledDate?: string | null;
   readonly startTime?: string | null;
   readonly title?: string;
@@ -221,13 +222,14 @@ export function updateTripItemDetails(
   const durationMinutes = optionalOrKeep(patch.durationMinutes, item.durationMinutes);
   const endTime = optionalOrKeep(patch.endTime, item.endTime);
   const notes = optionalOrKeep(patch.notes, item.notes);
+  const placeId = optionalOrKeep(patch.placeId, item.placeId);
   const scheduledDate = optionalOrKeep(patch.scheduledDate, item.scheduledDate);
   const startTime = optionalOrKeep(patch.startTime, item.startTime);
   const assignedParticipantIds = optionalOrKeep(
     patch.assignedParticipantIds === null ? null : patch.assignedParticipantIds,
     item.assignedParticipantIds,
   );
-  if (destinationId !== item.destinationId || (patch as { placeId?: string }).placeId) {
+  if (destinationId !== item.destinationId || placeId !== item.placeId) {
     assertDimensionMayChange(item.flexibility, "place", "place");
   }
   if (scheduledDate !== item.scheduledDate) {
@@ -266,7 +268,7 @@ export function updateTripItemDetails(
     ...(durationMinutes === undefined ? {} : { durationMinutes }),
     ...(endTime === undefined ? {} : { endTime }),
     ...(notes === undefined ? {} : { notes }),
-    ...(item.placeId === undefined ? {} : { placeId: item.placeId }),
+    ...(placeId === undefined ? {} : { placeId }),
     ...(scheduledDate === undefined ? {} : { scheduledDate }),
     ...(startTime === undefined ? {} : { startTime }),
   };

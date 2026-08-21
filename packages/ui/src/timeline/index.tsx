@@ -34,6 +34,17 @@ export type TimelineRowView =
         | "FREE_TIME";
     }
   | {
+      dayId?: string;
+      distanceLabel?: string;
+      durationLabel?: string;
+      fromItemId: string;
+      id: string;
+      kind: "travel";
+      provenanceLabel: string;
+      title: "Travel";
+      toItemId: string;
+    }
+  | {
       id: "unplaced";
       kind: "unplaced";
       title: "Unplaced";
@@ -97,6 +108,21 @@ export function Timeline({ onSelect, rows, selectedDayId, selectedItemId }: Time
                   <span className={styles.dayMeta}>Ideas and items not yet placed on a day</span>
                 )}
               </button>
+            </li>
+          );
+        }
+
+        if (row.kind === "travel") {
+          return (
+            <li className={styles.item} key={row.id}>
+              <p className={styles.travel}>
+                <span className={styles.itemTitle}>{row.title}</span>
+                <span className={styles.itemMeta}>
+                  {[row.durationLabel, row.distanceLabel, row.provenanceLabel]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </p>
             </li>
           );
         }

@@ -1,6 +1,6 @@
 # 16 — Show Travel Legs, route estimates, and honest cost provenance
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-20 — TravelLeg is not a TripItem or RoutePlan. Planning estimates are TRAFFIC_UNAWARE with Estimated/Saved estimate labels. Original Money stays primary; FX is omitted when ECB is unavailable. Failure drops live precision without deleting the saved plan.
 

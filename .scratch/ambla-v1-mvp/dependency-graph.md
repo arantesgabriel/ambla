@@ -28,9 +28,9 @@
 
 ## Current ready frontier
 
-1. `14-places-search-normalize.md`
+1. `17-openrouter-answer-insight.md`
 
-Tickets 01–13 are Done. M0, M1 and M2 are closed. Ticket 14 is the next blockers-first slice.
+Tickets 01–16 are Done. M0–M3 are closed. Ticket 17 is the next blockers-first slice.
 
 ## Critical spine
 

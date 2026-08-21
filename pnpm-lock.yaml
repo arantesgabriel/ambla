@@ -89,6 +89,9 @@ importers:
       '@ambla/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@ambla/integrations':
+        specifier: workspace:*
+        version: link:../../packages/integrations
       '@fastify/cors':
         specifier: ^11.3.0
         version: 11.3.0
@@ -157,6 +160,9 @@ importers:
       '@ambla/domain':
         specifier: workspace:*
         version: link:../domain
+      '@ambla/integrations':
+        specifier: workspace:*
+        version: link:../integrations
 
   packages/config:
     dependencies:
@@ -203,7 +209,11 @@ importers:
 
   packages/domain: {}
 
-  packages/integrations: {}
+  packages/integrations:
+    dependencies:
+      '@ambla/domain':
+        specifier: workspace:*
+        version: link:../domain
 
   packages/test-support: {}
 

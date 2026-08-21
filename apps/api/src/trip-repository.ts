@@ -10,7 +10,9 @@ import {
   type GuestSession,
   type ParticipantItemPriority,
   type ParticipantTripProfile,
+  type Place,
   type TravelConstraint,
+  type TravelLeg,
   type Trip,
   type TripDay,
   type TripDestination,
@@ -409,6 +411,20 @@ export function createPrismaTripWorkspace(client: PrismaClient): TripWorkspace {
       const record = await client.tripParticipant.findFirst({ where: { tripId, userId } });
       return record ? toParticipant(record) : undefined;
     },
+    async findPlace(id) {
+      const record = await client.place.findUnique({
+        include: { references: true },
+        where: { id },
+      });
+      return record ? toPlace(record) : undefined;
+    },
+    async findPlaceByExternalId(provider, externalId) {
+      const record = await client.externalPlaceReference.findUnique({
+        include: { place: { include: { references: true } } },
+        where: { provider_externalId: { externalId, provider } },
+      });
+      return record ? toPlace(record.place) : undefined;
+    },
     async findShareByCodeHash(codeHash) {
       const record = await client.tripShareLink.findUnique({ where: { codeHash } });
       return record ? toShare(record) : undefined;
@@ -491,6 +507,10 @@ export function createPrismaTripWorkspace(client: PrismaClient): TripWorkspace {
     async listShareLinks(tripId) {
       const records = await client.tripShareLink.findMany({ where: { tripId } });
       return records.map(toShare);
+    },
+    async listTravelLegs(tripId) {
+      const records = await client.travelLeg.findMany({ where: { tripId } });
+      return records.map(toTravelLeg);
     },
     async listTripsForGuest(guestIdentityId) {
       const records = await client.trip.findMany({
@@ -700,6 +720,9 @@ async function persistMutation(tx: PrismaClient, mutation: TripMutation): Promis
       },
       where: { id: destination.id },
     });
+  }
+  for (const place of mutation.places ?? []) {
+    await persistPlace(tx, place);
   }
   for (const item of mutation.items ?? []) {
     const data = {
@@ -938,6 +961,9 @@ async function persistMutation(tx: PrismaClient, mutation: TripMutation): Promis
       });
     }
   }
+  for (const leg of mutation.travelLegs ?? []) {
+    await persistTravelLeg(tx, leg);
+  }
   if (mutation.idempotency) {
     await tx.commandIdempotency.upsert({
       create: {
@@ -957,4 +983,181 @@ async function persistMutation(tx: PrismaClient, mutation: TripMutation): Promis
       },
     });
   }
+}
+
+async function persistPlace(tx: PrismaClient, place: Place): Promise<void> {
+  await tx.place.upsert({
+    create: {
+      address: place.address ?? null,
+      category: place.category ?? null,
+      id: place.id,
+      latitude: place.latitude ?? null,
+      longitude: place.longitude ?? null,
+      name: place.name,
+      timezone: place.timezone ?? null,
+    },
+    update: {
+      address: place.address ?? null,
+      category: place.category ?? null,
+      latitude: place.latitude ?? null,
+      longitude: place.longitude ?? null,
+      name: place.name,
+      timezone: place.timezone ?? null,
+    },
+    where: { id: place.id },
+  });
+  for (const reference of place.externalReferences) {
+    await tx.externalPlaceReference.upsert({
+      create: {
+        externalId: reference.externalId,
+        id: `${place.id}:${reference.provider}:${reference.externalId}`,
+        placeId: place.id,
+        provider: reference.provider,
+        url: reference.url ?? null,
+      },
+      update: {
+        placeId: place.id,
+        url: reference.url ?? null,
+      },
+      where: {
+        provider_externalId: { externalId: reference.externalId, provider: reference.provider },
+      },
+    });
+  }
+}
+
+async function persistTravelLeg(tx: PrismaClient, leg: TravelLeg): Promise<void> {
+  const data = {
+    createdByParticipantId: leg.createdByParticipantId,
+    destinationItemId: leg.destinationItemId,
+    distanceMeters: leg.estimate?.distanceMeters ?? null,
+    durationSeconds: leg.estimate?.durationSeconds ?? null,
+    endDayId: leg.endDayId ?? null,
+    estimateConfidence: leg.estimate?.confidence ?? null,
+    estimateLive: leg.estimate?.live ?? false,
+    estimateObservedAt: leg.estimate?.source.observedAt ?? null,
+    estimateProvider: leg.estimate?.source.provider ?? null,
+    fxAmount: leg.fxQuote?.amount ?? null,
+    fxCurrency: leg.fxQuote?.currency ?? null,
+    fxObservedAt: leg.fxQuote?.observedAt ?? null,
+    fxSource: leg.fxQuote?.source ?? null,
+    mode: leg.mode,
+    originItemId: leg.originItemId,
+    originalAmount: leg.originalCost?.amount ?? null,
+    originalCurrency: leg.originalCost?.currency ?? null,
+    plannedArrival: leg.plannedArrival ?? null,
+    plannedDeparture: leg.plannedDeparture ?? null,
+    startDayId: leg.startDayId ?? null,
+    state: leg.state,
+  };
+  await tx.travelLeg.upsert({
+    create: { ...data, id: leg.id, tripId: leg.tripId },
+    update: data,
+    where: { id: leg.id },
+  });
+}
+
+function toPlace(record: {
+  address: string | null;
+  category: string | null;
+  id: string;
+  latitude: number | null;
+  longitude: number | null;
+  name: string;
+  references: Array<{ externalId: string; provider: string; url: string | null }>;
+  timezone: string | null;
+}): Place {
+  return {
+    externalReferences: record.references.map((reference) => ({
+      externalId: reference.externalId,
+      provider: reference.provider as Place["externalReferences"][number]["provider"],
+      ...(reference.url ? { url: reference.url } : {}),
+    })),
+    id: record.id,
+    name: record.name,
+    ...(record.address ? { address: record.address } : {}),
+    ...(record.category ? { category: record.category } : {}),
+    ...(record.latitude === null ? {} : { latitude: record.latitude }),
+    ...(record.longitude === null ? {} : { longitude: record.longitude }),
+    ...(record.timezone ? { timezone: record.timezone } : {}),
+  };
+}
+
+function toTravelLeg(record: {
+  createdByParticipantId: string;
+  destinationItemId: string;
+  distanceMeters: number | null;
+  durationSeconds: number | null;
+  endDayId: string | null;
+  estimateConfidence: string | null;
+  estimateLive: boolean;
+  estimateObservedAt: Date | null;
+  estimateProvider: string | null;
+  fxAmount: { toString(): string } | null;
+  fxCurrency: string | null;
+  fxObservedAt: Date | null;
+  fxSource: string | null;
+  id: string;
+  mode: TravelLeg["mode"];
+  originItemId: string;
+  originalAmount: { toString(): string } | null;
+  originalCurrency: string | null;
+  plannedArrival: string | null;
+  plannedDeparture: string | null;
+  startDayId: string | null;
+  state: TravelLeg["state"];
+  tripId: string;
+}): TravelLeg {
+  return {
+    createdByParticipantId: record.createdByParticipantId,
+    destinationItemId: record.destinationItemId,
+    id: record.id,
+    mode: record.mode,
+    originItemId: record.originItemId,
+    state: record.state,
+    tripId: record.tripId,
+    ...(record.endDayId ? { endDayId: record.endDayId } : {}),
+    ...(record.startDayId ? { startDayId: record.startDayId } : {}),
+    ...(record.plannedArrival ? { plannedArrival: record.plannedArrival } : {}),
+    ...(record.plannedDeparture ? { plannedDeparture: record.plannedDeparture } : {}),
+    ...(record.originalAmount && record.originalCurrency
+      ? {
+          originalCost: {
+            amount: record.originalAmount.toString(),
+            currency: record.originalCurrency,
+          },
+        }
+      : {}),
+    ...(record.fxAmount && record.fxCurrency && record.fxObservedAt && record.fxSource
+      ? {
+          fxQuote: {
+            amount: record.fxAmount.toString(),
+            currency: record.fxCurrency,
+            observedAt: record.fxObservedAt,
+            source: record.fxSource,
+          },
+        }
+      : {}),
+    ...(record.distanceMeters !== null &&
+    record.durationSeconds !== null &&
+    record.estimateConfidence &&
+    record.estimateProvider &&
+    record.estimateObservedAt
+      ? {
+          estimate: {
+            confidence: record.estimateConfidence as NonNullable<
+              TravelLeg["estimate"]
+            >["confidence"],
+            distanceMeters: record.distanceMeters,
+            durationSeconds: record.durationSeconds,
+            live: record.estimateLive,
+            source: {
+              observedAt: record.estimateObservedAt,
+              provider: record.estimateProvider,
+              sourceType: "OFFICIAL_PROVIDER",
+            },
+          },
+        }
+      : {}),
+  };
 }

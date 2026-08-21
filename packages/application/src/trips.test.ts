@@ -248,3 +248,108 @@ describe("collaboration commands", () => {
     });
   });
 });
+
+describe("map-aware planning commands", () => {
+  it("adds a normalized place to an item and degrades search without a provider", async () => {
+    const { commands: trips } = commands();
+    const trip = await trips.createPrivateTrip({
+      draft: { defaultCurrency: "EUR", name: "Rome" },
+      user: ana,
+    });
+    const { day } = await trips.createDay({ title: "Day 1", tripId: trip.id, user: ana });
+    const search = await trips.searchPlaces({ query: "Colosseum", tripId: trip.id, user: ana });
+    expect(search.degraded).toBe(true);
+    expect(search.candidates).toEqual([]);
+
+    const created = await trips.createItem({
+      dayId: day.id,
+      placeCandidate: {
+        confidence: "TRUSTED_SOURCE",
+        externalId: "ChIJcolosseum",
+        latitude: 41.8902,
+        longitude: 12.4922,
+        name: "Colosseum",
+        provider: "GOOGLE",
+        source: {
+          observedAt: new Date("2026-08-20T12:00:00.000Z"),
+          provider: "GOOGLE",
+          sourceType: "OFFICIAL_PROVIDER",
+        },
+      },
+      title: "Visit Colosseum",
+      tripId: trip.id,
+      type: "PLACE",
+      user: ana,
+    });
+    const loaded = await trips.getTrip({ tripId: trip.id, user: ana });
+    expect(created.item.placeId).toBeDefined();
+    expect(loaded.places[0]?.name).toBe("Colosseum");
+    expect(loaded.places[0]?.id).not.toBe("ChIJcolosseum");
+  });
+
+  it("connects two stops with a travel estimate and keeps original money when FX is missing", async () => {
+    const { commands: trips } = commands();
+    const trip = await trips.createPrivateTrip({
+      draft: { defaultCurrency: "USD", name: "Lisbon" },
+      user: ana,
+    });
+    const { day } = await trips.createDay({ title: "Day 1", tripId: trip.id, user: ana });
+    const first = await trips.createItem({
+      dayId: day.id,
+      placeCandidate: {
+        confidence: "TRUSTED_SOURCE",
+        externalId: "ChIJalfama",
+        latitude: 38.713,
+        longitude: -9.133,
+        name: "Alfama",
+        provider: "GOOGLE",
+        source: {
+          observedAt: new Date("2026-08-20T12:00:00.000Z"),
+          provider: "GOOGLE",
+          sourceType: "OFFICIAL_PROVIDER",
+        },
+      },
+      title: "Alfama",
+      tripId: trip.id,
+      type: "PLACE",
+      user: ana,
+    });
+    const second = await trips.createItem({
+      dayId: day.id,
+      placeCandidate: {
+        confidence: "TRUSTED_SOURCE",
+        externalId: "ChIJbelem",
+        latitude: 38.697,
+        longitude: -9.206,
+        name: "Belém",
+        provider: "GOOGLE",
+        source: {
+          observedAt: new Date("2026-08-20T12:00:00.000Z"),
+          provider: "GOOGLE",
+          sourceType: "OFFICIAL_PROVIDER",
+        },
+      },
+      title: "Belém",
+      tripId: trip.id,
+      type: "PLACE",
+      user: ana,
+    });
+    const created = await trips.createTravelLeg({
+      destinationItemId: second.item.id,
+      originItemId: first.item.id,
+      originalCost: { amount: "8.00", currency: "EUR" },
+      tripId: trip.id,
+      user: ana,
+    });
+    const estimated = await trips.estimateTravelLeg({
+      travelLegId: created.travelLeg.id,
+      tripId: trip.id,
+      user: ana,
+    });
+    const loaded = await trips.getTrip({ tripId: trip.id, user: ana });
+    expect(estimated.travelLeg.originalCost).toEqual({ amount: "8.00", currency: "EUR" });
+    expect(estimated.travelLeg.fxQuote).toBeUndefined();
+    expect(estimated.travelLeg.estimate).toBeUndefined();
+    expect(loaded.timeline.rows.some((row) => row.kind === "travel")).toBe(true);
+  });
+});

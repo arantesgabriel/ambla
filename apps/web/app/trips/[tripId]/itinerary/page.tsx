@@ -8,6 +8,7 @@ import { Suspense, useCallback, useEffect, useState, type FormEvent } from "reac
 import { requestJson } from "../../../../lib/api";
 import { useTripLive } from "../../../../lib/trip-live";
 import styles from "./itinerary.module.css";
+import { ItineraryMap } from "./map-pane";
 
 const itemTypes: Array<{ label: string; value: TripItemType }> = [
   { label: "Place", value: "PLACE" },
@@ -43,6 +44,21 @@ function ItineraryPage() {
   const [dayTitle, setDayTitle] = useState("");
   const [destinationName, setDestinationName] = useState("");
   const [error, setError] = useState<string | undefined>();
+  const [placeQuery, setPlaceQuery] = useState("");
+  const [placeResults, setPlaceResults] = useState<
+    Array<{ address?: string; externalId: string; name: string; provider: "GOOGLE" }>
+  >([]);
+  const [selectedPlace, setSelectedPlace] = useState<
+    { address?: string; externalId: string; name: string; provider: "GOOGLE" } | undefined
+  >();
+  const [placeDegraded, setPlaceDegraded] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+
+  useEffect(() => {
+    if (window.matchMedia("(min-width: 64rem)").matches) {
+      setMapOpen(true);
+    }
+  }, []);
 
   const load = useCallback(async () => {
     const result = await requestJson<TripDetail>(`/v1/trips/${tripId}`);
@@ -103,6 +119,17 @@ function ItineraryPage() {
         ...(startTime.trim() ? { startTime } : {}),
         ...(endTime.trim() ? { endTime } : {}),
         ...(durationMinutes.trim() ? { durationMinutes: Number(durationMinutes) } : {}),
+        ...(selectedPlace
+          ? {
+              placeCandidate: {
+                confidence: "TRUSTED_SOURCE",
+                externalId: selectedPlace.externalId,
+                name: selectedPlace.name,
+                provider: selectedPlace.provider,
+                ...(selectedPlace.address === undefined ? {} : { address: selectedPlace.address }),
+              },
+            }
+          : {}),
       }),
       method: "POST",
     });
@@ -110,9 +137,27 @@ function ItineraryPage() {
     setStartTime("");
     setEndTime("");
     setDurationMinutes("");
+    setSelectedPlace(undefined);
+    setPlaceResults([]);
+    setPlaceQuery("");
   }
 
   const selectedItem = detail?.items.find((item) => item.id === selectedItemId);
+  const markers = (detail?.places ?? []).flatMap((place) => {
+    const item = detail?.items.find((entry) => entry.placeId === place.id);
+    if (!item || place.latitude === undefined || place.longitude === undefined) {
+      return [];
+    }
+    return [
+      {
+        id: item.id,
+        latitude: place.latitude,
+        longitude: place.longitude,
+        title: item.title,
+        selected: item.id === selectedItemId,
+      },
+    ];
+  });
 
   if (!detail) {
     return (
@@ -143,11 +188,89 @@ function ItineraryPage() {
             {...(selectedDayId === undefined ? {} : { selectedDayId })}
             {...(selectedItemId === undefined ? {} : { selectedItemId })}
           />
+          <Button onPress={() => setMapOpen(true)} variant="secondary">
+            Open map
+          </Button>
         </section>
+        <ItineraryMap
+          markers={markers}
+          onClose={() => setMapOpen(false)}
+          onSelect={(itemId) =>
+            select({ itemId, ...(selectedDayId ? { dayId: selectedDayId } : {}) })
+          }
+          open={mapOpen}
+        />
         <section className={styles.editor} aria-labelledby="editor-title">
           <h2 className={styles.heading} id="editor-title">
             Plan manually
           </h2>
+          <p className={styles.copy}>Place search can fail; the name field still saves the stop.</p>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void requestJson<{
+                candidates?: Array<{
+                  address?: string;
+                  externalId: string;
+                  name: string;
+                  provider: "GOOGLE";
+                }>;
+                degraded?: boolean;
+                detail?: string;
+              }>(`/v1/trips/${tripId}/places/search`, {
+                body: JSON.stringify({ query: placeQuery }),
+                method: "POST",
+              }).then((result) => {
+                if (!result.ok || result.data.degraded) {
+                  setPlaceDegraded(true);
+                  setPlaceResults([]);
+                  setError(
+                    typeof result.data.detail === "string"
+                      ? result.data.detail
+                      : "Places search is unavailable. Add the stop by name.",
+                  );
+                  return;
+                }
+                setPlaceDegraded(false);
+                setPlaceResults(result.data.candidates ?? []);
+              });
+            }}
+          >
+            <TextField
+              label="Search a place"
+              name="placeQuery"
+              onChange={setPlaceQuery}
+              value={placeQuery}
+            />
+            <Button type="submit" variant="secondary">
+              Search places
+            </Button>
+          </form>
+          {placeDegraded ? (
+            <p className={styles.copy} role="status">
+              Places search is unavailable. Keep the title you typed and add the stop manually.
+            </p>
+          ) : null}
+          {placeResults.length > 0 ? (
+            <ul className={styles.placeResults} aria-label="Place suggestions">
+              {placeResults.map((candidate) => (
+                <li key={candidate.externalId}>
+                  <Button
+                    onPress={() => {
+                      setSelectedPlace(candidate);
+                      setTitle(candidate.name);
+                    }}
+                    variant={
+                      selectedPlace?.externalId === candidate.externalId ? "secondary" : "tertiary"
+                    }
+                  >
+                    {candidate.name}
+                    {candidate.address ? ` · ${candidate.address}` : ""}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -237,6 +360,44 @@ function ItineraryPage() {
                 variant="secondary"
               >
                 Move down
+              </Button>
+              <Button
+                onPress={() => {
+                  const siblings = detail.items
+                    .filter((item) => item.dayId === selectedItem.dayId)
+                    .sort((left, right) => left.position - right.position);
+                  const index = siblings.findIndex((item) => item.id === selectedItem.id);
+                  const next = siblings[index + 1];
+                  if (!next) {
+                    setError("Add another stop on this day before connecting travel.");
+                    return;
+                  }
+                  void requestJson<{ travelLeg?: { id: string } }>(
+                    `/v1/trips/${tripId}/travel-legs`,
+                    {
+                      body: JSON.stringify({
+                        destinationItemId: next.id,
+                        originItemId: selectedItem.id,
+                      }),
+                      headers: { "if-match": String(detail.revision) },
+                      method: "POST",
+                    },
+                  ).then((result) => {
+                    if (!result.ok || !result.data.travelLeg) {
+                      setError("Travel could not be saved.");
+                      return;
+                    }
+                    void command(
+                      `/v1/trips/${tripId}/travel-legs/${result.data.travelLeg.id}/estimate`,
+                      {
+                        method: "POST",
+                      },
+                    );
+                  });
+                }}
+                variant="secondary"
+              >
+                Travel to next stop
               </Button>
               <Button
                 onPress={() =>

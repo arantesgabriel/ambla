@@ -39,3 +39,17 @@ export class InactiveShareError extends DomainError {
     this.name = "InactiveShareError";
   }
 }
+
+export class InvalidPlaceError extends DomainError {
+  public constructor(message: string) {
+    super(message);
+    this.name = "InvalidPlaceError";
+  }
+}
+
+export class InvalidTravelLegError extends DomainError {
+  public constructor(message: string) {
+    super(message);
+    this.name = "InvalidTravelLegError";
+  }
+}

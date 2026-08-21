@@ -24,9 +24,12 @@ import {
   createTripParticipant,
   createTripProfile,
   createTripShareLink,
+  createTravelLeg,
+  createMoney,
   deleteTripItem,
   deriveTripPhase,
   detectBookingMismatch,
+  dropLivePrecision,
   ForbiddenCollaborationError,
   InactiveShareError,
   isActiveGuestSession,
@@ -35,6 +38,7 @@ import {
   moveTripItem,
   openPrivateTrip,
   permissionsFor,
+  placeFromCandidate,
   projectEffectiveTravelContext,
   projectGroupItemPriority,
   projectGroupTravelContext,
@@ -47,6 +51,9 @@ import {
   skipTripItem,
   touchGuestSession,
   transferOwnership,
+  applyRouteEstimate,
+  attachFxQuote,
+  attachOriginalCost,
   updateTripItemDetails,
   type Booking,
   type BookingComponent,
@@ -55,6 +62,9 @@ import {
   type ItemPriorityLevel,
   type ParticipantAccessLevel,
   type ParticipantTripProfile,
+  type Place,
+  type PlaceCandidate,
+  type TravelMode,
   type Trip,
   type TripAction,
   type TripDay,
@@ -80,6 +90,13 @@ import {
   normalizeShareCode,
 } from "./secrets.js";
 import type { TripMutation, TripWorkspace } from "./trip-workspace.js";
+import type {
+  FxProvider,
+  PlaceDetailsProvider,
+  PlaceSearchProvider,
+  RoutingProvider,
+} from "@ambla/integrations";
+import { convertAmount } from "@ambla/integrations";
 
 export const JOIN_IP_LIMIT = 10;
 export const JOIN_IP_WINDOW_MS = 15 * 60 * 1000;
@@ -93,8 +110,18 @@ export interface TripAccess {
 
 export interface CreateTripCommandsOptions {
   readonly clock?: Clock;
+  readonly fx?: FxProvider;
   readonly onCommitted?: (signal: { revision: number; tripId: string }) => Promise<void> | void;
+  readonly places?: PlaceSearchProvider & Partial<PlaceDetailsProvider>;
+  readonly routes?: RoutingProvider;
   readonly workspace: TripWorkspace;
+}
+
+function isProviderUnavailable(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.name === "ProviderUnavailableError" || error.name === "ProviderTimeoutError")
+  );
 }
 
 function asForbidden(error: unknown): never {
@@ -186,6 +213,29 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
     });
     await options.onCommitted?.({ revision: savedTrip.revision, tripId: savedTrip.id });
     return built.result;
+  }
+
+  async function resolvePlace(
+    candidate?: PlaceCandidate,
+    placeId?: string,
+  ): Promise<Place | undefined> {
+    if (placeId) {
+      return workspace.findPlace(placeId);
+    }
+    if (!candidate) {
+      return undefined;
+    }
+    const existing = await workspace.findPlaceByExternalId(
+      candidate.provider,
+      candidate.externalId,
+    );
+    if (existing) {
+      return existing;
+    }
+    const details = options.places?.lookup
+      ? await options.places.lookup(candidate.externalId).catch(() => undefined)
+      : undefined;
+    return placeFromCandidate(createOpaqueId(clock.now().getTime()), candidate, details?.timezone);
   }
 
   async function summarize(trip: Trip) {
@@ -449,6 +499,8 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
       flexibility?: Partial<FlexibilityProfile>;
       idempotencyKey?: string;
       notes?: string;
+      placeCandidate?: PlaceCandidate;
+      placeId?: string;
       scheduledDate?: string;
       startTime?: string;
       title: string;
@@ -457,6 +509,7 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
       user?: User;
     }) {
       const access = await requireAccess({ ...input, action: "editOfficialPlan" });
+      const place = await resolvePlace(input.placeCandidate, input.placeId);
       const siblings = (await workspace.listItems(access.trip.id)).filter(
         (item) => item.dayId === input.dayId,
       );
@@ -473,13 +526,17 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         ...(input.endTime === undefined ? {} : { endTime: input.endTime }),
         ...(input.flexibility === undefined ? {} : { flexibility: input.flexibility }),
         ...(input.notes === undefined ? {} : { notes: input.notes }),
+        ...(place === undefined ? {} : { placeId: place.id }),
         ...(input.scheduledDate === undefined ? {} : { scheduledDate: input.scheduledDate }),
         ...(input.startTime === undefined ? {} : { startTime: input.startTime }),
       });
       return mutate(
         access,
         `Added ${item.title}`,
-        async (trip) => ({ payload: { items: [item] }, result: { item, trip } }),
+        async (trip) => ({
+          payload: { items: [item], ...(place ? { places: [place] } : {}) },
+          result: { item, trip },
+        }),
         input.idempotencyKey,
       );
     },
@@ -557,6 +614,115 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
       return { code, link, token };
     },
 
+    async createTravelLeg(input: {
+      actor?: Actor;
+      destinationItemId: string;
+      expectedRevision?: number;
+      mode?: TravelMode;
+      originItemId: string;
+      originalCost?: { amount: string; currency: string };
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "editOfficialPlan" });
+      const items = await workspace.listItems(access.trip.id);
+      const origin = items.find((item) => item.id === input.originItemId);
+      const destination = items.find((item) => item.id === input.destinationItemId);
+      if (!origin || !destination) {
+        throw new NotFoundError("The itinerary item was not found.");
+      }
+      const base = createTravelLeg({
+        createdByParticipantId: access.participant.id,
+        destinationItemId: destination.id,
+        id: createOpaqueId(clock.now().getTime()),
+        originItemId: origin.id,
+        tripId: access.trip.id,
+        ...(input.mode === undefined ? {} : { mode: input.mode }),
+        ...(origin.dayId === undefined ? {} : { startDayId: origin.dayId }),
+        ...(destination.dayId === undefined ? {} : { endDayId: destination.dayId }),
+      });
+      const leg = input.originalCost
+        ? attachOriginalCost(base, createMoney(input.originalCost))
+        : base;
+      return mutate(access, "Added travel between stops", async (trip) => ({
+        payload: { travelLegs: [leg] },
+        result: { travelLeg: leg, trip },
+      }));
+    },
+
+    async estimateTravelLeg(input: {
+      actor?: Actor;
+      expectedRevision?: number;
+      travelLegId: string;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "editOfficialPlan" });
+      const legs = await workspace.listTravelLegs(access.trip.id);
+      const current = legs.find((leg) => leg.id === input.travelLegId);
+      if (!current) {
+        throw new NotFoundError("The travel leg was not found.");
+      }
+      const items = await workspace.listItems(access.trip.id);
+      const origin = items.find((item) => item.id === current.originItemId);
+      const destination = items.find((item) => item.id === current.destinationItemId);
+      const originPlace = origin?.placeId ? await workspace.findPlace(origin.placeId) : undefined;
+      const destinationPlace = destination?.placeId
+        ? await workspace.findPlace(destination.placeId)
+        : undefined;
+      let next = current;
+      const canRoute =
+        Boolean(options.routes) &&
+        originPlace?.latitude !== undefined &&
+        originPlace.longitude !== undefined &&
+        destinationPlace?.latitude !== undefined &&
+        destinationPlace.longitude !== undefined;
+      if (!canRoute) {
+        next = dropLivePrecision(current);
+      } else if (options.routes && originPlace && destinationPlace) {
+        try {
+          const estimate = await options.routes.compute({
+            destination: {
+              latitude: destinationPlace.latitude as number,
+              longitude: destinationPlace.longitude as number,
+            },
+            origin: {
+              latitude: originPlace.latitude as number,
+              longitude: originPlace.longitude as number,
+            },
+          });
+          next = applyRouteEstimate(current, estimate);
+          if (next.originalCost && options.fx) {
+            try {
+              const quote = await options.fx.quote(
+                next.originalCost.currency,
+                access.trip.defaultCurrency,
+              );
+              next = attachFxQuote(next, {
+                amount: convertAmount(next.originalCost.amount, quote.rate),
+                currency: access.trip.defaultCurrency,
+                observedAt: quote.observedAt,
+                source: quote.source,
+              });
+            } catch (error) {
+              if (!isProviderUnavailable(error)) {
+                throw error;
+              }
+            }
+          }
+        } catch (error) {
+          if (!isProviderUnavailable(error)) {
+            throw error;
+          }
+          next = dropLivePrecision(current);
+        }
+      }
+      return mutate(access, "Updated travel estimate", async (trip) => ({
+        payload: { travelLegs: [next] },
+        result: { travelLeg: next, trip },
+      }));
+    },
+
     async deleteItem(input: {
       actor?: Actor;
       expectedRevision?: number;
@@ -586,26 +752,60 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
       return workspace.listChangeRecords(input.tripId);
     },
 
+    async searchPlaces(input: { actor?: Actor; query: string; tripId: string; user?: User }) {
+      await requireAccess({ ...input, action: "read" });
+      if (!options.places) {
+        return {
+          candidates: [],
+          degraded: true,
+          detail: "Places search is unavailable. Add the stop by name.",
+        };
+      }
+      try {
+        return { candidates: await options.places.searchText(input.query), degraded: false };
+      } catch (error) {
+        if (isProviderUnavailable(error)) {
+          return {
+            candidates: [],
+            degraded: true,
+            detail:
+              error instanceof Error
+                ? error.message
+                : "Places search is unavailable. Add the stop by name.",
+          };
+        }
+        throw error;
+      }
+    },
+
     async getTimeline(input: { actor?: Actor; tripId: string; user?: User }) {
       await requireAccess({ ...input, action: "read" });
-      const [days, destinations, items] = await Promise.all([
+      const [days, destinations, items, travelLegs] = await Promise.all([
         workspace.listDays(input.tripId),
         workspace.listDestinations(input.tripId),
         workspace.listItems(input.tripId),
+        workspace.listTravelLegs(input.tripId),
       ]);
-      return projectTimeline({ days, destinations, items });
+      return projectTimeline({ days, destinations, items, travelLegs });
     },
 
     async getTrip(input: { actor?: Actor; tripId: string; user?: User }) {
       const access = await requireAccess({ ...input, action: "read" });
-      const [days, destinations, items, bookings, collaboration] = await Promise.all([
+      const [days, destinations, items, bookings, collaboration, travelLegs] = await Promise.all([
         workspace.listDays(input.tripId),
         workspace.listDestinations(input.tripId),
         workspace.listItems(input.tripId),
         workspace.listBookings(input.tripId),
         collaborationView(input.tripId),
+        workspace.listTravelLegs(input.tripId),
       ]);
       const visibleItems = items.filter((item) => item.deletedAt === undefined);
+      const placeIds = [
+        ...new Set(visibleItems.flatMap((item) => (item.placeId ? [item.placeId] : []))),
+      ];
+      const places = (
+        await Promise.all(placeIds.map((placeId) => workspace.findPlace(placeId)))
+      ).filter((place): place is Place => Boolean(place));
       return {
         ...access,
         bookings,
@@ -619,7 +819,9 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         ),
         permissions: permissionsFor(access.participant),
         phase: deriveTripPhase(access.trip, civilDateUtc(clock.now())),
-        timeline: projectTimeline({ days, destinations, items }),
+        places,
+        timeline: projectTimeline({ days, destinations, items, travelLegs }),
+        travelLegs,
         ...collaboration,
       };
     },
@@ -1107,6 +1309,7 @@ export function toItemContract(item: TripItem) {
     ...(item.durationMinutes === undefined ? {} : { durationMinutes: item.durationMinutes }),
     ...(item.endTime === undefined ? {} : { endTime: item.endTime }),
     ...(item.notes === undefined ? {} : { notes: item.notes }),
+    ...(item.placeId === undefined ? {} : { placeId: item.placeId }),
     ...(item.scheduledDate === undefined ? {} : { scheduledDate: item.scheduledDate }),
     ...(item.startTime === undefined ? {} : { startTime: item.startTime }),
   };
