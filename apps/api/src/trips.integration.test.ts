@@ -447,3 +447,172 @@ describe("ideas inbox and overview", () => {
     expect(JSON.stringify(overview.json())).not.toMatch(/incomplete/i);
   });
 });
+
+describe("today projection", () => {
+  function aroundToday() {
+    const today = new Date().toISOString().slice(0, 10);
+    const start = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
+    const end = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    return { end, start, today };
+  }
+
+  it("returns Now/Next for an active day without completing items from time", async () => {
+    const { api, mailbox } = await buildTripApi();
+    const cookie = await signIn(api, mailbox, "today@example.com");
+    const outsider = await signIn(api, mailbox, "outsider-today@example.com");
+    const dates = aroundToday();
+    const created = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: {
+        destination: "Rome",
+        endDate: dates.end,
+        name: "Rome",
+        startDate: dates.start,
+      },
+      url: "/v1/trips",
+    });
+    const tripId = created.json().id as string;
+    const day = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { date: dates.today, title: "Centro" },
+      url: `/v1/trips/${tripId}/days`,
+    });
+    await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: {
+        dayId: day.json().day.id,
+        endTime: "14:00",
+        startTime: "08:00",
+        title: "Colosseum",
+        type: "PLACE",
+        placeCandidate: {
+          confidence: "TRUSTED_SOURCE",
+          externalId: "ChIJcolosseum-today",
+          latitude: 41.8902,
+          longitude: 12.4922,
+          name: "Colosseum",
+          provider: "GOOGLE",
+        },
+      },
+      url: `/v1/trips/${tripId}/items`,
+    });
+    await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: {
+        dayId: day.json().day.id,
+        startTime: "19:30",
+        title: "Roscioli",
+        type: "RESTAURANT",
+      },
+      url: `/v1/trips/${tripId}/items`,
+    });
+    const today = await api.inject({
+      headers: { cookie },
+      method: "GET",
+      url: `/v1/trips/${tripId}/today`,
+    });
+    const forbidden = await api.inject({
+      headers: { cookie: outsider },
+      method: "GET",
+      url: `/v1/trips/${tripId}/today`,
+    });
+    const body = today.json() as {
+      now: { status?: string; title: string };
+      next?: { title: string };
+      phase: string;
+      restOfDay: Array<{ status: string; title: string }>;
+      providersAvailable: { ambla: boolean; location: boolean; maps: boolean };
+    };
+    const titles = [
+      body.now.title,
+      body.next?.title,
+      ...body.restOfDay.map((entry) => entry.title),
+    ];
+    expect(today.statusCode).toBe(200);
+    expect(forbidden.statusCode).toBe(403);
+    expect(body.phase).toBe("ACTIVE");
+    expect(titles).toContain("Colosseum");
+    expect(titles).toContain("Roscioli");
+    expect(body.now.status === undefined || body.now.status === "PLANNED").toBe(true);
+    expect(body.restOfDay.every((entry) => entry.status !== "COMPLETED")).toBe(true);
+    expect(body.providersAvailable.location).toBe(false);
+  });
+
+  it("turns a manual delay into a proposal without persisting coordinates", async () => {
+    const { api, mailbox } = await buildTripApi();
+    const cookie = await signIn(api, mailbox, "delay@example.com");
+    const dates = aroundToday();
+    const created = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: {
+        destination: "Rome",
+        endDate: dates.end,
+        name: "Rome",
+        startDate: dates.start,
+      },
+      url: "/v1/trips",
+    });
+    const tripId = created.json().id as string;
+    const day = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { date: dates.today, title: "Centro" },
+      url: `/v1/trips/${tripId}/days`,
+    });
+    await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: {
+        dayId: day.json().day.id,
+        endTime: "14:00",
+        startTime: "08:00",
+        title: "Colosseum",
+        type: "PLACE",
+      },
+      url: `/v1/trips/${tripId}/items`,
+    });
+    await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: {
+        dayId: day.json().day.id,
+        startTime: "19:30",
+        title: "Roscioli",
+        type: "RESTAURANT",
+      },
+      url: `/v1/trips/${tripId}/items`,
+    });
+    const uniqueLat = 41.654321;
+    const context = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { accuracyMeters: 18, latitude: uniqueLat, longitude: 12.654321 },
+      url: `/v1/trips/${tripId}/today/context`,
+    });
+    const delayed = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { delayMinutes: 40 },
+      url: `/v1/trips/${tripId}/today/delay`,
+    });
+    const loaded = await api.inject({
+      headers: { cookie },
+      method: "GET",
+      url: `/v1/trips/${tripId}`,
+    });
+    expect(context.statusCode).toBe(200);
+    expect(context.json().persisted).toBe(false);
+    expect(delayed.statusCode).toBe(201);
+    expect(delayed.json().proposal.status).toBe("PRESENTED");
+    expect(loaded.json().revision).toBeGreaterThan(0);
+    expect(JSON.stringify(loaded.json())).not.toContain(String(uniqueLat));
+    expect(
+      loaded.json().items.find((item: { title: string }) => item.title === "Roscioli").startTime,
+    ).toBe("19:30");
+  });
+});

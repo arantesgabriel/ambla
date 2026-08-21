@@ -1,0 +1,9 @@
+.banner {
+  margin: 0;
+  padding: var(--space-3) var(--page-gutter);
+  border-bottom: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: var(--text-sm-size);
+  line-height: var(--text-sm-leading);
+}

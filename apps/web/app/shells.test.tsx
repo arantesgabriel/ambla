@@ -6,7 +6,7 @@ import { userEvent } from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { FocusShell, GlobalShell, TripShell } from "@ambla/ui";
+import { FocusShell, GlobalShell, TodayShell, TripShell } from "@ambla/ui";
 
 async function expectNoAccessibilityViolations(container: HTMLElement): Promise<void> {
   const results = await axe(container, {
@@ -69,6 +69,19 @@ describe("application shell contracts", () => {
     );
 
     expect(screen.getByRole("main")).toHaveAccessibleName("Create a trip");
+    await expectNoAccessibilityViolations(container);
+  });
+
+  it("uses TodayShell as a low-attention operational mode without Ambla navigation", async () => {
+    const { container } = render(
+      <TodayShell tripHref="/trips/trip-1" tripName="Rome">
+        <h1>Colosseum</h1>
+      </TodayShell>,
+    );
+
+    expect(screen.getByText("Today")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Plan" })).toHaveAttribute("href", "/trips/trip-1");
+    expect(screen.queryByRole("link", { name: "Ambla" })).not.toBeInTheDocument();
     await expectNoAccessibilityViolations(container);
   });
 });

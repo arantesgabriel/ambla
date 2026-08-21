@@ -4,7 +4,7 @@ import type { TripParticipant } from "./participant.js";
 import type { TripDay } from "./trip-day.js";
 import type { TripDestination } from "./trip-destination.js";
 import { isActivePlanItem, type TripItem } from "./trip-item.js";
-import type { Trip } from "./trip.js";
+import { deriveTripPhase, type Trip } from "./trip.js";
 
 export interface OverviewNextAction {
   readonly detail: string;
@@ -48,6 +48,7 @@ export function projectTripOverview(input: {
   mismatches?: readonly BookingMismatch[];
   participants: readonly TripParticipant[];
   presentedProposalCount?: number;
+  today?: string;
   trip: Trip;
 }): TripOverview {
   const ideas = input.items.filter(isIdeaItem);
@@ -102,6 +103,7 @@ export function projectTripOverview(input: {
       destinations: input.destinations,
       ideas,
       openInbox,
+      phase: input.today ? deriveTripPhase(input.trip, input.today) : "PLANNING",
       planned,
       tripId: input.trip.id,
     }),
@@ -133,6 +135,7 @@ function nextAction(input: {
   destinations: readonly TripDestination[];
   ideas: readonly TripItem[];
   openInbox: readonly InboxEntry[];
+  phase: ReturnType<typeof deriveTripPhase>;
   planned: readonly TripItem[];
   tripId: string;
 }): OverviewNextAction {
@@ -141,6 +144,13 @@ function nextAction(input: {
       detail: "Review the capture before it becomes part of the trip.",
       href: `/trips/${input.tripId}/inbox`,
       label: "Review inbox",
+    };
+  }
+  if (input.phase === "ACTIVE" && input.planned.length > 0) {
+    return {
+      detail: "See what’s happening now and what comes next.",
+      href: `/trips/${input.tripId}/today`,
+      label: "Open Today",
     };
   }
   if (input.destinations.length === 0) {

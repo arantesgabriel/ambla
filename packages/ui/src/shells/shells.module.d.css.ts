@@ -25,6 +25,11 @@ declare const styles: Readonly<{
   tripNavigation: string;
   tripNavigationInner: string;
   tripShell: string;
+  todayContent: string;
+  todayHeader: string;
+  todayKicker: string;
+  todayPlanLink: string;
+  todayShell: string;
   wordmark: string;
 }>;
 

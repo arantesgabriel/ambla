@@ -50,6 +50,7 @@ import {
   projectGroupItemPriority,
   projectGroupTravelContext,
   projectTimeline,
+  projectToday,
   projectTripOverview,
   recognizeInboxCandidate,
   removeParticipant,
@@ -61,8 +62,11 @@ import {
   touchGuestSession,
   transferOwnership,
   applyRouteEstimate,
+  assessCurrentPosition,
   attachFxQuote,
   attachOriginalCost,
+  buildDelayChangeSet,
+  createCurrentPositionContext,
   updateInboxCandidate,
   updateTripItemDetails,
   type AmblaJobKind,
@@ -143,6 +147,8 @@ export const AMBLA_QUICK_WINDOW_MS = 60 * 1000;
 export const AMBLA_PREAUTH_LIMIT = 20;
 export const AMBLA_PREAUTH_WINDOW_MS = 60 * 1000;
 export const AMBLA_COMPLEX_CONCURRENT_LIMIT = 3;
+export const LOCATION_LIMIT = 60;
+export const LOCATION_WINDOW_MS = 60 * 1000;
 
 export interface TripAccess {
   readonly actor: Actor;
@@ -205,6 +211,10 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
   const preauthLimiter = createFixedWindowRateLimiter({
     limit: AMBLA_PREAUTH_LIMIT,
     windowMs: AMBLA_PREAUTH_WINDOW_MS,
+  });
+  const locationLimiter = createFixedWindowRateLimiter({
+    limit: LOCATION_LIMIT,
+    windowMs: LOCATION_WINDOW_MS,
   });
 
   function actorLimitKey(actor: Actor): string {
@@ -886,6 +896,95 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
       return loaded.overview;
     },
 
+    async getToday(input: { actor?: Actor; tripId: string; user?: User }) {
+      const loaded = await this.getTrip(input);
+      const presented = loaded.proposals.filter((proposal) => proposal.status === "PRESENTED");
+      return projectToday({
+        bookings: loaded.bookings,
+        days: loaded.days,
+        items: loaded.items.filter((item) => item.deletedAt === undefined),
+        now: clock.now(),
+        places: loaded.places,
+        presentedProposals: presented,
+        providersAvailable: {
+          ambla: Boolean(options.ambla),
+          location: false,
+          maps: Boolean(options.places),
+        },
+        travelLegs: loaded.travelLegs,
+        trip: loaded.trip,
+      });
+    },
+
+    async assessForegroundLocation(input: {
+      accuracyMeters: number;
+      actor?: Actor;
+      latitude: number;
+      longitude: number;
+      observedAt?: Date;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "read" });
+      const decision = locationLimiter.take(actorLimitKey(access.actor));
+      if (!decision.allowed) {
+        throw new RateLimitedError(
+          "Location updates are paused. Try again in a minute.",
+          decision.retryAfterSeconds,
+        );
+      }
+      const today = await this.getToday(input);
+      const next =
+        today.next?.latitude !== undefined && today.next.longitude !== undefined
+          ? {
+              latitude: today.next.latitude,
+              longitude: today.next.longitude,
+              name: today.next.title,
+            }
+          : undefined;
+      const context = createCurrentPositionContext({
+        accuracyMeters: input.accuracyMeters,
+        latitude: input.latitude,
+        longitude: input.longitude,
+        observedAt: input.observedAt ?? clock.now(),
+      });
+      const assessment = assessCurrentPosition(context, clock.now(), next ? { next } : undefined);
+      return {
+        derivedLabel: assessment.derivedLabel,
+        mayInferDelay: assessment.mayInferDelay,
+        persisted: false as const,
+        usability: assessment.usability,
+      };
+    },
+
+    async proposeDelay(input: {
+      actor?: Actor;
+      delayMinutes: number;
+      tripId: string;
+      user?: User;
+    }) {
+      const loaded = await this.getTrip(input);
+      const today = await this.getToday(input);
+      const ids = new Set(
+        [
+          today.next?.itemId,
+          ...today.restOfDay
+            .filter((entry) => !entry.reduced && !entry.skipped)
+            .map((entry) => entry.id),
+        ].filter((id): id is string => Boolean(id)),
+      );
+      const changeSet = buildDelayChangeSet({
+        delayMinutes: input.delayMinutes,
+        items: loaded.items.filter((item) => ids.has(item.id)),
+      });
+      return this.createProposal({
+        changeSet,
+        tripId: input.tripId,
+        ...(input.actor === undefined ? {} : { actor: input.actor }),
+        ...(input.user === undefined ? {} : { user: input.user }),
+      });
+    },
+
     async createPrivateTrip(input: { draft: TripDraft; user: User }) {
       const draft = createTripDraft(input.draft);
       const now = clock.now();
@@ -1177,11 +1276,13 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
           participants: collaboration.participants,
           presentedProposalCount: proposals.filter((proposal) => proposal.status === "PRESENTED")
             .length,
+          today: civilDateUtc(clock.now()),
           trip: access.trip,
         }),
         permissions: permissionsFor(access.participant),
         phase: deriveTripPhase(access.trip, civilDateUtc(clock.now())),
         places,
+        proposals,
         timeline: projectTimeline({ days, destinations, items, travelLegs }),
         travelLegs,
         ...collaboration,

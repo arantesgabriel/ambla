@@ -282,6 +282,81 @@ export const tripDetailSchema = z.object({
 
 export type TripDetail = z.infer<typeof tripDetailSchema>;
 
+export const todayNowSchema = z.object({
+  address: z.string().optional(),
+  askAmblaHref: z.string(),
+  detailsHref: z.string().optional(),
+  directions: z
+    .object({
+      appleMapsUrl: z.string().url(),
+      googleMapsUrl: z.string().url(),
+    })
+    .optional(),
+  itemId: z.string().optional(),
+  kind: z.enum(["free_time", "item"]),
+  status: tripItemStatusSchema.optional(),
+  timeLabel: z.string(),
+  title: z.string(),
+});
+
+export const todaySchema = z.object({
+  civilDate: z.string(),
+  clockTime: z.string(),
+  dayId: z.string().optional(),
+  importantChange: z
+    .object({
+      detail: z.string(),
+      href: z.string(),
+      title: z.string(),
+    })
+    .optional(),
+  next: z
+    .object({
+      address: z.string().optional(),
+      bookingHref: z.string().optional(),
+      bookingLabel: z.string().optional(),
+      directions: z
+        .object({
+          appleMapsUrl: z.string().url(),
+          googleMapsUrl: z.string().url(),
+        })
+        .optional(),
+      itemId: z.string(),
+      latitude: z.number().optional(),
+      leaveAroundLabel: z.string().optional(),
+      longitude: z.number().optional(),
+      timeLabel: z.string(),
+      title: z.string(),
+      travelLabel: z.string().optional(),
+      whenLabel: z.string(),
+    })
+    .optional(),
+  now: todayNowSchema,
+  phase: tripPhaseSchema,
+  providersAvailable: z.object({
+    ambla: z.boolean(),
+    location: z.boolean(),
+    maps: z.boolean(),
+  }),
+  restOfDay: z.array(
+    z.object({
+      bookingConfirmed: z.boolean(),
+      id: z.string(),
+      reduced: z.boolean(),
+      skipped: z.boolean(),
+      status: tripItemStatusSchema,
+      timeLabel: z.string(),
+      title: z.string(),
+      type: tripItemTypeSchema,
+    }),
+  ),
+  timeZone: z.string(),
+  tripId: z.string(),
+  tripName: z.string(),
+});
+
+export type TodayContract = z.infer<typeof todaySchema>;
+
 export const createDayRequestSchema = z.object({
   date: z
     .string()
@@ -548,4 +623,19 @@ export const createIdeaRequestSchema = z.object({
   notes: z.string().optional(),
   title: z.string().min(1),
   type: tripItemTypeSchema.optional(),
+});
+
+export const locationContextRequestSchema = z.object({
+  accuracyMeters: z.number().positive(),
+  latitude: z.number(),
+  longitude: z.number(),
+  observedAt: z.string().datetime().optional(),
+});
+
+export const delayRequestSchema = z.object({
+  delayMinutes: z
+    .number()
+    .int()
+    .positive()
+    .max(12 * 60),
 });

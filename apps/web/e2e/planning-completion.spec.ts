@@ -188,6 +188,10 @@ test("main destinations stay useful and Overview does not treat Free Time as inc
   await page.goto("/trips/trip-1/itinerary?day=day-1");
   await expect(page.getByRole("navigation", { name: "Trip navigation" })).toBeVisible();
   await page.getByRole("link", { name: "Overview" }).click();
+  await expect(page.getByRole("link", { name: "Itinerary" })).toHaveAttribute(
+    "href",
+    /\/trips\/trip-1\/itinerary\?day=day-1/,
+  );
   await page.getByRole("link", { name: "Itinerary" }).click();
   await expect(page).toHaveURL(/day=day-1/);
 

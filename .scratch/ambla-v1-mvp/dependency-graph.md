@@ -28,9 +28,9 @@
 
 ## Current ready frontier
 
-1. `24-today-directions.md`
+1. `27-road-journey-shell-route-plan.md`
 
-Tickets 01–23 are Done. M0–M5 are closed. Ticket 24 is the next blockers-first slice.
+Tickets 01–26 are Done. M0–M6 are closed. Ticket 27 is the next blockers-first slice.
 
 ## Critical spine
 

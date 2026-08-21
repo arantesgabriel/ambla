@@ -229,6 +229,57 @@
   min-width: 0;
 }
 
+.todayShell {
+  min-width: 0;
+}
+
+.todayHeader {
+  display: flex;
+  min-height: 56px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-inline: var(--page-gutter);
+  border-bottom: 1px solid var(--border-default);
+  background: var(--bg-surface);
+}
+
+.todayKicker {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-xs-size);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.06em;
+  line-height: var(--text-xs-leading);
+  text-transform: uppercase;
+}
+
+.todayPlanLink {
+  display: inline-flex;
+  min-height: var(--control-md);
+  align-items: center;
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: var(--text-sm-size);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
+.todayPlanLink[data-hovered],
+.todayPlanLink[data-focus-visible] {
+  color: var(--text-primary);
+}
+
+.todayPlanLink[data-focus-visible] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.todayContent {
+  min-width: 0;
+}
+
 .focusShell {
   display: grid;
   min-height: 100dvh;

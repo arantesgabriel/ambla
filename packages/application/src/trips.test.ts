@@ -490,4 +490,104 @@ describe("ideas and inbox", () => {
     expect(overview.signals.some((signal) => /incomplete/i.test(signal.detail))).toBe(false);
     expect(JSON.stringify(overview)).not.toMatch(/score|efficiency/i);
   });
+
+  it("projects Today Now/Next without completing an item from the clock", async () => {
+    const { commands: trips } = commands();
+    const trip = await trips.createPrivateTrip({
+      draft: {
+        defaultCurrency: "EUR",
+        destination: "Rome",
+        endDate: "2026-08-22",
+        name: "Rome",
+        startDate: "2026-08-18",
+      },
+      user: ana,
+    });
+    const { day } = await trips.createDay({
+      date: "2026-08-20",
+      title: "Centro",
+      tripId: trip.id,
+      user: ana,
+    });
+    await trips.createItem({
+      dayId: day.id,
+      endTime: "14:00",
+      startTime: "11:00",
+      title: "Colosseum",
+      tripId: trip.id,
+      type: "PLACE",
+      user: ana,
+    });
+    await trips.createItem({
+      dayId: day.id,
+      startTime: "19:30",
+      title: "Roscioli",
+      tripId: trip.id,
+      type: "RESTAURANT",
+      user: ana,
+    });
+    const today = await trips.getToday({ tripId: trip.id, user: ana });
+    expect(today.phase).toBe("ACTIVE");
+    expect(today.now.title).toBe("Colosseum");
+    expect(today.next?.title).toBe("Roscioli");
+    expect(today.now.status).toBe("PLANNED");
+    expect(today.providersAvailable).toEqual({ ambla: false, location: false, maps: false });
+    const overview = await trips.getOverview({ tripId: trip.id, user: ana });
+    expect(overview.nextAction.label).toBe("Open Today");
+    expect(overview.nextAction.href).toBe(`/trips/${trip.id}/today`);
+  });
+
+  it("assesses foreground location without persisting it and proposes delay as a preview", async () => {
+    const { commands: trips, workspace } = commands();
+    const trip = await trips.createPrivateTrip({
+      draft: {
+        defaultCurrency: "EUR",
+        destination: "Rome",
+        endDate: "2026-08-22",
+        name: "Rome",
+        startDate: "2026-08-18",
+      },
+      user: ana,
+    });
+    const { day } = await trips.createDay({
+      date: "2026-08-20",
+      title: "Centro",
+      tripId: trip.id,
+      user: ana,
+    });
+    await trips.createItem({
+      dayId: day.id,
+      startTime: "19:30",
+      title: "Roscioli",
+      tripId: trip.id,
+      type: "RESTAURANT",
+      user: ana,
+    });
+    const uniqueLat = 41.123456;
+    const assessed = await trips.assessForegroundLocation({
+      accuracyMeters: 18,
+      latitude: uniqueLat,
+      longitude: 12.123456,
+      tripId: trip.id,
+      user: ana,
+    });
+    expect(assessed.persisted).toBe(false);
+    expect(JSON.stringify(workspace)).not.toContain(String(uniqueLat));
+    const stale = await trips.assessForegroundLocation({
+      accuracyMeters: 18,
+      latitude: uniqueLat,
+      longitude: 12.123456,
+      observedAt: new Date("2026-08-20T11:00:00.000Z"),
+      tripId: trip.id,
+      user: ana,
+    });
+    expect(stale.mayInferDelay).toBe(false);
+    const before = await trips.getTrip({ tripId: trip.id, user: ana });
+    const proposed = await trips.proposeDelay({ delayMinutes: 40, tripId: trip.id, user: ana });
+    expect(proposed.proposal.status).toBe("PRESENTED");
+    expect(proposed.proposal.changeSet.operations[0]?.type).toBe("UPDATE_SCHEDULE");
+    const reloaded = await trips.getTrip({ tripId: trip.id, user: ana });
+    expect(reloaded.trip.revision).toBe(before.trip.revision);
+    expect(reloaded.items.some((item) => item.startTime === "19:30")).toBe(true);
+  });
 });

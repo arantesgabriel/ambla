@@ -1,6 +1,6 @@
 # 25 — Read critical Trip and Journey data offline honestly
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ Privacy-safe per-user cache, cache invalidation, public shell budget, visible cr
 
 ## Acceptance criteria
 
-- [ ] Previously loaded critical views reopen offline for the same user.
-- [ ] Live-only facts are labeled unavailable/stale, not current.
-- [ ] Mutation actions explain online requirement and do not queue silently.
-- [ ] Logout/account change prevents another user reading cached private Trip.
+- [x] Previously loaded critical views reopen offline for the same user.
+- [x] Live-only facts are labeled unavailable/stale, not current.
+- [x] Mutation actions explain online requirement and do not queue silently.
+- [x] Logout/account change prevents another user reading cached private Trip.
 
 ## Tests
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-20 — PWA manifest + shell service worker (never caches `/v1`). Critical GET snapshots are per-user in localStorage, expire in 7 days, and clear on account change. Cache reads wait for `/v1/me` so a later user cannot inherit another traveler's snapshot. Mutations fail closed with an online-required message. Playwright `e2e/offline.spec.ts`.
 

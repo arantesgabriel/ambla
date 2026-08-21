@@ -9,6 +9,7 @@ const stylesheets = [
   "primitives/primitives.module.css",
   "shells/shells.module.css",
   "timeline/timeline.module.css",
+  "today/today.module.css",
   "change-diff/change-diff.module.css",
 ];
 

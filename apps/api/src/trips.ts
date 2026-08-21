@@ -25,6 +25,8 @@ import {
   captureInboxRequestSchema,
   createIdeaRequestSchema,
   createProposalRequestSchema,
+  delayRequestSchema,
+  locationContextRequestSchema,
   pasteInboxLinkRequestSchema,
   updateInboxCandidateRequestSchema,
 } from "@ambla/contracts";
@@ -1180,6 +1182,64 @@ export function registerTripRoutes(
         tripId: String((request.params as { tripId: string }).tripId),
       }),
     ),
+  );
+
+  api.get("/v1/trips/:tripId/today", async (request, reply) =>
+    withActor(request, reply, async (actor) =>
+      trips.getToday({
+        actor,
+        tripId: String((request.params as { tripId: string }).tripId),
+      }),
+    ),
+  );
+
+  api.post("/v1/trips/:tripId/today/context", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = locationContextRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "Location context is invalid.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      return trips.assessForegroundLocation({
+        accuracyMeters: parsed.data.accuracyMeters,
+        actor,
+        latitude: parsed.data.latitude,
+        longitude: parsed.data.longitude,
+        tripId: String((request.params as { tripId: string }).tripId),
+        ...(parsed.data.observedAt === undefined
+          ? {}
+          : { observedAt: new Date(parsed.data.observedAt) }),
+      });
+    }),
+  );
+
+  api.post("/v1/trips/:tripId/today/delay", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = delayRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "Delay minutes are required.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      const created = await trips.proposeDelay({
+        actor,
+        delayMinutes: parsed.data.delayMinutes,
+        tripId: String((request.params as { tripId: string }).tripId),
+      });
+      void reply.status(201);
+      return created;
+    }),
   );
 
   api.get("/v1/trips/:tripId/ideas", async (request, reply) =>

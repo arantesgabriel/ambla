@@ -1,6 +1,6 @@
 # 24 — Use Today for Now, Next, changes, and Directions
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ Cached/healthy display target, keyboard/touch/screen reader, directions URL safe
 
 ## Acceptance criteria
 
-- [ ] Active day orders Now/Next/change/rest correctly across time fixtures.
-- [ ] Booking/address detail and external Directions work without turn-by-turn implementation.
-- [ ] Today works with no Ambla/Maps/location.
-- [ ] No item auto-completes from time alone.
+- [x] Active day orders Now/Next/change/rest correctly across time fixtures.
+- [x] Booking/address detail and external Directions work without turn-by-turn implementation.
+- [x] Today works with no Ambla/Maps/location.
+- [x] No item auto-completes from time alone.
 
 ## Tests
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-20 — Today is a timezone-aware projection (Now/Next/Important Change/Rest of Day). Completed stays explicit. Directions are https Google/Apple Maps URLs only. Home/Overview send ACTIVE trips to `/today`. Playwright `e2e/today.spec.ts`.
 

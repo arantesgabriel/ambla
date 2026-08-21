@@ -9,19 +9,20 @@ Este arquivo é um guia operacional de retomada. Ele não substitui os documento
 
 ## Resumo executivo
 
-A missão One-Shot foi preparada, especificada e decomposta em 35 tickets. M0, M1, M2, M3, M4 e M5 estão implementados no branch `feat/mvp-one-shot`.
+A missão One-Shot foi preparada, especificada e decomposta em 35 tickets. M0, M1, M2, M3, M4, M5 e M6 estão implementados no branch `feat/mvp-one-shot`.
 
 Estado real:
 
-- Tickets 01–23 estão `done`. M0–M5 estão fechados.
-- M1 está no commit `cc1893d`. M2 está no commit `a954f2e`. M3 está no commit `f63d1fd`. M4 está no commit `d1a34f6`. M5 ainda está uncommitted no worktree.
+- Tickets 01–26 estão `done`. M0–M6 estão fechados.
+- M1 está no commit `cc1893d`. M2 está no commit `a954f2e`. M3 está no commit `f63d1fd`. M4 está no commit `d1a34f6`. M5 está no commit `e57c117`. M6 está neste commit.
 - Ideas são TripItems `IDEA` sem day. InboxEntry vira candidato revisável; accept cria item/booking; dismiss preserva a origem. SSRF falha fechado.
 - Overview é projeção. Free Time não gera aviso de incompletude. Os cinco destinos principais têm função real.
-- A próxima feature é o ticket 24: Today (Now/Next/changes/Directions). Não iniciar M6 sem orientação explícita.
+- Today é projeção Now/Next/Important Change/Rest of Day. Offline read é cache por usuário, sem fila de mutação. CurrentPositionContext é efêmero.
+- A próxima feature é o ticket 27: Road Journey versionado. M7 está autorizado.
 
 ## Estado Git e checkpoints
 
-Antes da criação deste guia, o worktree estava limpo em `58f0dbb`. M0 review findings fecharam em `fb56879`. M1 fechou em `cc1893d`. M2 fechou em `a954f2e`. M3 fechou em `f63d1fd`. M4 fechou em `d1a34f6`. M5 está no worktree, ainda sem commit.
+Antes da criação deste guia, o worktree estava limpo em `58f0dbb`. M0 review findings fecharam em `fb56879`. M1 fechou em `cc1893d`. M2 fechou em `a954f2e`. M3 fechou em `f63d1fd`. M4 fechou em `d1a34f6`. M5 fechou em `e57c117`. M6 fecha neste commit.
 
 Commits relevantes, em ordem:
 
@@ -334,7 +335,7 @@ Residual não bloqueante:
 
 ## M5 fechado
 
-Tickets 22–23 estão `done`. A ready frontier aponta para o ticket 24.
+Tickets 22–23 estão `done`. A ready frontier apontava para o ticket 24; M6 fechou essa fronteira.
 
 Um viajante consegue:
 
@@ -358,7 +359,33 @@ Residual não bloqueante:
 - UI de Inbox Accept cria Idea; booking/itinerary accept estão na API.
 - Sem fetch live, URL fica `extractionFailed` e o sourceUrl permanece.
 
-## Escopo que ainda falta: M6–M8
+## M6 fechado
+
+Tickets 24–26 estão `done`. A ready frontier aponta para o ticket 27.
+
+Um viajante consegue:
+
+```text
+abrir Today num dia ACTIVE
+→ ver Now / Next / Important Change / Rest of Day
+→ Details, Booking e Directions externas
+→ continuar sem Ambla, Maps ou localização
+→ reler Trip/Today/Bookings em cache quando a rede cai
+→ ver rótulo honesto de offline/stale
+→ recusar localização e ainda usar Today
+→ informar atraso manual → preview de proposta, sem mutação oficial
+```
+
+Today é projeção, não verdade paralela. Itens não completam pelo relógio. Cache crítico é por usuário, expira em 7 dias e não aceita mutação offline. `CurrentPositionContext` não vira `LocationHistory`. POST `/v1/trips/:id/today/context` não persiste coordenadas. POST `/v1/trips/:id/today/delay` cria proposta PRESENTED sem bump de revision.
+
+Residual não bloqueante:
+
+- Hydration warning em `/trips/new` quando sessionStorage já tem rascunho.
+- Service worker cobre o shell; o snapshot autenticado vive em localStorage, não no SW.
+- Distância ao próximo stop só aparece com precisão/freshness úteis; atraso urbano proativo continua fora de V1.
+- O shell renderiza antes de `/v1/me`. Leituras de cache crítico esperam a identidade da sessão para não vazar snapshot entre usuários.
+
+## Escopo que ainda falta: M7–M8
 
 ### M1 — Private manual Trip, auth e Timeline — feito
 
@@ -395,7 +422,7 @@ Residual não bloqueante:
 - 22 — Ideas, Inbox text e URL candidates.
 - 23 — Overview e todos os destinos principais de planejamento.
 
-### M6 — Today e contexto foreground
+### M6 — Today e contexto foreground — feito
 
 - 24 — Today: Now, Next, changes e Directions.
 - 25 — Leitura offline crítica e honesta.
@@ -427,24 +454,24 @@ M0 closed
 → M3 closed
 → M4 closed
 → M5 closed
-→ wait for human go-ahead on M6
-→ 24 Today/Now/Next/Directions
-→ 25 Offline critical read
-→ 26 Foreground location/delay
+→ M6 closed
+→ 27 Road Journey shell/RoutePlan
+→ 28 Smart Stop discovery
+→ 29 Smart Stop accept/replan
 → recalculate frontier
 ```
 
-O ticket 24 é o próximo blockers-first. Não começar M6 até haver autorização explícita.
+O ticket 27 é o próximo blockers-first. M7 está autorizado.
 
-Para o ticket 24, releia integralmente:
+Para o ticket 27, releia integralmente:
 
 1. `CONTEXT.md`;
 2. `PRODUCT.md`, `DOMAIN.md`, `ARCHITECTURE.md`, `DESIGN.md` e `IMPLEMENTATION.md`;
-3. canônicos detalhados vinculados, especialmente Today (Now/Next/Important Change/Rest of Day) e Directions externas;
-4. ticket 24 e blockers;
+3. canônicos detalhados vinculados, especialmente Road Journey, RoutePlan, anchors e low-attention JourneyShell;
+4. ticket 27 e blockers;
 5. schema/config/API/Web existentes e testes próximos.
 
-Use TDD. Today é projeção, não verdade paralela. Sem background LocationHistory.
+Use TDD. Road Journey faz parte da Trip. Sem turn-by-turn. SmartStopCandidate ≠ RouteStop.
 
 ## Comandos de retomada
 
@@ -484,8 +511,8 @@ Nunca faça merge/commit cego do trabalho de um subagente. Separe commits por ti
 
 Especializações úteis nas próximas fases:
 
-- Domain/Application + Persistence/API para Today e offline read.
-- Frontend/Design System para TodayShell e low-attention UI.
+- Domain/Application + Persistence/API para Road Journey e Smart Stops.
+- Frontend/Design System para JourneyShell e low-attention UI.
 - QA/A11y/NFR independente nos tickets HIGH e no M8.
 
 ## Riscos e checkpoints conhecidos
@@ -510,16 +537,16 @@ branch feat/mvp-one-shot.
 Leia integralmente AGENTS.md, CONTEXT.md e
 docs/agents/ONE_SHOT_HANDOFF.md. Não confunda gates verdes com ticket Done.
 
-M0–M5 (tickets 01–23) estão done. M5 ainda não foi commitado;
-confirme o worktree e só então avance. A ready frontier é o ticket 24
-(Today/Now/Next/Directions).
+M0–M6 (tickets 01–26) estão done. Confirme o worktree e só então avance.
+A ready frontier é o ticket 27 (Road Journey/RoutePlan). M7 está autorizado.
 
-Não comece M6 sem autorização explícita. LLM nunca escreve direto na
+LLM nunca escreve direto na
 persistência. Preserve provider fact ≠ domain truth, TripProposal ≠ Trip
-oficial e Idea = TripItem em estado IDEA, não invente credenciais, e
-continue ticket a ticket até M8/Closed Alpha. Pare apenas o ticket afetado
-por contradição canônica, risco de autorização/privacy ou dependência
-realmente humana; continue todo trabalho independente seguro.
+oficial, Idea = TripItem em estado IDEA e CurrentPositionContext ≠
+LocationHistory, não invente credenciais, e continue ticket a ticket até
+M8/Closed Alpha. Pare apenas o ticket afetado por contradição canônica,
+risco de autorização/privacy ou dependência realmente humana; continue
+todo trabalho independente seguro.
 ```
 
 ## Critério final da missão

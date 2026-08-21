@@ -90,14 +90,19 @@ export function IconButton({ children, ...props }: IconButtonProps) {
 }
 
 export interface LinkProps extends Omit<AriaLinkProps, "className"> {
+  size?: "default" | "large";
   variant?: "inline" | "button";
 }
 
-export function Link({ variant = "inline", ...props }: LinkProps) {
+export function Link({ size = "default", variant = "inline", ...props }: LinkProps) {
   return (
     <AriaLink
       {...props}
-      className={variant === "button" ? classes(styles.linkButton, styles.secondary) : styles.link}
+      className={
+        variant === "button"
+          ? classes(styles.linkButton, styles.secondary, size === "large" && styles.buttonLg)
+          : styles.link
+      }
     />
   );
 }

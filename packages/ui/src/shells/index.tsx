@@ -159,6 +159,37 @@ export function TripShell({
   );
 }
 
+export interface TodayShellProps {
+  children?: ReactNode;
+  headerActions?: ReactNode;
+  tripHref?: string;
+  tripName: ReactNode;
+}
+
+export function TodayShell({ children, headerActions, tripHref, tripName }: TodayShellProps) {
+  return (
+    <GlobalShell activeGlobal="home">
+      <div className={styles.todayShell}>
+        <header className={styles.todayHeader}>
+          <div className={styles.tripIdentity}>
+            <p className={styles.todayKicker}>Today</p>
+            <p className={styles.tripName}>{tripName}</p>
+          </div>
+          <div className={styles.tripActions}>
+            {tripHref ? (
+              <AriaLink className={styles.todayPlanLink} href={tripHref}>
+                Plan
+              </AriaLink>
+            ) : null}
+            {headerActions}
+          </div>
+        </header>
+        <div className={styles.todayContent}>{children}</div>
+      </div>
+    </GlobalShell>
+  );
+}
+
 export interface FocusShellProps {
   children?: ReactNode;
   title: ReactNode;

@@ -1,6 +1,6 @@
 # 26 — Use ephemeral foreground position for contextual Today replanning
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ No persistence/raw precise logs/LLM coordinates when derived context suffices; 6
 
 ## Acceptance criteria
 
-- [ ] Permission denial leaves Today/Journey functional.
-- [ ] Poor/stale accuracy limits claims and does not trigger false delay.
-- [ ] Raw positions disappear after need/session and are absent from DB/logs.
-- [ ] Manual or reliable contextual delay produces preview, not direct mutation.
+- [x] Permission denial leaves Today/Journey functional.
+- [x] Poor/stale accuracy limits claims and does not trigger false delay.
+- [x] Raw positions disappear after need/session and are absent from DB/logs.
+- [x] Manual or reliable contextual delay produces preview, not direct mutation.
 
 ## Tests
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-20 — `CurrentPositionContext` is ephemeral. Accuracy/freshness gates delay inference. Manual delay creates a PRESENTED proposal via `UPDATE_SCHEDULE` without bumping TripRevision. Location is 60/min/user and is not persisted. Playwright `e2e/location-delay.spec.ts`.
 

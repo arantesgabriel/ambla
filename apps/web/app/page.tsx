@@ -46,8 +46,15 @@ export default function HomePage() {
               </p>
             </div>
             <div className={styles.introActions}>
-              <Link href={`/trips/${trip.id}/itinerary`} variant="button">
-                Continue planning
+              <Link
+                href={
+                  home.context === "active"
+                    ? `/trips/${trip.id}/today`
+                    : `/trips/${trip.id}/itinerary`
+                }
+                variant="button"
+              >
+                {home.context === "active" ? "Open Today" : "Continue planning"}
               </Link>
             </div>
           </section>
