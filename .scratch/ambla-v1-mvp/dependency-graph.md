@@ -28,9 +28,9 @@
 
 ## Current ready frontier
 
-1. `27-road-journey-shell-route-plan.md`
+1. `30-security-lgpd-hardening.md`
 
-Tickets 01–26 are Done. M0–M6 are closed. Ticket 27 is the next blockers-first slice.
+Tickets 01–29 are Done. M0–M7 are closed. Ticket 30 is the next blockers-first slice.
 
 ## Critical spine
 

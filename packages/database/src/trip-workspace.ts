@@ -1,6 +1,7 @@
 import { ConflictError, type TripMutation, type TripWorkspace } from "@ambla/application";
 import {
   createOpaqueId,
+  createFlexibilityProfile,
   createTripProfile,
   type AmblaJob,
   type AmblaProposal,
@@ -14,6 +15,9 @@ import {
   type ParticipantItemPriority,
   type ParticipantTripProfile,
   type Place,
+  type RoadJourneyProfile,
+  type RoutePlan,
+  type RouteStop,
   type TravelConstraint,
   type TravelLeg,
   type Trip,
@@ -539,6 +543,18 @@ export function createPrismaTripWorkspace(client: PrismaClient): TripWorkspace {
       });
       return records.map(toPriority);
     },
+    async listRoadJourneyProfiles(tripId) {
+      const records = await client.roadJourneyProfile.findMany({ where: { tripId } });
+      return records.map(toRoadJourneyProfile);
+    },
+    async listRoutePlans(tripId) {
+      const records = await client.routePlan.findMany({ where: { tripId } });
+      return records.map(toRoutePlan);
+    },
+    async listRouteStops(tripId) {
+      const records = await client.routeStop.findMany({ where: { tripId } });
+      return records.map(toRouteStop);
+    },
     async listShareLinks(tripId) {
       const records = await client.tripShareLink.findMany({ where: { tripId } });
       return records.map(toShare);
@@ -1008,6 +1024,15 @@ async function persistMutation(tx: PrismaClient, mutation: TripMutation): Promis
   for (const leg of mutation.travelLegs ?? []) {
     await persistTravelLeg(tx, leg);
   }
+  for (const profile of mutation.roadJourneyProfiles ?? []) {
+    await persistRoadJourneyProfile(tx, mutation.trip.id, profile);
+  }
+  for (const plan of mutation.routePlans ?? []) {
+    await persistRoutePlan(tx, mutation.trip.id, plan);
+  }
+  for (const stop of mutation.routeStops ?? []) {
+    await persistRouteStop(tx, mutation.trip.id, stop);
+  }
   for (const proposal of mutation.proposals ?? []) {
     await persistProposal(tx, proposal);
   }
@@ -1105,6 +1130,166 @@ async function persistTravelLeg(tx: PrismaClient, leg: TravelLeg): Promise<void>
     update: data,
     where: { id: leg.id },
   });
+}
+
+async function persistRoadJourneyProfile(
+  tx: PrismaClient,
+  tripId: string,
+  profile: RoadJourneyProfile,
+): Promise<void> {
+  const data = {
+    averageConsumption: profile.vehicleContext.averageConsumption ?? null,
+    detourTolerance: profile.detourTolerance,
+    driverParticipantIds: [...profile.driverParticipantIds],
+    energyType: profile.vehicleContext.energyType,
+    interestingStopsPreference: profile.interestingStopsPreference,
+    nightDrivingPreference: profile.nightDrivingPreference,
+    stopPreference: profile.stopPreference,
+    tripId,
+  };
+  await tx.roadJourneyProfile.upsert({
+    create: { ...data, createdAt: new Date(), travelLegId: profile.travelLegId },
+    update: data,
+    where: { travelLegId: profile.travelLegId },
+  });
+}
+
+async function persistRoutePlan(tx: PrismaClient, tripId: string, plan: RoutePlan): Promise<void> {
+  const data = {
+    active: plan.active,
+    distanceMeters: plan.distanceMeters ?? null,
+    drivingDurationSeconds: plan.drivingDurationSeconds ?? null,
+    estimatedArrival: plan.estimatedArrival ?? null,
+    estimatedDeparture: plan.estimatedDeparture ?? null,
+    estimatedJourneyDurationSeconds: plan.estimatedJourneyDurationSeconds ?? null,
+    routeGeometryReference: plan.routeGeometryReference ?? null,
+    source: plan.source,
+    travelLegId: plan.travelLegId,
+    tripId,
+    version: plan.version,
+  };
+  await tx.routePlan.upsert({
+    create: { ...data, createdAt: plan.createdAt, id: plan.id },
+    update: data,
+    where: { id: plan.id },
+  });
+}
+
+async function persistRouteStop(tx: PrismaClient, tripId: string, stop: RouteStop): Promise<void> {
+  if (!stop.routePlanId) {
+    throw new Error("A route stop must belong to a route plan version.");
+  }
+  const data = {
+    flexibility: stop.flexibilityProfile as unknown as Prisma.InputJsonValue,
+    placeId: stop.placeId ?? null,
+    plannedDurationMinutes: stop.plannedDurationMinutes ?? null,
+    plannedWindow: stop.plannedWindow ?? null,
+    position: stop.position,
+    purposes: [...stop.purposes],
+    routePlanId: stop.routePlanId,
+    state: stop.state,
+    title: stop.title,
+    travelLegId: stop.travelLegId,
+    tripId,
+  };
+  await tx.routeStop.upsert({
+    create: { ...data, createdAt: new Date(), id: stop.id },
+    update: data,
+    where: { id: stop.id },
+  });
+}
+
+function toRoadJourneyProfile(record: {
+  averageConsumption: number | null;
+  detourTolerance: RoadJourneyProfile["detourTolerance"];
+  driverParticipantIds: string[];
+  energyType: RoadJourneyProfile["vehicleContext"]["energyType"];
+  interestingStopsPreference: RoadJourneyProfile["interestingStopsPreference"];
+  nightDrivingPreference: RoadJourneyProfile["nightDrivingPreference"];
+  stopPreference: RoadJourneyProfile["stopPreference"];
+  travelLegId: string;
+}): RoadJourneyProfile {
+  return {
+    detourTolerance: record.detourTolerance,
+    driverParticipantIds: record.driverParticipantIds,
+    interestingStopsPreference: record.interestingStopsPreference,
+    nightDrivingPreference: record.nightDrivingPreference,
+    stopPreference: record.stopPreference,
+    travelLegId: record.travelLegId,
+    vehicleContext: {
+      energyType: record.energyType,
+      ...(record.averageConsumption === null
+        ? {}
+        : { averageConsumption: record.averageConsumption }),
+    },
+  };
+}
+
+function toRoutePlan(record: {
+  active: boolean;
+  createdAt: Date;
+  distanceMeters: number | null;
+  drivingDurationSeconds: number | null;
+  estimatedArrival: string | null;
+  estimatedDeparture: string | null;
+  estimatedJourneyDurationSeconds: number | null;
+  id: string;
+  routeGeometryReference: string | null;
+  source: string;
+  travelLegId: string;
+  version: number;
+}): RoutePlan {
+  return {
+    active: record.active,
+    createdAt: record.createdAt,
+    id: record.id,
+    source: record.source,
+    travelLegId: record.travelLegId,
+    version: record.version,
+    ...(record.distanceMeters === null ? {} : { distanceMeters: record.distanceMeters }),
+    ...(record.drivingDurationSeconds === null
+      ? {}
+      : { drivingDurationSeconds: record.drivingDurationSeconds }),
+    ...(record.estimatedArrival ? { estimatedArrival: record.estimatedArrival } : {}),
+    ...(record.estimatedDeparture ? { estimatedDeparture: record.estimatedDeparture } : {}),
+    ...(record.estimatedJourneyDurationSeconds === null
+      ? {}
+      : { estimatedJourneyDurationSeconds: record.estimatedJourneyDurationSeconds }),
+    ...(record.routeGeometryReference
+      ? { routeGeometryReference: record.routeGeometryReference }
+      : {}),
+  };
+}
+
+function toRouteStop(record: {
+  flexibility: Prisma.JsonValue;
+  id: string;
+  placeId: string | null;
+  plannedDurationMinutes: number | null;
+  plannedWindow: string | null;
+  position: number;
+  purposes: RouteStop["purposes"][number][];
+  routePlanId: string;
+  state: RouteStop["state"];
+  title: string;
+  travelLegId: string;
+}): RouteStop {
+  const flexibility = record.flexibility as unknown as FlexibilityProfile;
+  return {
+    flexibilityProfile: createFlexibilityProfile(flexibility),
+    id: record.id,
+    position: record.position,
+    purposes: record.purposes,
+    routePlanId: record.routePlanId,
+    state: record.state,
+    title: record.title,
+    travelLegId: record.travelLegId,
+    ...(record.placeId ? { placeId: record.placeId } : {}),
+    ...(record.plannedDurationMinutes === null
+      ? {}
+      : { plannedDurationMinutes: record.plannedDurationMinutes }),
+    ...(record.plannedWindow ? { plannedWindow: record.plannedWindow } : {}),
+  };
 }
 
 function toPlace(record: {

@@ -616,3 +616,82 @@ describe("today projection", () => {
     ).toBe("19:30");
   });
 });
+
+describe("road journey", () => {
+  it("creates a readable RoutePlan that versions on replan and stays usable without Routes", async () => {
+    const { api, mailbox } = await buildTripApi();
+    const cookie = await signIn(api, mailbox, "journey@example.com");
+    const outsider = await signIn(api, mailbox, "outsider-journey@example.com");
+    const created = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { destination: "São Paulo", name: "Road south", startDate: "2026-08-20" },
+      url: "/v1/trips",
+    });
+    const tripId = created.json().id as string;
+    const day = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { date: "2026-08-20", title: "Drive" },
+      url: `/v1/trips/${tripId}/days`,
+    });
+    const origin = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { dayId: day.json().day.id, startTime: "06:00", title: "Uberlândia", type: "PLACE" },
+      url: `/v1/trips/${tripId}/items`,
+    });
+    const pickup = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: {
+        dayId: day.json().day.id,
+        durationMinutes: 90,
+        flexibility: { place: "FIXED", startTime: "FIXED" },
+        startTime: "13:00",
+        title: "Pick up Ana",
+        type: "CUSTOM",
+      },
+      url: `/v1/trips/${tripId}/items`,
+    });
+    const destination = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { dayId: day.json().day.id, title: "São Paulo", type: "PLACE" },
+      url: `/v1/trips/${tripId}/items`,
+    });
+    const journey = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: {
+        activate: true,
+        destinationItemId: destination.json().item.id,
+        originItemId: origin.json().item.id,
+        plannedDeparture: "06:00",
+        profile: { stopPreference: "FEW" },
+        stops: [{ itemId: pickup.json().item.id, purposes: ["PICKUP"] }],
+      },
+      url: `/v1/trips/${tripId}/journey`,
+    });
+    const forbidden = await api.inject({
+      headers: { cookie: outsider },
+      method: "GET",
+      url: `/v1/trips/${tripId}/journey`,
+    });
+    const replanned = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      url: `/v1/trips/${tripId}/journey/${journey.json().travelLegId}/replan`,
+    });
+    expect(journey.statusCode).toBe(201);
+    expect(forbidden.statusCode).toBe(403);
+    expect(journey.json().state).toBe("ACTIVE");
+    expect(journey.json().profile.stopPreference).toBe("FEW");
+    expect(journey.json().anchor.title).toBe("Pick up Ana");
+    expect(journey.json().drivingTimeLabel).not.toBe(journey.json().journeyTimeLabel);
+    expect(replanned.statusCode).toBe(200);
+    expect(replanned.json().planVersion).toBe(1);
+    expect(replanned.json().degraded).toBe(true);
+    expect(replanned.json().anchor.title).toBe("Pick up Ana");
+  });
+});

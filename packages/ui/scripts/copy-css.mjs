@@ -10,6 +10,7 @@ const stylesheets = [
   "shells/shells.module.css",
   "timeline/timeline.module.css",
   "today/today.module.css",
+  "journey/journey.module.css",
   "change-diff/change-diff.module.css",
 ];
 

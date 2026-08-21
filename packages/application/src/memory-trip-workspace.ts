@@ -9,6 +9,9 @@ import type {
   ParticipantItemPriority,
   ParticipantTripProfile,
   Place,
+  RoadJourneyProfile,
+  RoutePlan,
+  RouteStop,
   TravelConstraint,
   TravelLeg,
   Trip,
@@ -40,6 +43,9 @@ export class MemoryTripWorkspace implements TripWorkspace {
   public readonly places: Place[] = [];
   public readonly priorities: ParticipantItemPriority[] = [];
   public readonly proposals: AmblaProposal[] = [];
+  public readonly roadJourneyProfiles: RoadJourneyProfile[] = [];
+  public readonly routePlans: RoutePlan[] = [];
+  public readonly routeStops: RouteStop[] = [];
   public readonly shareLinks: TripShareLink[] = [];
   public readonly travelLegs: TravelLeg[] = [];
   public readonly tripProfiles: TripProfile[] = [];
@@ -61,6 +67,9 @@ export class MemoryTripWorkspace implements TripWorkspace {
     mutation.bookings?.forEach((booking) => this.replace(this.bookings, booking));
     mutation.places?.forEach((place) => this.replace(this.places, place));
     mutation.proposals?.forEach((proposal) => this.replace(this.proposals, proposal));
+    mutation.routePlans?.forEach((plan) => this.replace(this.routePlans, plan));
+    mutation.routeStops?.forEach((stop) => this.replace(this.routeStops, stop));
+    mutation.roadJourneyProfiles?.forEach((profile) => this.replaceJourneyProfile(profile));
     mutation.travelLegs?.forEach((leg) => this.replace(this.travelLegs, leg));
     mutation.participantProfiles?.forEach((profile) => this.replaceProfile(profile));
     if (mutation.tripProfile) {
@@ -237,6 +246,27 @@ export class MemoryTripWorkspace implements TripWorkspace {
     return this.proposals.filter((proposal) => proposal.tripId === tripId);
   }
 
+  public async listRoadJourneyProfiles(tripId: string): Promise<RoadJourneyProfile[]> {
+    const legIds = new Set(
+      this.travelLegs.filter((leg) => leg.tripId === tripId).map((leg) => leg.id),
+    );
+    return this.roadJourneyProfiles.filter((profile) => legIds.has(profile.travelLegId));
+  }
+
+  public async listRoutePlans(tripId: string): Promise<RoutePlan[]> {
+    const legIds = new Set(
+      this.travelLegs.filter((leg) => leg.tripId === tripId).map((leg) => leg.id),
+    );
+    return this.routePlans.filter((plan) => legIds.has(plan.travelLegId));
+  }
+
+  public async listRouteStops(tripId: string): Promise<RouteStop[]> {
+    const legIds = new Set(
+      this.travelLegs.filter((leg) => leg.tripId === tripId).map((leg) => leg.id),
+    );
+    return this.routeStops.filter((stop) => legIds.has(stop.travelLegId));
+  }
+
   public async listShareLinks(tripId: string): Promise<TripShareLink[]> {
     return this.shareLinks.filter((link) => link.tripId === tripId);
   }
@@ -282,6 +312,17 @@ export class MemoryTripWorkspace implements TripWorkspace {
         .map((participant) => participant.tripId),
     );
     return this.trips.filter((trip) => tripIds.has(trip.id));
+  }
+
+  private replaceJourneyProfile(profile: RoadJourneyProfile): void {
+    const index = this.roadJourneyProfiles.findIndex(
+      (entry) => entry.travelLegId === profile.travelLegId,
+    );
+    if (index === -1) {
+      this.roadJourneyProfiles.push(profile);
+      return;
+    }
+    this.roadJourneyProfiles[index] = profile;
   }
 
   private replacePriority(priority: ParticipantItemPriority): void {

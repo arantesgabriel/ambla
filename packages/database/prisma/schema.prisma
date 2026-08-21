@@ -236,6 +236,9 @@ model Trip {
   inboxEntries         InboxEntry[]
   amblaProposals       AmblaProposal[]
   amblaJobs            AmblaJob[]
+  routePlans           RoutePlan[]
+  routeStops           RouteStop[]
+  roadJourneyProfiles  RoadJourneyProfile[]
 
   @@index([administrativeState, updatedAt])
   @@map("trips")
@@ -528,6 +531,7 @@ model Place {
   items                TripItem[]
   originLegs           TravelLeg[]               @relation("TravelLegOriginPlace")
   destinationLegs      TravelLeg[]               @relation("TravelLegDestinationPlace")
+  routeStops           RouteStop[]
 
   @@map("places")
 }
@@ -578,6 +582,9 @@ model TravelLeg {
   fxObservedAt             DateTime?       @db.Timestamptz(6)
   createdAt                DateTime        @default(now()) @db.Timestamptz(6)
   updatedAt                DateTime        @updatedAt @db.Timestamptz(6)
+  routePlans               RoutePlan[]
+  routeStops               RouteStop[]
+  roadJourneyProfile       RoadJourneyProfile?
 
   @@index([tripId, state])
   @@map("travel_legs")
@@ -599,6 +606,127 @@ enum TravelLegState {
   ACTIVE
   ARRIVED
   CANCELLED
+}
+
+enum StopPreference {
+  FEW
+  BALANCED
+  FREQUENT
+}
+
+enum DetourTolerance {
+  MINIMAL
+  MODERATE
+  FLEXIBLE
+}
+
+enum NightDrivingPreference {
+  AVOID
+  ACCEPT
+  UNSPECIFIED
+}
+
+enum InterestingStopsPreference {
+  NONE
+  OCCASIONAL
+  OPEN
+}
+
+enum EnergyType {
+  GASOLINE
+  ETHANOL
+  DIESEL
+  HYBRID
+  ELECTRIC
+  UNKNOWN
+}
+
+enum RouteStopPurpose {
+  COFFEE
+  MEAL
+  REST
+  FUEL
+  CHARGE
+  BATHROOM
+  OVERNIGHT
+  EXPERIENCE
+  PICKUP
+  CUSTOM
+}
+
+enum RouteStopState {
+  SUGGESTED
+  PLANNED
+  CONFIRMED
+  SKIPPED
+  COMPLETED
+}
+
+model RoadJourneyProfile {
+  travelLegId                  String                      @id
+  travelLeg                    TravelLeg                   @relation(fields: [travelLegId], references: [id], onDelete: Cascade)
+  tripId                       String
+  trip                         Trip                        @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  stopPreference               StopPreference
+  detourTolerance              DetourTolerance
+  nightDrivingPreference       NightDrivingPreference
+  interestingStopsPreference   InterestingStopsPreference
+  energyType                   EnergyType
+  averageConsumption           Float?
+  driverParticipantIds         String[]
+  createdAt                    DateTime                    @db.Timestamptz(6)
+  updatedAt                    DateTime                    @updatedAt @db.Timestamptz(6)
+
+  @@index([tripId])
+  @@map("road_journey_profiles")
+}
+
+/// Calculated route. TravelLeg remains the intention; versions are never overwritten.
+model RoutePlan {
+  id                                String     @id
+  tripId                            String
+  trip                              Trip       @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  travelLegId                       String
+  travelLeg                         TravelLeg  @relation(fields: [travelLegId], references: [id], onDelete: Cascade)
+  version                           Int
+  active                            Boolean
+  distanceMeters                    Int?
+  drivingDurationSeconds            Int?
+  estimatedJourneyDurationSeconds   Int?
+  estimatedDeparture                String?    @db.Char(5)
+  estimatedArrival                  String?    @db.Char(5)
+  routeGeometryReference            String?
+  source                            String
+  createdAt                         DateTime   @db.Timestamptz(6)
+  stops                             RouteStop[]
+
+  @@unique([travelLegId, version])
+  @@index([travelLegId, active])
+  @@map("route_plans")
+}
+
+model RouteStop {
+  id                      String             @id
+  tripId                  String
+  trip                    Trip               @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  travelLegId             String
+  travelLeg               TravelLeg          @relation(fields: [travelLegId], references: [id], onDelete: Cascade)
+  routePlanId             String
+  routePlan               RoutePlan          @relation(fields: [routePlanId], references: [id], onDelete: Cascade)
+  placeId                 String?
+  place                   Place?             @relation(fields: [placeId], references: [id], onDelete: SetNull)
+  title                   String
+  purposes                RouteStopPurpose[]
+  state                   RouteStopState
+  position                Int
+  plannedWindow           String?
+  plannedDurationMinutes  Int?
+  flexibility             Json
+  createdAt               DateTime           @db.Timestamptz(6)
+  updatedAt               DateTime           @updatedAt @db.Timestamptz(6)
+
+  @@index([routePlanId, position])
+  @@map("route_stops")
 }
 
 /// Reviewable Ambla suggestion. Not official Trip state.

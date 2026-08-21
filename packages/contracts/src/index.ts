@@ -548,6 +548,115 @@ export const createTravelLegRequestSchema = z.object({
   originalCost: z.object({ amount: z.string(), currency: z.string() }).optional(),
 });
 
+export const journeyStopSchema = z.object({
+  protected: z.boolean(),
+  timeLabel: z.string(),
+  title: z.string(),
+});
+
+export const journeySchema = z.object({
+  activePlanId: z.string(),
+  arrivalLabel: z.string(),
+  anchor: journeyStopSchema.optional(),
+  degraded: z.boolean(),
+  destinationTitle: z.string(),
+  distanceLabel: z.string().optional(),
+  drivingTimeLabel: z.string(),
+  journeyTimeLabel: z.string(),
+  nextStop: journeyStopSchema.optional(),
+  originTitle: z.string(),
+  planVersion: z.number().int(),
+  profile: z.object({
+    detourTolerance: z.enum(["MINIMAL", "MODERATE", "FLEXIBLE"]),
+    interestingStopsPreference: z.enum(["NONE", "OCCASIONAL", "OPEN"]),
+    nightDrivingPreference: z.enum(["AVOID", "ACCEPT", "UNSPECIFIED"]),
+    stopPreference: z.enum(["FEW", "BALANCED", "FREQUENT"]),
+    travelLegId: z.string(),
+    vehicleContext: z.object({
+      averageConsumption: z.number().optional(),
+      energyType: z.enum(["GASOLINE", "ETHANOL", "DIESEL", "HYBRID", "ELECTRIC", "UNKNOWN"]),
+    }),
+  }),
+  providersAvailable: z.object({ routes: z.boolean() }),
+  state: z.enum(["PLANNING", "READY", "ACTIVE", "ARRIVED", "CANCELLED"]),
+  stops: z.array(
+    z.object({
+      id: z.string(),
+      position: z.number().int(),
+      purposes: z.array(z.string()),
+      state: z.enum(["SUGGESTED", "PLANNED", "CONFIRMED", "SKIPPED", "COMPLETED"]),
+      title: z.string(),
+    }),
+  ),
+  travelLegId: z.string(),
+  tripId: z.string(),
+});
+
+export type JourneyContract = z.infer<typeof journeySchema>;
+
+export const createRoadJourneyRequestSchema = z.object({
+  activate: z.boolean().optional(),
+  destinationItemId: z.string().min(1),
+  originItemId: z.string().min(1),
+  plannedDeparture: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .optional(),
+  profile: z
+    .object({
+      detourTolerance: z.enum(["MINIMAL", "MODERATE", "FLEXIBLE"]).optional(),
+      interestingStopsPreference: z.enum(["NONE", "OCCASIONAL", "OPEN"]).optional(),
+      nightDrivingPreference: z.enum(["AVOID", "ACCEPT", "UNSPECIFIED"]).optional(),
+      stopPreference: z.enum(["FEW", "BALANCED", "FREQUENT"]).optional(),
+    })
+    .optional(),
+  stops: z
+    .array(
+      z.object({
+        itemId: z.string().min(1),
+        purposes: z
+          .array(
+            z.enum([
+              "COFFEE",
+              "MEAL",
+              "REST",
+              "FUEL",
+              "CHARGE",
+              "BATHROOM",
+              "OVERNIGHT",
+              "EXPERIENCE",
+              "PICKUP",
+              "CUSTOM",
+            ]),
+          )
+          .optional(),
+      }),
+    )
+    .optional(),
+});
+
+export const updateJourneyProfileRequestSchema = z.object({
+  detourTolerance: z.enum(["MINIMAL", "MODERATE", "FLEXIBLE"]).optional(),
+  interestingStopsPreference: z.enum(["NONE", "OCCASIONAL", "OPEN"]).optional(),
+  nightDrivingPreference: z.enum(["AVOID", "ACCEPT", "UNSPECIFIED"]).optional(),
+  stopPreference: z.enum(["FEW", "BALANCED", "FREQUENT"]).optional(),
+});
+
+export const smartStopCandidateSchema = z.object({
+  categories: z.array(z.string()),
+  closed: z.boolean(),
+  detourMinutes: z.number(),
+  explanation: z.string(),
+  id: z.string(),
+  minutesAhead: z.number(),
+  name: z.string(),
+  rating: z.number().optional(),
+});
+
+export const acceptSmartStopRequestSchema = z.object({
+  candidate: smartStopCandidateSchema,
+});
+
 export const askAmblaRequestSchema = z.object({
   question: z.string().min(1),
 });

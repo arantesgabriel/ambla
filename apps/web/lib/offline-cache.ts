@@ -8,7 +8,8 @@ export const OFFLINE_MUTATION_DETAIL =
 export const OFFLINE_READ_DETAIL =
   "You're offline. Your saved trip information is still available. Some live information may be unavailable.";
 
-const CRITICAL_PATH = /^\/v1\/(home|trips\/[^/]+(?:\/(today|overview|bookings|timeline))?)$/;
+const CRITICAL_PATH =
+  /^\/v1\/(home|trips\/[^/]+(?:\/(today|overview|bookings|timeline|journey))?)$/;
 
 export interface CriticalSnapshot<T = unknown> {
   readonly cachedAt: string;

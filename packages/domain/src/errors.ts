@@ -81,3 +81,10 @@ export class UnsafeInboxUrlError extends DomainError {
     this.name = "UnsafeInboxUrlError";
   }
 }
+
+export class InvalidRoutePlanError extends DomainError {
+  public constructor(message: string) {
+    super(message);
+    this.name = "InvalidRoutePlanError";
+  }
+}

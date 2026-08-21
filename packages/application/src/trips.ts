@@ -66,7 +66,17 @@ import {
   attachFxQuote,
   attachOriginalCost,
   buildDelayChangeSet,
+  copyStopsToPlan,
   createCurrentPositionContext,
+  createRoadJourneyProfile,
+  createRoutePlan,
+  createRouteStop,
+  projectJourney,
+  rankSmartStops,
+  replanRoutePlan,
+  selectActiveRoutePlan,
+  smartStopImpact,
+  transitionTravelLegState,
   updateInboxCandidate,
   updateTripItemDetails,
   type AmblaJobKind,
@@ -85,6 +95,9 @@ import {
   type ParticipantTripProfile,
   type Place,
   type PlaceCandidate,
+  type RoadJourneyProfile,
+  type RouteStopPurpose,
+  type SmartStopCandidate,
   type TravelMode,
   type Trip,
   type TripAction,
@@ -195,6 +208,23 @@ function asForbidden(error: unknown): never {
     throw new ForbiddenError(error.message);
   }
   throw error;
+}
+
+function purposesFromCategory(category?: string): RouteStopPurpose[] {
+  const value = category?.toLowerCase() ?? "";
+  if (value.includes("fuel") || value.includes("gas")) {
+    return ["FUEL"];
+  }
+  if (value.includes("coffee") || value.includes("cafe")) {
+    return ["COFFEE", "BATHROOM"];
+  }
+  if (value.includes("food") || value.includes("meal") || value.includes("restaurant")) {
+    return ["MEAL"];
+  }
+  if (value.includes("rest") || value.includes("toilet")) {
+    return ["BATHROOM"];
+  }
+  return ["CUSTOM"];
 }
 
 export function createTripCommands(options: CreateTripCommandsOptions) {
@@ -422,6 +452,39 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         ),
       tripProfile: profile,
     };
+  }
+
+  async function loadJourney(tripId: string, travelLegId?: string) {
+    const [legs, plans, stops, profiles, items] = await Promise.all([
+      workspace.listTravelLegs(tripId),
+      workspace.listRoutePlans(tripId),
+      workspace.listRouteStops(tripId),
+      workspace.listRoadJourneyProfiles(tripId),
+      workspace.listItems(tripId),
+    ]);
+    const travelLeg = travelLegId
+      ? legs.find((leg) => leg.id === travelLegId)
+      : legs.find((leg) => profiles.some((profile) => profile.travelLegId === leg.id));
+    if (!travelLeg) {
+      throw new NotFoundError("The road journey was not found.");
+    }
+    const profile = profiles.find((entry) => entry.travelLegId === travelLeg.id);
+    const plan = selectActiveRoutePlan(plans.filter((entry) => entry.travelLegId === travelLeg.id));
+    if (!profile || !plan) {
+      throw new NotFoundError("The road journey was not found.");
+    }
+    const planStops = stops.filter((stop) => stop.routePlanId === plan.id);
+    const origin = items.find((item) => item.id === travelLeg.originItemId);
+    const destination = items.find((item) => item.id === travelLeg.destinationItemId);
+    return projectJourney({
+      destinationTitle: destination?.title ?? "Destination",
+      originTitle: origin?.title ?? "Origin",
+      plan,
+      profile,
+      providersAvailable: { routes: Boolean(options.routes) },
+      stops: planStops,
+      travelLeg,
+    });
   }
 
   return {
@@ -1165,6 +1228,515 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         payload: { travelLegs: [next] },
         result: { travelLeg: next, trip },
       }));
+    },
+
+    async createRoadJourney(input: {
+      actor?: Actor;
+      activate?: boolean;
+      destinationItemId: string;
+      expectedRevision?: number;
+      originItemId: string;
+      plannedDeparture?: string;
+      profile?: Partial<Omit<RoadJourneyProfile, "travelLegId" | "vehicleContext">> & {
+        vehicleContext?: RoadJourneyProfile["vehicleContext"];
+      };
+      stops?: ReadonlyArray<{ itemId: string; purposes?: readonly RouteStopPurpose[] }>;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "editOfficialPlan" });
+      const items = await workspace.listItems(access.trip.id);
+      const origin = items.find((item) => item.id === input.originItemId);
+      const destination = items.find((item) => item.id === input.destinationItemId);
+      if (!origin || !destination) {
+        throw new NotFoundError("The itinerary item was not found.");
+      }
+      const existingLegs = await workspace.listTravelLegs(access.trip.id);
+      const reused = existingLegs.find(
+        (entry) =>
+          entry.originItemId === origin.id &&
+          entry.destinationItemId === destination.id &&
+          entry.mode === "CAR" &&
+          entry.state !== "CANCELLED",
+      );
+      const now = clock.now();
+      let travelLeg = reused
+        ? reused
+        : createTravelLeg({
+            createdByParticipantId: access.participant.id,
+            destinationItemId: destination.id,
+            id: createOpaqueId(now.getTime()),
+            mode: "CAR",
+            originItemId: origin.id,
+            tripId: access.trip.id,
+            ...(input.plannedDeparture === undefined
+              ? origin.startTime === undefined
+                ? {}
+                : { plannedDeparture: origin.startTime }
+              : { plannedDeparture: input.plannedDeparture }),
+            ...(origin.dayId === undefined ? {} : { startDayId: origin.dayId }),
+            ...(destination.dayId === undefined ? {} : { endDayId: destination.dayId }),
+          });
+      const profile = createRoadJourneyProfile({
+        travelLegId: travelLeg.id,
+        ...(input.profile?.detourTolerance === undefined
+          ? {}
+          : { detourTolerance: input.profile.detourTolerance }),
+        ...(input.profile?.interestingStopsPreference === undefined
+          ? {}
+          : { interestingStopsPreference: input.profile.interestingStopsPreference }),
+        ...(input.profile?.nightDrivingPreference === undefined
+          ? {}
+          : { nightDrivingPreference: input.profile.nightDrivingPreference }),
+        ...(input.profile?.stopPreference === undefined
+          ? {}
+          : { stopPreference: input.profile.stopPreference }),
+        ...(input.profile?.vehicleContext === undefined
+          ? {}
+          : { vehicleContext: input.profile.vehicleContext }),
+      });
+      const planId = createOpaqueId(now.getTime() + 1);
+      const viaItems = (input.stops ?? [])
+        .map((entry) => ({
+          item: items.find((item) => item.id === entry.itemId),
+          purposes: entry.purposes,
+        }))
+        .filter(
+          (
+            entry,
+          ): entry is { item: NonNullable<typeof entry.item>; purposes: typeof entry.purposes } =>
+            Boolean(entry.item),
+        );
+      const originPlace = origin.placeId ? await workspace.findPlace(origin.placeId) : undefined;
+      const destinationPlace = destination.placeId
+        ? await workspace.findPlace(destination.placeId)
+        : undefined;
+      let drivingDurationSeconds: number | undefined;
+      let distanceMeters: number | undefined;
+      let source = "MANUAL";
+      const canRoute =
+        Boolean(options.routes) &&
+        originPlace?.latitude !== undefined &&
+        originPlace.longitude !== undefined &&
+        destinationPlace?.latitude !== undefined &&
+        destinationPlace.longitude !== undefined;
+      if (canRoute && options.routes && originPlace && destinationPlace) {
+        try {
+          const estimate = await options.routes.compute({
+            destination: {
+              latitude: destinationPlace.latitude as number,
+              longitude: destinationPlace.longitude as number,
+            },
+            origin: {
+              latitude: originPlace.latitude as number,
+              longitude: originPlace.longitude as number,
+            },
+          });
+          travelLeg = applyRouteEstimate(travelLeg, estimate);
+          drivingDurationSeconds = estimate.durationSeconds;
+          distanceMeters = estimate.distanceMeters;
+          source = estimate.source.provider;
+        } catch (error) {
+          if (!isProviderUnavailable(error)) {
+            throw error;
+          }
+        }
+      }
+      const plan = createRoutePlan({
+        createdAt: now,
+        id: planId,
+        source,
+        travelLegId: travelLeg.id,
+        version: 1,
+        ...(distanceMeters === undefined ? {} : { distanceMeters }),
+        ...(drivingDurationSeconds === undefined ? {} : { drivingDurationSeconds }),
+        ...(travelLeg.plannedDeparture === undefined
+          ? {}
+          : { estimatedDeparture: travelLeg.plannedDeparture }),
+        ...(drivingDurationSeconds === undefined
+          ? {}
+          : {
+              estimatedJourneyDurationSeconds:
+                drivingDurationSeconds +
+                viaItems.reduce(
+                  (total, entry) => total + (entry.item.durationMinutes ?? 15) * 60,
+                  0,
+                ),
+            }),
+      });
+      const stops = [
+        createRouteStop({
+          id: createOpaqueId(now.getTime() + 2),
+          position: 0,
+          routePlanId: plan.id,
+          title: origin.title,
+          travelLegId: travelLeg.id,
+          ...(origin.placeId === undefined ? {} : { placeId: origin.placeId }),
+          ...(origin.startTime === undefined ? {} : { plannedWindow: origin.startTime }),
+          flexibilityProfile: origin.flexibility,
+        }),
+        ...viaItems.map((entry, index) =>
+          createRouteStop({
+            id: createOpaqueId(now.getTime() + 3 + index),
+            position: index + 1,
+            purposes: entry.purposes ?? ["CUSTOM"],
+            routePlanId: plan.id,
+            title: entry.item.title,
+            travelLegId: travelLeg.id,
+            ...(entry.item.placeId === undefined ? {} : { placeId: entry.item.placeId }),
+            ...(entry.item.startTime === undefined ? {} : { plannedWindow: entry.item.startTime }),
+            ...(entry.item.durationMinutes === undefined
+              ? {}
+              : { plannedDurationMinutes: entry.item.durationMinutes }),
+            flexibilityProfile: entry.item.flexibility,
+          }),
+        ),
+        createRouteStop({
+          id: createOpaqueId(now.getTime() + 20),
+          position: viaItems.length + 1,
+          routePlanId: plan.id,
+          title: destination.title,
+          travelLegId: travelLeg.id,
+          ...(destination.placeId === undefined ? {} : { placeId: destination.placeId }),
+          ...(destination.startTime === undefined ? {} : { plannedWindow: destination.startTime }),
+          flexibilityProfile: destination.flexibility,
+        }),
+      ];
+      if (input.activate) {
+        if (travelLeg.state === "PLANNING") {
+          travelLeg = transitionTravelLegState(travelLeg, "READY");
+        }
+        if (travelLeg.state === "READY") {
+          travelLeg = transitionTravelLegState(travelLeg, "ACTIVE");
+        }
+      }
+      return mutate(access, "Created a road journey", async () => ({
+        payload: {
+          roadJourneyProfiles: [profile],
+          routePlans: [plan],
+          routeStops: stops,
+          travelLegs: [travelLeg],
+        },
+        result: projectJourney({
+          destinationTitle: destination.title,
+          originTitle: origin.title,
+          plan,
+          profile,
+          providersAvailable: { routes: Boolean(options.routes) && canRoute },
+          stops,
+          travelLeg,
+        }),
+      }));
+    },
+
+    async getJourney(input: { actor?: Actor; travelLegId?: string; tripId: string; user?: User }) {
+      await requireAccess({ ...input, action: "read" });
+      return loadJourney(input.tripId, input.travelLegId);
+    },
+
+    async updateRoadJourneyProfile(input: {
+      actor?: Actor;
+      expectedRevision?: number;
+      profile: Partial<Omit<RoadJourneyProfile, "travelLegId" | "vehicleContext">> & {
+        vehicleContext?: Partial<RoadJourneyProfile["vehicleContext"]>;
+      };
+      travelLegId: string;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "editOfficialPlan" });
+      const journey = await loadJourney(access.trip.id, input.travelLegId);
+      const profile = createRoadJourneyProfile({
+        detourTolerance: input.profile.detourTolerance ?? journey.profile.detourTolerance,
+        driverParticipantIds: journey.profile.driverParticipantIds,
+        interestingStopsPreference:
+          input.profile.interestingStopsPreference ?? journey.profile.interestingStopsPreference,
+        nightDrivingPreference:
+          input.profile.nightDrivingPreference ?? journey.profile.nightDrivingPreference,
+        stopPreference: input.profile.stopPreference ?? journey.profile.stopPreference,
+        travelLegId: journey.travelLegId,
+        vehicleContext: {
+          ...journey.profile.vehicleContext,
+          ...input.profile.vehicleContext,
+        },
+      });
+      return mutate(access, "Updated journey preferences", async () => ({
+        payload: { roadJourneyProfiles: [profile] },
+        result: { ...journey, profile },
+      }));
+    },
+
+    async activateRoadJourney(input: {
+      actor?: Actor;
+      expectedRevision?: number;
+      travelLegId: string;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "editOfficialPlan" });
+      const legs = await workspace.listTravelLegs(access.trip.id);
+      const current = legs.find((leg) => leg.id === input.travelLegId);
+      if (!current) {
+        throw new NotFoundError("The travel leg was not found.");
+      }
+      let next = current;
+      if (next.state === "PLANNING") {
+        next = transitionTravelLegState(next, "READY");
+      }
+      if (next.state === "READY") {
+        next = transitionTravelLegState(next, "ACTIVE");
+      }
+      await mutate(access, "Activated the road journey", async () => ({
+        payload: { travelLegs: [next] },
+        result: next,
+      }));
+      return loadJourney(access.trip.id, next.id);
+    },
+
+    async replanRoadJourney(input: {
+      actor?: Actor;
+      expectedRevision?: number;
+      travelLegId: string;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "editOfficialPlan" });
+      const journey = await loadJourney(access.trip.id, input.travelLegId);
+      const plans = await workspace.listRoutePlans(access.trip.id);
+      const current = selectActiveRoutePlan(
+        plans.filter((plan) => plan.travelLegId === journey.travelLegId),
+      );
+      if (!current) {
+        throw new NotFoundError("The route plan was not found.");
+      }
+      const origin = journey.stops[0];
+      const destination = journey.stops[journey.stops.length - 1];
+      const originPlace = origin?.placeId ? await workspace.findPlace(origin.placeId) : undefined;
+      const destinationPlace = destination?.placeId
+        ? await workspace.findPlace(destination.placeId)
+        : undefined;
+      const canRoute =
+        Boolean(options.routes) &&
+        originPlace?.latitude !== undefined &&
+        originPlace.longitude !== undefined &&
+        destinationPlace?.latitude !== undefined &&
+        destinationPlace.longitude !== undefined;
+      if (!canRoute || !options.routes || !originPlace || !destinationPlace) {
+        return { ...journey, degraded: true, providersAvailable: { routes: false } };
+      }
+      try {
+        const estimate = await options.routes.compute({
+          destination: {
+            latitude: destinationPlace.latitude as number,
+            longitude: destinationPlace.longitude as number,
+          },
+          origin: {
+            latitude: originPlace.latitude as number,
+            longitude: originPlace.longitude as number,
+          },
+        });
+        const now = clock.now();
+        const { next, previous } = replanRoutePlan({
+          createdAt: now,
+          current,
+          distanceMeters: estimate.distanceMeters,
+          drivingDurationSeconds: estimate.durationSeconds,
+          id: createOpaqueId(now.getTime()),
+          source: estimate.source.provider,
+        });
+        const copied = copyStopsToPlan(journey.stops, next.id).map((stop, index) => ({
+          ...stop,
+          id: createOpaqueId(now.getTime() + index + 1),
+        }));
+        await mutate(access, "Replanned the road journey", async () => ({
+          payload: { routePlans: [previous, next], routeStops: copied },
+          result: next,
+        }));
+        return loadJourney(access.trip.id, journey.travelLegId);
+      } catch (error) {
+        if (!isProviderUnavailable(error)) {
+          throw error;
+        }
+        return { ...journey, degraded: true, providersAvailable: { routes: false } };
+      }
+    },
+
+    async listSmartStops(input: {
+      actor?: Actor;
+      needs?: readonly RouteStopPurpose[];
+      travelLegId: string;
+      tripId: string;
+      user?: User;
+    }) {
+      await requireAccess({ ...input, action: "read" });
+      const journey = await loadJourney(input.tripId, input.travelLegId);
+      const searchAlongRoute = options.places?.searchAlongRoute;
+      if (!searchAlongRoute) {
+        return {
+          candidates: [],
+          degraded: true,
+          detail: "Stop search along the route is unavailable. Add a stop by name.",
+          journey,
+        };
+      }
+      const origin = journey.stops[0];
+      const destination = journey.stops[journey.stops.length - 1];
+      const originPlace = origin?.placeId ? await workspace.findPlace(origin.placeId) : undefined;
+      const destinationPlace = destination?.placeId
+        ? await workspace.findPlace(destination.placeId)
+        : undefined;
+      if (
+        originPlace?.latitude === undefined ||
+        originPlace.longitude === undefined ||
+        destinationPlace?.latitude === undefined ||
+        destinationPlace.longitude === undefined
+      ) {
+        return {
+          candidates: [],
+          degraded: true,
+          detail: "Stop search along the route is unavailable. Add a stop by name.",
+          journey,
+        };
+      }
+      try {
+        const found = await searchAlongRoute({
+          categories: input.needs ?? ["COFFEE"],
+          destination: {
+            latitude: destinationPlace.latitude,
+            longitude: destinationPlace.longitude,
+          },
+          origin: { latitude: originPlace.latitude, longitude: originPlace.longitude },
+        });
+        const candidates = rankSmartStops({
+          candidates: found.map((candidate) => ({
+            categories: purposesFromCategory(candidate.category),
+            closed: candidate.closed ?? false,
+            detourMinutes: candidate.detourMinutes,
+            explanation: `${candidate.name} ~${candidate.minutesAhead} min ahead.`,
+            id: candidate.externalId,
+            minutesAhead: candidate.minutesAhead,
+            name: candidate.name,
+          })),
+          detourTolerance: journey.profile.detourTolerance,
+          ...(input.needs === undefined ? {} : { combineNeeds: input.needs }),
+        });
+        return { candidates, degraded: false, journey };
+      } catch (error) {
+        if (!isProviderUnavailable(error)) {
+          throw error;
+        }
+        return {
+          candidates: [],
+          degraded: true,
+          detail: "Stop search along the route is unavailable. Add a stop by name.",
+          journey,
+        };
+      }
+    },
+
+    async previewSmartStop(input: {
+      actor?: Actor;
+      candidate: SmartStopCandidate;
+      travelLegId: string;
+      tripId: string;
+      user?: User;
+    }) {
+      await requireAccess({ ...input, action: "read" });
+      const journey = await loadJourney(input.tripId, input.travelLegId);
+      return {
+        diff: smartStopImpact({
+          candidate: input.candidate,
+          ...(journey.anchor?.timeLabel === undefined
+            ? {}
+            : { currentArrival: journey.anchor.timeLabel }),
+        }),
+        journey,
+      };
+    },
+
+    async acceptSmartStop(input: {
+      actor?: Actor;
+      candidate: SmartStopCandidate;
+      expectedRevision?: number;
+      travelLegId: string;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "editOfficialPlan" });
+      const journey = await loadJourney(access.trip.id, input.travelLegId);
+      const plans = await workspace.listRoutePlans(access.trip.id);
+      const current = selectActiveRoutePlan(
+        plans.filter((plan) => plan.travelLegId === journey.travelLegId),
+      );
+      if (!current) {
+        throw new NotFoundError("The route plan was not found.");
+      }
+      const origin = journey.stops[0];
+      const destination = journey.stops[journey.stops.length - 1];
+      const originPlace = origin?.placeId ? await workspace.findPlace(origin.placeId) : undefined;
+      const destinationPlace = destination?.placeId
+        ? await workspace.findPlace(destination.placeId)
+        : undefined;
+      const canRoute =
+        Boolean(options.routes) &&
+        originPlace?.latitude !== undefined &&
+        originPlace.longitude !== undefined &&
+        destinationPlace?.latitude !== undefined &&
+        destinationPlace.longitude !== undefined;
+      if (!canRoute || !options.routes || !originPlace || !destinationPlace) {
+        return { ...journey, degraded: true, providersAvailable: { routes: false } };
+      }
+      try {
+        const estimate = await options.routes.compute({
+          destination: {
+            latitude: destinationPlace.latitude as number,
+            longitude: destinationPlace.longitude as number,
+          },
+          origin: {
+            latitude: originPlace.latitude as number,
+            longitude: originPlace.longitude as number,
+          },
+        });
+        const now = clock.now();
+        const { next, previous } = replanRoutePlan({
+          createdAt: now,
+          current,
+          distanceMeters: estimate.distanceMeters,
+          drivingDurationSeconds: estimate.durationSeconds + input.candidate.detourMinutes * 60,
+          id: createOpaqueId(now.getTime()),
+          source: estimate.source.provider,
+        });
+        const copied = copyStopsToPlan(journey.stops, next.id).map((stop, index) => ({
+          ...stop,
+          id: createOpaqueId(now.getTime() + index + 1),
+        }));
+        const inserted = createRouteStop({
+          id: createOpaqueId(now.getTime() + 40),
+          position: Math.max(1, copied.length - 1),
+          purposes: input.candidate.categories,
+          routePlanId: next.id,
+          state: "PLANNED",
+          title: input.candidate.name,
+          travelLegId: journey.travelLegId,
+        });
+        const reindexed = [
+          ...copied.filter((stop) => stop.position === 0),
+          inserted,
+          ...copied
+            .filter((stop) => stop.position > 0)
+            .map((stop) => ({ ...stop, position: stop.position + 1 })),
+        ];
+        await mutate(access, `Added ${input.candidate.name} to the journey`, async () => ({
+          payload: { routePlans: [previous, next], routeStops: reindexed },
+          result: next,
+        }));
+        return loadJourney(access.trip.id, journey.travelLegId);
+      } catch (error) {
+        if (!isProviderUnavailable(error)) {
+          throw error;
+        }
+        return { ...journey, degraded: true, providersAvailable: { routes: false } };
+      }
     },
 
     async deleteItem(input: {

@@ -1,6 +1,6 @@
 # 28 — Discover and explain Smart Stops ahead along the route
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ Field Masks, cost telemetry, kill switch for deep enrichment, provider timeout/d
 
 ## Acceptance criteria
 
-- [ ] Fixtures rank ahead candidates and eliminate behind/unsafe/closed/excessive-detour options.
-- [ ] Compatible fuel/coffee/food/restroom needs combine when safe.
-- [ ] Candidate displays time ahead and detour before rating.
-- [ ] Provider failure returns manual stop path and preserves RoutePlan.
+- [x] Fixtures rank ahead candidates and eliminate behind/unsafe/closed/excessive-detour options.
+- [x] Compatible fuel/coffee/food/restroom needs combine when safe.
+- [x] Candidate displays time ahead and detour before rating.
+- [x] Provider failure returns manual stop path and preserves RoutePlan.
 
 ## Tests
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-20 — SmartStopCandidate stays provisional until accept. Ranking is ahead-not-nearby and eliminates behind/closed/excessive detour. Provider failure keeps the current RoutePlan and offers a manual stop path.
 

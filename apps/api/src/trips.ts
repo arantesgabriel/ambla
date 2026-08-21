@@ -8,6 +8,9 @@ import {
   createItemRequestSchema,
   createShareLinkRequestSchema,
   createTravelLegRequestSchema,
+  createRoadJourneyRequestSchema,
+  updateJourneyProfileRequestSchema,
+  acceptSmartStopRequestSchema,
   enqueueAmblaJobRequestSchema,
   joinTripRequestSchema,
   moveItemRequestSchema,
@@ -53,6 +56,8 @@ import {
   civilDateUtc,
   deriveTripPhase,
   type ChangeSet,
+  type RouteStopPurpose,
+  type SmartStopCandidate,
   type TripItemDetailsPatch,
 } from "@ambla/domain";
 
@@ -68,6 +73,46 @@ function mutationHeaders(request: FastifyRequest) {
   return {
     ...revisionFields(request),
     ...(key === undefined ? {} : { idempotencyKey: key }),
+  };
+}
+
+function compactJourneyProfile(profile: {
+  detourTolerance?: "MINIMAL" | "MODERATE" | "FLEXIBLE" | undefined;
+  interestingStopsPreference?: "NONE" | "OCCASIONAL" | "OPEN" | undefined;
+  nightDrivingPreference?: "AVOID" | "ACCEPT" | "UNSPECIFIED" | undefined;
+  stopPreference?: "FEW" | "BALANCED" | "FREQUENT" | undefined;
+}) {
+  return {
+    ...(profile.detourTolerance === undefined ? {} : { detourTolerance: profile.detourTolerance }),
+    ...(profile.interestingStopsPreference === undefined
+      ? {}
+      : { interestingStopsPreference: profile.interestingStopsPreference }),
+    ...(profile.nightDrivingPreference === undefined
+      ? {}
+      : { nightDrivingPreference: profile.nightDrivingPreference }),
+    ...(profile.stopPreference === undefined ? {} : { stopPreference: profile.stopPreference }),
+  };
+}
+
+function toSmartStopCandidate(input: {
+  categories: readonly string[];
+  closed: boolean;
+  detourMinutes: number;
+  explanation: string;
+  id: string;
+  minutesAhead: number;
+  name: string;
+  rating?: number | undefined;
+}): SmartStopCandidate {
+  return {
+    categories: input.categories as RouteStopPurpose[],
+    closed: input.closed,
+    detourMinutes: input.detourMinutes,
+    explanation: input.explanation,
+    id: input.id,
+    minutesAhead: input.minutesAhead,
+    name: input.name,
+    ...(input.rating === undefined ? {} : { rating: input.rating }),
   };
 }
 
@@ -961,6 +1006,160 @@ export function registerTripRoutes(
         ...revisionFields(request),
       });
       return { revision: estimated.trip.revision, travelLeg: estimated.travelLeg };
+    }),
+  );
+
+  api.post("/v1/trips/:tripId/journey", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = createRoadJourneyRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "A road journey needs origin and destination stops.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      const created = await trips.createRoadJourney({
+        actor,
+        destinationItemId: parsed.data.destinationItemId,
+        originItemId: parsed.data.originItemId,
+        tripId: String((request.params as { tripId: string }).tripId),
+        ...(parsed.data.activate === undefined ? {} : { activate: parsed.data.activate }),
+        ...(parsed.data.plannedDeparture === undefined
+          ? {}
+          : { plannedDeparture: parsed.data.plannedDeparture }),
+        ...(parsed.data.profile === undefined
+          ? {}
+          : { profile: compactJourneyProfile(parsed.data.profile) }),
+        ...(parsed.data.stops === undefined
+          ? {}
+          : {
+              stops: parsed.data.stops.map((stop) => ({
+                itemId: stop.itemId,
+                ...(stop.purposes === undefined ? {} : { purposes: stop.purposes }),
+              })),
+            }),
+        ...revisionFields(request),
+      });
+      void reply.status(201);
+      return created;
+    }),
+  );
+
+  api.get("/v1/trips/:tripId/journey", async (request, reply) =>
+    withActor(request, reply, async (actor) =>
+      trips.getJourney({
+        actor,
+        tripId: String((request.params as { tripId: string }).tripId),
+        ...((request.query as { travelLegId?: string }).travelLegId
+          ? { travelLegId: String((request.query as { travelLegId?: string }).travelLegId) }
+          : {}),
+      }),
+    ),
+  );
+
+  api.post("/v1/trips/:tripId/journey/:legId/activate", async (request, reply) =>
+    withActor(request, reply, async (actor) =>
+      trips.activateRoadJourney({
+        actor,
+        travelLegId: String((request.params as { legId: string }).legId),
+        tripId: String((request.params as { tripId: string }).tripId),
+        ...revisionFields(request),
+      }),
+    ),
+  );
+
+  api.post("/v1/trips/:tripId/journey/:legId/replan", async (request, reply) =>
+    withActor(request, reply, async (actor) =>
+      trips.replanRoadJourney({
+        actor,
+        travelLegId: String((request.params as { legId: string }).legId),
+        tripId: String((request.params as { tripId: string }).tripId),
+        ...revisionFields(request),
+      }),
+    ),
+  );
+
+  api.patch("/v1/trips/:tripId/journey/:legId/profile", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = updateJourneyProfileRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "Journey preferences are invalid.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      return trips.updateRoadJourneyProfile({
+        actor,
+        profile: compactJourneyProfile(parsed.data),
+        travelLegId: String((request.params as { legId: string }).legId),
+        tripId: String((request.params as { tripId: string }).tripId),
+        ...revisionFields(request),
+      });
+    }),
+  );
+
+  api.get("/v1/trips/:tripId/journey/:legId/stops", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const need = (request.query as { need?: string }).need;
+      return trips.listSmartStops({
+        actor,
+        travelLegId: String((request.params as { legId: string }).legId),
+        tripId: String((request.params as { tripId: string }).tripId),
+        ...(need ? { needs: [need as "COFFEE"] } : {}),
+      });
+    }),
+  );
+
+  api.post("/v1/trips/:tripId/journey/:legId/stops/preview", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = acceptSmartStopRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "A stop candidate is required.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      return trips.previewSmartStop({
+        actor,
+        candidate: toSmartStopCandidate(parsed.data.candidate),
+        travelLegId: String((request.params as { legId: string }).legId),
+        tripId: String((request.params as { tripId: string }).tripId),
+      });
+    }),
+  );
+
+  api.post("/v1/trips/:tripId/journey/:legId/stops/accept", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = acceptSmartStopRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "A stop candidate is required.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      return trips.acceptSmartStop({
+        actor,
+        candidate: toSmartStopCandidate(parsed.data.candidate),
+        travelLegId: String((request.params as { legId: string }).legId),
+        tripId: String((request.params as { tripId: string }).tripId),
+        ...revisionFields(request),
+      });
     }),
   );
 

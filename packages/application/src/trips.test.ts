@@ -1,4 +1,9 @@
 import { OwnerInvariantError, type User } from "@ambla/domain";
+import {
+  createFixtureAlongRouteAdapter,
+  createFixtureRoutingAdapter,
+  ProviderUnavailableError,
+} from "@ambla/integrations";
 import { describe, expect, it } from "vitest";
 
 import { ForbiddenError } from "./errors.js";
@@ -589,5 +594,206 @@ describe("ideas and inbox", () => {
     const reloaded = await trips.getTrip({ tripId: trip.id, user: ana });
     expect(reloaded.trip.revision).toBe(before.trip.revision);
     expect(reloaded.items.some((item) => item.startTime === "19:30")).toBe(true);
+  });
+});
+
+describe("road journey", () => {
+  it("creates a versioned driving plan with distinct times, a protected anchor, and a replan version", async () => {
+    const workspace = new MemoryTripWorkspace();
+    const clock = { now: () => new Date("2026-08-20T12:00:00.000Z") };
+    const routed = createTripCommands({
+      clock,
+      routes: createFixtureRoutingAdapter({
+        confidence: "ESTIMATED",
+        distanceMeters: 590_000,
+        durationSeconds: 27_000,
+        live: true,
+        source: {
+          isOfficial: true,
+          observedAt: new Date("2026-08-20T12:00:00.000Z"),
+          provider: "GOOGLE_ROUTES",
+          sourceType: "OFFICIAL_PROVIDER",
+        },
+      }),
+      workspace,
+    });
+    const trip = await routed.createPrivateTrip({
+      draft: { defaultCurrency: "BRL", name: "Road south" },
+      user: ana,
+    });
+    const { day } = await routed.createDay({
+      date: "2026-08-20",
+      title: "Drive",
+      tripId: trip.id,
+      user: ana,
+    });
+    const origin = await routed.createItem({
+      dayId: day.id,
+      placeCandidate: {
+        confidence: "TRUSTED_SOURCE",
+        externalId: "ChIJudi",
+        latitude: -18.918,
+        longitude: -48.277,
+        name: "Uberlândia",
+        provider: "GOOGLE",
+        source: {
+          observedAt: new Date("2026-08-20T12:00:00.000Z"),
+          provider: "GOOGLE",
+          sourceType: "OFFICIAL_PROVIDER",
+        },
+      },
+      startTime: "06:00",
+      title: "Uberlândia",
+      tripId: trip.id,
+      type: "PLACE",
+      user: ana,
+    });
+    const pickup = await routed.createItem({
+      dayId: day.id,
+      durationMinutes: 90,
+      flexibility: { place: "FIXED", startTime: "FIXED" },
+      startTime: "13:00",
+      title: "Pick up Ana",
+      tripId: trip.id,
+      type: "CUSTOM",
+      user: ana,
+    });
+    const destination = await routed.createItem({
+      dayId: day.id,
+      placeCandidate: {
+        confidence: "TRUSTED_SOURCE",
+        externalId: "ChIJsp",
+        latitude: -23.55,
+        longitude: -46.63,
+        name: "São Paulo",
+        provider: "GOOGLE",
+        source: {
+          observedAt: new Date("2026-08-20T12:00:00.000Z"),
+          provider: "GOOGLE",
+          sourceType: "OFFICIAL_PROVIDER",
+        },
+      },
+      title: "São Paulo",
+      tripId: trip.id,
+      type: "PLACE",
+      user: ana,
+    });
+    const created = await routed.createRoadJourney({
+      activate: true,
+      destinationItemId: destination.item.id,
+      originItemId: origin.item.id,
+      plannedDeparture: "06:00",
+      profile: { stopPreference: "FEW" },
+      stops: [{ itemId: pickup.item.id, purposes: ["PICKUP"] }],
+      tripId: trip.id,
+      user: ana,
+    });
+    expect(created.state).toBe("ACTIVE");
+    expect(created.profile.stopPreference).toBe("FEW");
+    expect(created.profile.detourTolerance).toBe("MODERATE");
+    expect(created.drivingTimeLabel).toBe("~7h30 driving");
+    expect(created.journeyTimeLabel).toBe("~9h journey");
+    expect(created.arrivalLabel).toBe("Arrive ~15:00");
+    expect(created.anchor?.title).toBe("Pick up Ana");
+    expect(created.anchor?.protected).toBe(true);
+    const replanned = await routed.replanRoadJourney({
+      travelLegId: created.travelLegId,
+      tripId: trip.id,
+      user: ana,
+    });
+    expect(replanned.planVersion).toBe(2);
+    const loaded = await routed.getJourney({ tripId: trip.id, user: ana });
+    expect(loaded.planVersion).toBe(2);
+    expect(loaded.anchor?.title).toBe("Pick up Ana");
+    const failing = createTripCommands({
+      clock,
+      routes: {
+        async compute() {
+          throw new ProviderUnavailableError("Routes", "Live route estimates are unavailable.");
+        },
+      },
+      workspace,
+    });
+    const degraded = await failing.replanRoadJourney({
+      travelLegId: created.travelLegId,
+      tripId: trip.id,
+      user: ana,
+    });
+    expect(degraded.degraded).toBe(true);
+    expect(degraded.planVersion).toBe(2);
+    expect(degraded.drivingTimeLabel).toBe("~7h30 driving");
+    const searching = createTripCommands({
+      clock,
+      places: createFixtureAlongRouteAdapter([
+        {
+          category: "coffee_shop",
+          closed: false,
+          confidence: "TRUSTED_SOURCE",
+          detourMinutes: 4,
+          externalId: "cafe",
+          minutesAhead: 22,
+          name: "Café da Serra",
+          provider: "GOOGLE",
+          source: {
+            isOfficial: true,
+            observedAt: new Date("2026-08-20T12:00:00.000Z"),
+            provider: "GOOGLE",
+            sourceType: "OFFICIAL_PROVIDER",
+          },
+        },
+        {
+          category: "coffee_shop",
+          closed: false,
+          confidence: "TRUSTED_SOURCE",
+          detourMinutes: 3,
+          externalId: "behind",
+          minutesAhead: -10,
+          name: "Behind cafe",
+          provider: "GOOGLE",
+          source: {
+            isOfficial: true,
+            observedAt: new Date("2026-08-20T12:00:00.000Z"),
+            provider: "GOOGLE",
+            sourceType: "OFFICIAL_PROVIDER",
+          },
+        },
+      ]),
+      routes: createFixtureRoutingAdapter({
+        confidence: "ESTIMATED",
+        distanceMeters: 590_000,
+        durationSeconds: 27_000,
+        live: true,
+        source: {
+          isOfficial: true,
+          observedAt: new Date("2026-08-20T12:00:00.000Z"),
+          provider: "GOOGLE_ROUTES",
+          sourceType: "OFFICIAL_PROVIDER",
+        },
+      }),
+      workspace,
+    });
+    const listed = await searching.listSmartStops({
+      needs: ["COFFEE"],
+      travelLegId: created.travelLegId,
+      tripId: trip.id,
+      user: ana,
+    });
+    expect(listed.candidates.map((candidate) => candidate.name)).toEqual(["Café da Serra"]);
+    const before = await searching.getJourney({ tripId: trip.id, user: ana });
+    const preview = await searching.previewSmartStop({
+      candidate: listed.candidates[0]!,
+      travelLegId: created.travelLegId,
+      tripId: trip.id,
+      user: ana,
+    });
+    expect(preview.journey.planVersion).toBe(before.planVersion);
+    const accepted = await searching.acceptSmartStop({
+      candidate: listed.candidates[0]!,
+      travelLegId: created.travelLegId,
+      tripId: trip.id,
+      user: ana,
+    });
+    expect(accepted.planVersion).toBe(before.planVersion + 1);
+    expect(accepted.stops.some((stop) => stop.title === "Café da Serra")).toBe(true);
   });
 });

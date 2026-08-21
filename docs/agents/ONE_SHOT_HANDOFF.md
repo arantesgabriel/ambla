@@ -9,20 +9,21 @@ Este arquivo é um guia operacional de retomada. Ele não substitui os documento
 
 ## Resumo executivo
 
-A missão One-Shot foi preparada, especificada e decomposta em 35 tickets. M0, M1, M2, M3, M4, M5 e M6 estão implementados no branch `feat/mvp-one-shot`.
+A missão One-Shot foi preparada, especificada e decomposta em 35 tickets. M0, M1, M2, M3, M4, M5, M6 e M7 estão implementados no branch `feat/mvp-one-shot`.
 
 Estado real:
 
-- Tickets 01–26 estão `done`. M0–M6 estão fechados.
-- M1 está no commit `cc1893d`. M2 está no commit `a954f2e`. M3 está no commit `f63d1fd`. M4 está no commit `d1a34f6`. M5 está no commit `e57c117`. M6 está neste commit.
+- Tickets 01–29 estão `done`. M0–M7 estão fechados.
+- M1 está no commit `cc1893d`. M2 está no commit `a954f2e`. M3 está no commit `f63d1fd`. M4 está no commit `d1a34f6`. M5 está no commit `e57c117`. M6 está no commit `05fcd67`. M7 está neste commit.
 - Ideas são TripItems `IDEA` sem day. InboxEntry vira candidato revisável; accept cria item/booking; dismiss preserva a origem. SSRF falha fechado.
 - Overview é projeção. Free Time não gera aviso de incompletude. Os cinco destinos principais têm função real.
 - Today é projeção Now/Next/Important Change/Rest of Day. Offline read é cache por usuário, sem fila de mutação. CurrentPositionContext é efêmero.
-- A próxima feature é o ticket 27: Road Journey versionado. M7 está autorizado.
+- Road Journey faz parte da Trip: TravelLeg ≠ RoutePlan, versões append-only, anchors protegidos, SmartStopCandidate ≠ RouteStop.
+- A próxima feature é o ticket 30: segurança e caminhos operacionais LGPD. Não iniciar M8 sem orientação explícita.
 
 ## Estado Git e checkpoints
 
-Antes da criação deste guia, o worktree estava limpo em `58f0dbb`. M0 review findings fecharam em `fb56879`. M1 fechou em `cc1893d`. M2 fechou em `a954f2e`. M3 fechou em `f63d1fd`. M4 fechou em `d1a34f6`. M5 fechou em `e57c117`. M6 fecha neste commit.
+Antes da criação deste guia, o worktree estava limpo em `58f0dbb`. M0 review findings fecharam em `fb56879`. M1 fechou em `cc1893d`. M2 fechou em `a954f2e`. M3 fechou em `f63d1fd`. M4 fechou em `d1a34f6`. M5 fechou em `e57c117`. M6 fechou em `05fcd67`. M7 fecha neste commit.
 
 Commits relevantes, em ordem:
 
@@ -361,7 +362,37 @@ Residual não bloqueante:
 
 ## M6 fechado
 
-Tickets 24–26 estão `done`. A ready frontier aponta para o ticket 27.
+Tickets 24–26 estão `done`.
+
+## M7 fechado
+
+Tickets 27–29 estão `done`. A ready frontier aponta para o ticket 30.
+
+Um viajante consegue:
+
+```text
+criar e ativar uma Road Journey
+→ ver driving time, journey time e arrival distintos
+→ ver âncora protegida
+→ ajustar preferências de parada
+→ replanear numa nova versão sem apagar a anterior
+→ continuar se Routes falhar
+→ ver Smart Stops à frente, não apenas nearby
+→ preview de impacto sem mutar o plano
+→ aceitar um candidato → RouteStop + RoutePlan novo
+```
+
+TravelLeg ≠ RoutePlan. SmartStopCandidate ≠ RouteStop. Sem turn-by-turn. Completion de parada permanece explícita. Versões anteriores do plano ficam gravadas.
+
+Residual não bloqueante:
+
+- Hydration warning em `/trips/new` quando sessionStorage já tem rascunho.
+- Service worker cobre o shell; o snapshot autenticado vive em localStorage, não no SW.
+- Distância ao próximo stop só aparece com precisão/freshness úteis; atraso urbano proativo continua fora de V1.
+- O shell renderiza antes de `/v1/me`. Leituras de cache crítico esperam a identidade da sessão para não vazar snapshot entre usuários.
+- Undo de Smart Stop usa versões anteriores do RoutePlan; ADD_ROUTE_STOP genérico em ChangeSet de Ambla ainda não aplica paradas.
+
+## Escopo que ainda falta: M8
 
 Um viajante consegue:
 
@@ -428,7 +459,7 @@ Residual não bloqueante:
 - 25 — Leitura offline crítica e honesta.
 - 26 — CurrentPositionContext efêmero em foreground e replanning de atraso.
 
-### M7 — Road Journey e Smart Stops
+### M7 — Road Journey e Smart Stops — feito
 
 - 27 — Road Journey versionado, RoutePlan, anchors e low-attention UI.
 - 28 — Search Along Route, descoberta/ranking/explicação de Smart Stops.
@@ -455,23 +486,23 @@ M0 closed
 → M4 closed
 → M5 closed
 → M6 closed
-→ 27 Road Journey shell/RoutePlan
-→ 28 Smart Stop discovery
-→ 29 Smart Stop accept/replan
+→ M7 closed
+→ wait for human go-ahead on M8
+→ 30 security/LGPD
 → recalculate frontier
 ```
 
-O ticket 27 é o próximo blockers-first. M7 está autorizado.
+O ticket 30 é o próximo blockers-first. Não começar M8 até haver autorização explícita.
 
-Para o ticket 27, releia integralmente:
+Para o ticket 30, releia integralmente:
 
 1. `CONTEXT.md`;
-2. `PRODUCT.md`, `DOMAIN.md`, `ARCHITECTURE.md`, `DESIGN.md` e `IMPLEMENTATION.md`;
-3. canônicos detalhados vinculados, especialmente Road Journey, RoutePlan, anchors e low-attention JourneyShell;
-4. ticket 27 e blockers;
+2. `PRODUCT.md`, `DOMAIN.md`, `ARCHITECTURE.md`, `DESIGN.md`, `NFR.md` e `IMPLEMENTATION.md`;
+3. canônicos detalhados de segurança, privacidade e LGPD;
+4. ticket 30 e blockers;
 5. schema/config/API/Web existentes e testes próximos.
 
-Use TDD. Road Journey faz parte da Trip. Sem turn-by-turn. SmartStopCandidate ≠ RouteStop.
+Use TDD. Authorization is server-side. Do not log tokens, share codes, precise location, or private prompts.
 
 ## Comandos de retomada
 
@@ -537,8 +568,9 @@ branch feat/mvp-one-shot.
 Leia integralmente AGENTS.md, CONTEXT.md e
 docs/agents/ONE_SHOT_HANDOFF.md. Não confunda gates verdes com ticket Done.
 
-M0–M6 (tickets 01–26) estão done. Confirme o worktree e só então avance.
-A ready frontier é o ticket 27 (Road Journey/RoutePlan). M7 está autorizado.
+M0–M7 (tickets 01–29) estão done. Confirme o worktree e só então avance.
+A ready frontier é o ticket 30 (segurança/LGPD). Não comece M8 sem
+autorização explícita.
 
 LLM nunca escreve direto na
 persistência. Preserve provider fact ≠ domain truth, TripProposal ≠ Trip

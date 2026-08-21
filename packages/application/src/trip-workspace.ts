@@ -9,6 +9,9 @@ import type {
   ParticipantItemPriority,
   ParticipantTripProfile,
   Place,
+  RoadJourneyProfile,
+  RoutePlan,
+  RouteStop,
   TravelConstraint,
   TravelLeg,
   Trip,
@@ -44,6 +47,9 @@ export interface TripMutation {
   readonly places?: readonly Place[];
   readonly priorities?: readonly ParticipantItemPriority[];
   readonly proposals?: readonly AmblaProposal[];
+  readonly roadJourneyProfiles?: readonly RoadJourneyProfile[];
+  readonly routePlans?: readonly RoutePlan[];
+  readonly routeStops?: readonly RouteStop[];
   readonly shareLinks?: readonly TripShareLink[];
   readonly travelLegs?: readonly TravelLeg[];
   readonly trip: Trip;
@@ -90,6 +96,9 @@ export interface TripWorkspace {
   listParticipants(tripId: string): Promise<TripParticipant[]>;
   listPriorities(tripId: string): Promise<ParticipantItemPriority[]>;
   listProposals(tripId: string): Promise<AmblaProposal[]>;
+  listRoadJourneyProfiles(tripId: string): Promise<RoadJourneyProfile[]>;
+  listRoutePlans(tripId: string): Promise<RoutePlan[]>;
+  listRouteStops(tripId: string): Promise<RouteStop[]>;
   listShareLinks(tripId: string): Promise<TripShareLink[]>;
   listTravelLegs(tripId: string): Promise<TravelLeg[]>;
   listTripsForGuest(guestIdentityId: string): Promise<Trip[]>;

@@ -10,7 +10,20 @@ export const PLACES_DETAILS_FIELD_MASK =
   "id,displayName,formattedAddress,location,primaryType,timeZone";
 
 export interface PlaceSearchProvider {
+  searchAlongRoute?(query: AlongRouteQuery): Promise<AlongRouteCandidate[]>;
   searchText(query: string): Promise<PlaceCandidate[]>;
+}
+
+export interface AlongRouteQuery {
+  readonly categories: readonly string[];
+  readonly destination: { latitude: number; longitude: number };
+  readonly origin: { latitude: number; longitude: number };
+}
+
+export interface AlongRouteCandidate extends PlaceCandidate {
+  readonly closed?: boolean;
+  readonly detourMinutes: number;
+  readonly minutesAhead: number;
 }
 
 export interface PlaceDetailsProvider {
@@ -110,6 +123,20 @@ export function createFixturePlacesAdapter(
     async searchText(query) {
       const needle = query.trim().toLowerCase();
       return candidates.filter((candidate) => candidate.name.toLowerCase().includes(needle));
+    },
+    async searchAlongRoute() {
+      return [];
+    },
+  };
+}
+
+export function createFixtureAlongRouteAdapter(
+  candidates: AlongRouteCandidate[],
+): PlaceSearchProvider & PlaceDetailsProvider {
+  return {
+    ...createFixturePlacesAdapter(candidates),
+    async searchAlongRoute() {
+      return candidates;
     },
   };
 }

@@ -6,7 +6,7 @@ import { userEvent } from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { FocusShell, GlobalShell, TodayShell, TripShell } from "@ambla/ui";
+import { FocusShell, GlobalShell, JourneyShell, TodayShell, TripShell } from "@ambla/ui";
 
 async function expectNoAccessibilityViolations(container: HTMLElement): Promise<void> {
   const results = await axe(container, {
@@ -80,6 +80,19 @@ describe("application shell contracts", () => {
     );
 
     expect(screen.getByText("Today")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Plan" })).toHaveAttribute("href", "/trips/trip-1");
+    expect(screen.queryByRole("link", { name: "Ambla" })).not.toBeInTheDocument();
+    await expectNoAccessibilityViolations(container);
+  });
+
+  it("uses JourneyShell as a low-attention operational mode without Ambla navigation", async () => {
+    const { container } = render(
+      <JourneyShell tripHref="/trips/trip-1" tripName="Road south">
+        <h1>Pick up Ana</h1>
+      </JourneyShell>,
+    );
+
+    expect(screen.getByText("Journey")).toBeVisible();
     expect(screen.getByRole("link", { name: "Plan" })).toHaveAttribute("href", "/trips/trip-1");
     expect(screen.queryByRole("link", { name: "Ambla" })).not.toBeInTheDocument();
     await expectNoAccessibilityViolations(container);

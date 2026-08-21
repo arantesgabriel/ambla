@@ -1,6 +1,6 @@
 # 27 — Run a versioned Road Journey with profile, anchors, and low-attention UI
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ Active Journey security/privacy review, offline-ready essentials, provider failu
 
 ## Acceptance criteria
 
-- [ ] Traveler configures stop/detour/night/interesting-stop preferences with safe defaults.
-- [ ] Journey shows distinct driving/journey/arrival values and protected anchor.
-- [ ] Replan creates a new RoutePlan version without overwriting previous.
-- [ ] Routes failure leaves current route essentials readable.
+- [x] Traveler configures stop/detour/night/interesting-stop preferences with safe defaults.
+- [x] Journey shows distinct driving/journey/arrival values and protected anchor.
+- [x] Replan creates a new RoutePlan version without overwriting previous.
+- [x] Routes failure leaves current route essentials readable.
 
 ## Tests
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-20 — TravelLeg remains intention; RoutePlan versions are append-only. Anchors are constrained RouteStops, not a separate entity. JourneyShell is low-attention: next stop and timing before optional map. Playwright `e2e/journey.spec.ts`.
 

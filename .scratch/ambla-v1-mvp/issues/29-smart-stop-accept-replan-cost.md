@@ -1,6 +1,6 @@
 # 29 — Accept a Smart Stop through impact preview and coherent replanning
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ Atomic apply after provider response, idempotency, privacy, provider degradation
 
 ## Acceptance criteria
 
-- [ ] Preview leaves official RoutePlan unchanged.
-- [ ] Approved candidate creates one RouteStop and new version while anchors remain valid.
-- [ ] Stale/concurrent/route-failure path creates no partial stop.
-- [ ] Cost unavailable/indicative states remain honest; passing nearby never completes stop.
+- [x] Preview leaves official RoutePlan unchanged.
+- [x] Approved candidate creates one RouteStop and new version while anchors remain valid.
+- [x] Stale/concurrent/route-failure path creates no partial stop.
+- [x] Cost unavailable/indicative states remain honest; passing nearby never completes stop.
 
 ## Tests
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-20 — Preview is a read of impact only. Accept copies stops onto a new RoutePlan version; route failure returns the current plan with no partial stop. Completion stays explicit. Previous plan versions remain for history.
 
