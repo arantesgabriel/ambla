@@ -1,6 +1,6 @@
 # 06 — Plan TripItems and explicit Free Time with a complete manual editor
 
-**Status:** done
+**Status:** reopened
 
 ## Milestone
 
@@ -43,7 +43,7 @@ Optimistic command boundary prepared, accessible forms preserve input on errors,
 ## Acceptance criteria
 
 - [x] Traveler creates partially scheduled items and explicit Free Time, refreshes, and sees them unchanged.
-- [x] Traveler edits date/start/end/duration/order/day and can send an item to Ideas.
+- [ ] Traveler edits date/start/end/duration/order/day and can send an item to Ideas.
 - [x] Keyboard user reorders without drag.
 - [x] Skipped item remains history while deleted item is absent from active plan.
 
@@ -66,4 +66,3 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 ## Comments
 
 Implemented 2026-08-20. All V1 item types including FREE_TIME. Skip keeps history; delete sets deletedAt. Move up/down is keyboard-only. If-Match prepares optimistic concurrency for later TripRevision work.
-

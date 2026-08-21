@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, ChangeDiff, TextField, TodayShell, TodayView } from "@ambla/ui";
-import type { TodayContract } from "@ambla/contracts";
+import type { TodayContract, TripDetail } from "@ambla/contracts";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
@@ -35,10 +35,11 @@ export default function TripTodayPage() {
   useEffect(() => {
     setItineraryHref(readItineraryHref(tripId));
     setShowPrompt(sessionStorage.getItem(promptKey(tripId)) !== "dismissed");
-    void requestJson<TodayContract>(`/v1/trips/${tripId}/today`).then((result) => {
-      if (result.ok) {
-        setToday(result.data);
-      }
+    void Promise.all([
+      requestJson<TodayContract>(`/v1/trips/${tripId}/today`),
+      requestJson<TripDetail>(`/v1/trips/${tripId}`),
+    ]).then(([result]) => {
+      if (result.ok) setToday(result.data);
     });
   }, [tripId]);
 

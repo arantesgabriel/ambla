@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
-import { loadOfflineIdentity } from "../lib/api";
+import { loadOfflineIdentity, TRIP_CONFLICT_DETAIL } from "../lib/api";
 import {
   bindBrowserOfflineStorage,
   OFFLINE_MUTATION_DETAIL,
@@ -12,6 +12,7 @@ import styles from "./offline.module.css";
 
 export function OfflineRoot({ children }: { children: ReactNode }) {
   const [message, setMessage] = useState<string | undefined>();
+  const [tripConflict, setTripConflict] = useState(false);
 
   useEffect(() => {
     bindBrowserOfflineStorage();
@@ -44,11 +45,19 @@ export function OfflineRoot({ children }: { children: ReactNode }) {
     }
 
     function showMutation() {
+      setTripConflict(false);
       setMessage(OFFLINE_MUTATION_DETAIL);
+    }
+
+    function showTripConflict(event: Event) {
+      const detail = (event as CustomEvent<{ message?: string }>).detail;
+      setTripConflict(true);
+      setMessage(detail?.message ?? TRIP_CONFLICT_DETAIL);
     }
 
     window.addEventListener("ambla:offline-read", showOffline);
     window.addEventListener("ambla:offline-mutation", showMutation);
+    window.addEventListener("ambla:trip-conflict", showTripConflict);
     window.addEventListener("offline", showOffline);
     window.addEventListener("online", hideIfOnline);
     if (!navigator.onLine) {
@@ -57,6 +66,7 @@ export function OfflineRoot({ children }: { children: ReactNode }) {
     return () => {
       window.removeEventListener("ambla:offline-read", showOffline);
       window.removeEventListener("ambla:offline-mutation", showMutation);
+      window.removeEventListener("ambla:trip-conflict", showTripConflict);
       window.removeEventListener("offline", showOffline);
       window.removeEventListener("online", hideIfOnline);
     };
@@ -65,9 +75,14 @@ export function OfflineRoot({ children }: { children: ReactNode }) {
   return (
     <>
       {message ? (
-        <p className={styles.banner} role="status">
-          {message}
-        </p>
+        <div className={styles.banner} role={tripConflict ? "alert" : "status"}>
+          <span>{message}</span>
+          {tripConflict ? (
+            <button onClick={() => window.location.reload()} type="button">
+              Review latest trip
+            </button>
+          ) : null}
+        </div>
       ) : null}
       {children}
     </>

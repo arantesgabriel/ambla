@@ -42,8 +42,17 @@ export interface PrivacyUserStore extends UserRepository {
   saveProfile(user: User): Promise<User>;
 }
 
+export type PrimaryDataPurgeOutcome =
+  | { readonly kind: "already-completed" }
+  | { readonly kind: "not-due" }
+  | { readonly kind: "purged"; readonly user: User };
+
 export function createPrivacyCommands(options: {
   clock?: Clock;
+  completePrimaryDataPurge?: (
+    request: PrivacyRequest,
+    now: Date,
+  ) => Promise<PrimaryDataPurgeOutcome>;
   listTrips: (userId: string) => Promise<readonly PersonalDataExportTrip[]>;
   requests: PrivacyRequestRepository;
   revokeSessions?: (authUserId: string) => Promise<void>;
@@ -129,6 +138,13 @@ export function createPrivacyCommands(options: {
       const due = await options.requests.listDueDeletions(now);
       const purged: User[] = [];
       for (const request of due) {
+        if (options.completePrimaryDataPurge) {
+          const outcome = await options.completePrimaryDataPurge(request, now);
+          if (outcome.kind === "purged") {
+            purged.push(outcome.user);
+          }
+          continue;
+        }
         const user = await options.users.findById(request.userId);
         if (!user || user.purgedAt) {
           await options.requests.save(completePrivacyRequest(request, now));

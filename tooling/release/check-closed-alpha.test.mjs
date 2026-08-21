@@ -3,13 +3,13 @@ import test from "node:test";
 
 import { assertClosedAlphaAudit } from "./check-closed-alpha.mjs";
 
-test("Closed Alpha audit maps eight seams, evals, and pending human checkpoints without calling production ready", async () => {
+test("Closed Alpha audit reports accepted implementation blockers instead of declaring completion", async () => {
   const { problems, readiness } = await assertClosedAlphaAudit();
-  assert.deepEqual(problems, []);
+  assert.ok(problems.some((problem) => problem.includes("implementation remediation")));
   assert.equal(readiness.eightSeamsPresent, true);
   assert.equal(readiness.evalSuitePresent, true);
-  assert.equal(readiness.blockingP1, false);
-  assert.equal(readiness.implementationComplete, true);
+  assert.equal(readiness.blockingP1, true);
+  assert.equal(readiness.implementationComplete, false);
   assert.equal(readiness.externalProvisioningComplete, false);
   assert.equal(readiness.productionReady, false);
   assert.equal(readiness.restoreDrillCompleted, false);

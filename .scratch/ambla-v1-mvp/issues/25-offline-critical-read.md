@@ -67,3 +67,10 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 
 2026-08-20 — PWA manifest + shell service worker (never caches `/v1`). Critical GET snapshots are per-user in localStorage, expire in 7 days, and clear on account change. Cache reads wait for `/v1/me` so a later user cannot inherit another traveler's snapshot. Mutations fail closed with an online-required message. Playwright `e2e/offline.spec.ts`.
 
+2026-08-21 — Reopened by implementation audit. When identity lookup itself is offline, the previous
+local identity remains selected and its private snapshots can still be served. SI-06 requires a
+positive current-session identity before private offline reads.
+
+2026-08-21 — SI-06 complete. Private snapshots require an identity confirmed in the current browser
+tab; logout clears snapshots and service-worker state before the network call. Playwright passed
+the same-user, account-change and logout-then-offline cases (3/3; full browser matrix 27/27).

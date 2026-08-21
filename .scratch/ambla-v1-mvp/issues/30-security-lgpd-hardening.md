@@ -67,3 +67,12 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 
 2026-08-21 — CSRF Origin allowlist on cookie-authenticated unsafe requests; HSTS/CSP/nosniff/Referrer-Policy/Permissions-Policy on API and Next; configurable public 60/min/IP and authenticated 300/min/user with `Retry-After`; join/share baseline 30/10min. Privacy inventory, `GET /v1/me/export`, `PATCH /v1/me`, `POST /v1/me/deletion-requests` with 30-day purge. Outsider 403 suite covers trip objects. Residual: some mutation routes still validate the body before trip access (400 instead of 403) when the payload is empty — not a privilege escalation. CAPTCHA remains out of scope.
 
+2026-08-21 — Reopened by implementation audit. Missing Origin failed open, arbitrary cookies selected
+the authenticated limiter, Inbox remained vulnerable to DNS rebinding, and `completeDuePurges` was
+not scheduled nor complete for the primary-data inventory. SI-03 through SI-08 are active.
+
+2026-08-21 — SI-03 through SI-08 complete. Production-cookie CSRF is fail-closed; a cheap pre-auth
+IP guard bounds session lookups before the separate verified-actor budget; Inbox fetching pins a
+validated public address at each redirect hop. The worker schedules idempotent purges every minute.
+PostgreSQL 18 proves solo deletion, collaborative preservation/anonymization, auth/session cleanup,
+participant dissociation and repeated execution; Playwright proves offline account isolation.

@@ -1,6 +1,6 @@
 # 35 — Pass the final AMBLA Closed Alpha release audit
 
-**Status:** done
+**Status:** blocked
 
 ## Milestone
 
@@ -42,9 +42,9 @@ All PR/Main/production gates; no P1/high-risk blocker; external checkpoints expl
 
 ## Acceptance criteria
 
-- [x] Clean checkout passes lint/typecheck/unit/integration/build/scans/migration reconstruction.
-- [x] Eight release seams and required negative/degradation/eval suites pass.
-- [x] Final audit has no blocking Domain/architecture/security/privacy/accessibility/data-loss finding.
+- [ ] Clean checkout passes lint/typecheck/unit/integration/build/scans/migration reconstruction.
+- [ ] Eight release seams and required negative/degradation/eval suites pass.
+- [ ] Final audit has no blocking Domain/architecture/security/privacy/accessibility/data-loss finding.
 - [x] Evidence lists human-only provisioning, device dogfood, provider policy, and restore drill still pending without calling production ready.
 
 ## Tests
@@ -67,3 +67,6 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 
 2026-08-21 — Implementation of M0–M8 is complete in-repo. `docs/ops/Closed_Alpha_Evidence.md` maps the eight journeys to Playwright seams, evals, degradation/privacy/offline suites, and backup rehearsal. `pnpm check:closed-alpha` fails if the evidence claims production ready or checks off the restore drill. Human provisioning, device dogfood, provider-policy verification, and the real restore drill remain pending. No in-repo P1.
 
+2026-08-21 — Superseded by `docs/qa/Implementation_Audit_2026-08-21.md`. The release suites mock
+AMBLA's own API, the release checker verifies file presence/text, and multiple P1 findings remain.
+This ticket is blocked by every open row in `docs/qa/Remediation_Tracker.md`.

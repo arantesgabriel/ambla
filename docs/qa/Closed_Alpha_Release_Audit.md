@@ -1,6 +1,8 @@
 # Closed Alpha release audit
 
-Implementation audit for tickets 01–35. External provisioning is tracked in `docs/ops/Closed_Alpha_Evidence.md` and remains **not production ready**.
+Historical implementation self-assessment for tickets 01–35. It is superseded by
+`docs/qa/Implementation_Audit_2026-08-21.md` and `docs/qa/Remediation_Tracker.md`; the checked items
+below are not current release evidence. External provisioning remains **not production ready**.
 
 ## Domain
 
@@ -51,4 +53,4 @@ Implementation audit for tickets 01–35. External provisioning is tracked in `d
 - [x] VIEW / PARTICIPATE / EDIT matrix
 - [x] Outsider and cross-Trip requests fail closed
 
-No in-repo P1 remains. Residual items in `docs/ops/Known_Issues.md` are non-blocking.
+In-repo P1 remediation is active. See `docs/qa/Remediation_Tracker.md`.

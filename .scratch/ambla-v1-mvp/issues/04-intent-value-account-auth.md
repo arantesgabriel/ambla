@@ -1,6 +1,6 @@
 # 04 — Let a traveler reach Trip value before passwordless account persistence
 
-**Status:** done
+**Status:** reopened
 
 ## Milestone
 
@@ -43,7 +43,7 @@ Single-use ~15-minute hashed token, anti-enumeration, Secure HttpOnly SameSite=L
 ## Acceptance criteria
 
 - [x] A visitor structures a draft before authentication and is prompted only when saving.
-- [x] Google and Magic Link paths establish the same AMBLA User seam.
+- [ ] Google and Magic Link paths establish the same AMBLA User seam.
 - [x] Magic Link reuse/expiry and unknown-email enumeration attempts fail safely.
 - [x] No password endpoint or UI exists.
 
@@ -66,4 +66,3 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 ## Comments
 
 Implemented 2026-08-20. Pre-auth draft lives in sessionStorage. Better Auth exposes Google (when both credentials exist) and hashed Magic Link only. Sessions are HttpOnly/SameSite=Lax with 30-day idle and 90-day absolute checks. Production Google OAuth and transactional email remain a human checkpoint; development uses the mailbox fixture.
-

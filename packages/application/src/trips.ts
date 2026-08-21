@@ -888,6 +888,7 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
 
     async captureInbox(input: {
       actor?: Actor;
+      expectedRevision?: number;
       text?: string;
       tripId: string;
       url?: string;
@@ -928,8 +929,10 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
           clock.now(),
         );
       }
-      await workspace.saveInboxEntry(recognized);
-      return recognized;
+      return mutate(access, "Captured an Inbox entry", async () => ({
+        payload: { inboxEntries: [recognized] },
+        result: recognized,
+      }));
     },
 
     async listInbox(input: { actor?: Actor; tripId: string; user?: User }) {
@@ -941,6 +944,7 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
       actor?: Actor;
       bookingType?: InboxCandidate["bookingType"];
       entryId: string;
+      expectedRevision?: number;
       itemType?: InboxCandidate["itemType"];
       kind?: InboxCandidate["kind"];
       notes?: string;
@@ -970,11 +974,19 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         },
         clock.now(),
       );
-      await workspace.saveInboxEntry(updated);
-      return updated;
+      return mutate(access, "Updated an Inbox candidate", async () => ({
+        payload: { inboxEntries: [updated] },
+        result: updated,
+      }));
     },
 
-    async dismissInbox(input: { actor?: Actor; entryId: string; tripId: string; user?: User }) {
+    async dismissInbox(input: {
+      actor?: Actor;
+      entryId: string;
+      expectedRevision?: number;
+      tripId: string;
+      user?: User;
+    }) {
       const access = await requireAccess({ ...input, action: "contributeInbox" });
       const entry = await workspace.findInboxEntry(access.trip.id, input.entryId);
       if (!entry) {
@@ -987,8 +999,10 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         throw new ForbiddenError();
       }
       const dismissed = dismissInboxEntry(entry, clock.now());
-      await workspace.saveInboxEntry(dismissed);
-      return dismissed;
+      return mutate(access, "Dismissed an Inbox entry", async () => ({
+        payload: { inboxEntries: [dismissed] },
+        result: dismissed,
+      }));
     },
 
     async acceptInbox(input: {
@@ -2350,6 +2364,7 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
 
     async setPriority(input: {
       actor?: Actor;
+      expectedRevision?: number;
       itemId: string;
       level: ItemPriorityLevel;
       tripId: string;

@@ -1,6 +1,6 @@
 # 31 — Keep the core Trip usable under provider failure and hard budgets
 
-**Status:** done
+**Status:** reopened
 
 ## Milestone
 
@@ -43,8 +43,8 @@ Alerts at thresholds, no visible credits, safe telemetry, providers excluded fro
 ## Acceptance criteria
 
 - [x] Budget fixtures trigger correct alert/review/degrade/block actions.
-- [x] Each OpenRouter/Places/Routes/Maps/location/Weather/fuel/FX/connectivity failure preserves documented fallback.
-- [x] Noncompliant AI endpoint is never selected.
+- [ ] Each OpenRouter/Places/Routes/Maps/location/Weather/fuel/FX/connectivity failure preserves documented fallback.
+- [ ] Noncompliant AI endpoint is never selected.
 - [x] Kill switches preserve manual core, Timeline, and collaboration refresh.
 
 ## Tests
@@ -66,4 +66,3 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 ## Comments
 
 2026-08-21 — Monthly provider spend is attributed per deployment environment with 70/85/95/100 actions (internal log, never visible credits). Kill switches for complex Ambla, Smart Stop deep enrichment, Weather, and fuel default off and leave Timeline/collaboration/manual Trip usable. OpenRouter rejects a non-allowlisted provider even if the gateway returns one. Adapters use bounded retry for idempotent queries, honor Retry-After, and fail fast through an in-process circuit. Weather is omitted; fuel shows Price unavailable; Places/Routes/Maps/Ambla/location/FX/offline fallbacks remain. Residual: live Google/OpenRouter smoke and production billing-account budgets stay human checkpoints; estimated cost is operational attribution, not an invoice.
-

@@ -1,6 +1,8 @@
 # Closed Alpha evidence index
 
-This file distinguishes **implementation complete** from **external provisioning complete**. AMBLA V1 code, tests, runbooks, and CI gates in this repository are implementation complete. The product is **not production ready** until the human checkpoints below are evidenced outside the repository.
+This file distinguishes **implementation remediation** from **external provisioning**. The
+2026-08-21 audit superseded the prior implementation-complete claim; open work is tracked in
+`docs/qa/Remediation_Tracker.md`. The product is **not production ready**.
 
 Do not treat green local CI as launch authorization.
 
@@ -47,7 +49,9 @@ pnpm scan:dependencies   # registry; CI only in GitHub Actions
 
 ## Audit snapshot (implementation)
 
-Covered in `docs/qa/Closed_Alpha_Release_Audit.md`. Domain distinctions, architecture boundaries, authorization, privacy redaction, realtime invalidation-only payloads, offline read-without-mutation, and Journey/Smart Stop separation are enforced by existing automated tests. No blocking Domain, architecture, security, privacy, accessibility, or data-loss finding is open in-repo (`docs/ops/Known_Issues.md`).
+The earlier self-assessment in `docs/qa/Closed_Alpha_Release_Audit.md` is superseded by
+`docs/qa/Implementation_Audit_2026-08-21.md`. Domain and architecture foundations remain useful,
+but security, privacy, integrity and journey evidence blockers are open in-repo.
 
 ## HUMAN CHECKPOINT — still pending
 
@@ -66,10 +70,10 @@ These require human accounts, devices, billing, DNS, or an authorized restore en
 
 ## Operator launch instruction
 
-1. Keep treating this branch as implementation-complete, **not production ready**.
-2. Provision the checkpoints above. Do not fabricate credentials in git.
-3. Run `pnpm verify` and GitHub Actions on `main`.
-4. Deploy staging via `docs/ops/Railway_Deploy.md`, then `node tooling/release/post-deploy-smoke.mjs`.
-5. Complete `docs/ops/Backup_Restore.md` human checklist and the first restore drill.
+1. Complete every implementation item in `docs/qa/Remediation_Tracker.md`.
+2. Run the truthful full-stack gates and GitHub Actions on `main`.
+3. Only then provision the human checkpoints above; do not fabricate credentials in git.
+4. Deploy staging via `docs/ops/Railway_Deploy.md`, then run an authenticated post-deploy smoke.
+5. Complete `docs/ops/Backup_Restore.md` and the first restore drill.
 6. Record device dogfood in `docs/qa/Dogfood.md`.
-7. Only then re-evaluate the NFR Closed Alpha production gate.
+7. Re-evaluate the NFR Closed Alpha production gate.

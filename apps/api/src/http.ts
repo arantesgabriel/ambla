@@ -14,6 +14,13 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { AuthRuntime } from "./auth.js";
 
+export class PreconditionRequiredError extends Error {
+  public constructor() {
+    super("Send the current Trip revision in If-Match before changing existing state.");
+    this.name = "PreconditionRequiredError";
+  }
+}
+
 export async function requireCurrentUser(runtime: AuthRuntime, request: FastifyRequest) {
   const current = await runtime.currentUser(request);
   if (!current.ok) {
@@ -74,9 +81,19 @@ export function expectedRevision(request: FastifyRequest): number | undefined {
   if (typeof header !== "string" || header.trim().length === 0) {
     return undefined;
   }
-  const value = header.replaceAll('"', "");
-  const revision = Number.parseInt(value, 10);
-  return Number.isInteger(revision) ? revision : undefined;
+  const match = /^(?:"(0|[1-9]\d*)"|(0|[1-9]\d*))$/.exec(header.trim());
+  if (!match) {
+    throw new DomainError("If-Match must contain one complete non-negative Trip revision.");
+  }
+  return Number(match[1] ?? match[2]);
+}
+
+export function requiredExpectedRevision(request: FastifyRequest): number {
+  const revision = expectedRevision(request);
+  if (revision === undefined) {
+    throw new PreconditionRequiredError();
+  }
+  return revision;
 }
 
 export function idempotencyKey(request: FastifyRequest): string | undefined {
@@ -85,6 +102,16 @@ export function idempotencyKey(request: FastifyRequest): string | undefined {
 }
 
 export function sendApplicationError(reply: FastifyReply, error: unknown): FastifyReply {
+  if (error instanceof PreconditionRequiredError) {
+    return reply.status(428).send(
+      problemDetails({
+        detail: error.message,
+        status: 428,
+        title: "Precondition Required",
+        type: "https://ambla.app/problems/precondition-required",
+      }),
+    );
+  }
   if (error instanceof UnauthenticatedError) {
     return reply.status(401).send(
       problemDetails({

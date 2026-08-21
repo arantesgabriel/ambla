@@ -1,3 +1,5 @@
+import type { RateLimitDecision, RateLimiter } from "@ambla/application";
+
 const UNSAFE_METHODS = new Set(["DELETE", "PATCH", "POST", "PUT"]);
 const RATE_LIMIT_EXEMPT_PATHS = new Set(["/health/live", "/health/ready"]);
 
@@ -10,11 +12,42 @@ export const SECURITY_HEADERS = {
   "x-frame-options": "DENY",
 } as const;
 
+export type CredentialValidationRateLimiter = RateLimiter;
+
+export function createCredentialValidationRateLimiter(options: {
+  limit: number;
+  windowMs: number;
+}): CredentialValidationRateLimiter {
+  const hits = new Map<string, { count: number; windowStart: number }>();
+
+  return {
+    take(key): RateLimitDecision {
+      const now = Date.now();
+      const current = hits.get(key);
+      if (!current || now - current.windowStart >= options.windowMs) {
+        hits.set(key, { count: 1, windowStart: now });
+        return { allowed: true, retryAfterSeconds: 0 };
+      }
+      if (current.count >= options.limit) {
+        return {
+          allowed: false,
+          retryAfterSeconds: Math.max(
+            1,
+            Math.ceil((current.windowStart + options.windowMs - now) / 1000),
+          ),
+        };
+      }
+      current.count += 1;
+      return { allowed: true, retryAfterSeconds: 0 };
+    },
+  };
+}
+
 export function cookieHasAmblaSession(cookie: string | undefined): boolean {
   if (!cookie) {
     return false;
   }
-  return /(?:^|;\s*)ambla\.(?:session_token|guest_session)=/.test(cookie);
+  return /(?:^|;\s*)(?:__Secure-)?ambla\.(?:session_token|guest_session)=/.test(cookie);
 }
 
 export function requestOrigin(headers: {
@@ -49,7 +82,7 @@ export function isCsrfBlocked(input: {
     return false;
   }
   if (!input.origin) {
-    return false;
+    return true;
   }
   return !input.allowlist.includes(input.origin);
 }

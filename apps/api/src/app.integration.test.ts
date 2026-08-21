@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AUTHENTICATED_API_LIMIT } from "@ambla/application";
 
-import { buildApi, type ReadinessProbe } from "./app.js";
+import { CREDENTIAL_VALIDATION_IP_LIMIT, buildApi, type ReadinessProbe } from "./app.js";
+import { createCredentialValidationRateLimiter } from "./security.js";
 
 const openApis = [] as ReturnType<typeof buildApi>[];
 
@@ -171,6 +173,32 @@ describe("API health boundary", () => {
     expect(allowed.statusCode).toBe(404);
   });
 
+  it("fails closed when a cookie-authenticated unsafe request has no Origin or Referer", async () => {
+    const api = buildWithProbe({ check: vi.fn(async () => undefined) });
+
+    const blocked = await api.inject({
+      headers: { cookie: "ambla.session_token=opaque" },
+      method: "POST",
+      url: "/",
+    });
+
+    expect(blocked.statusCode).toBe(403);
+    expect(blocked.json().type).toBe("https://ambla.app/problems/csrf");
+  });
+
+  it("applies CSRF protection to Better Auth's production __Secure cookie", async () => {
+    const api = buildWithProbe({ check: vi.fn(async () => undefined) });
+
+    const blocked = await api.inject({
+      headers: { cookie: "__Secure-ambla.session_token=opaque" },
+      method: "POST",
+      url: "/",
+    });
+
+    expect(blocked.statusCode).toBe(403);
+    expect(blocked.json().type).toBe("https://ambla.app/problems/csrf");
+  });
+
   it("returns 429 with retry-after when the public API budget is exhausted", async () => {
     const { createFixedWindowRateLimiter } = await import("@ambla/application");
     const api = buildApi({
@@ -190,6 +218,167 @@ describe("API health boundary", () => {
     expect(limited.headers["retry-after"]).toBeDefined();
     expect(limited.json().type).toBe("https://ambla.app/problems/rate-limited");
     expect(live.statusCode).toBe(200);
+  });
+
+  it("does not let arbitrary cookies obtain or rotate authenticated rate-limit budgets", async () => {
+    const { createFixedWindowRateLimiter } = await import("@ambla/application");
+    const api = buildApi({
+      authenticatedRateLimiter: createFixedWindowRateLimiter({ limit: 10, windowMs: 60_000 }),
+      corsOrigins: ["https://allowed.example"],
+      logger: false,
+      publicRateLimiter: createFixedWindowRateLimiter({ limit: 1, windowMs: 60_000 }),
+      readiness: { check: async () => undefined },
+    });
+    openApis.push(api);
+
+    const first = await api.inject({
+      headers: { cookie: "attacker-controlled=one" },
+      method: "GET",
+      remoteAddress: "203.0.113.20",
+      url: "/",
+    });
+    const rotated = await api.inject({
+      headers: { cookie: "attacker-controlled=two" },
+      method: "GET",
+      remoteAddress: "203.0.113.20",
+      url: "/",
+    });
+
+    expect(first.statusCode).toBe(200);
+    expect(rotated.statusCode).toBe(429);
+  });
+
+  it("keys authenticated budgets by a validated user identity instead of IP or cookie", async () => {
+    const { createFixedWindowRateLimiter } = await import("@ambla/application");
+    const currentUser = vi.fn(async () => ({
+      ok: true as const,
+      user: { id: "user-validated" },
+    }));
+    const api = buildApi({
+      auth: {
+        auth: { handler: async () => new Response(null, { status: 404 }) },
+        currentUser,
+        googleEnabled: false,
+        requestMagicLink: async () => ({ status: "accepted" as const }),
+      } as never,
+      authenticatedRateLimiter: createFixedWindowRateLimiter({ limit: 1, windowMs: 60_000 }),
+      corsOrigins: ["https://allowed.example"],
+      logger: false,
+      publicRateLimiter: createFixedWindowRateLimiter({ limit: 10, windowMs: 60_000 }),
+      readiness: { check: async () => undefined },
+    });
+    openApis.push(api);
+
+    const first = await api.inject({
+      headers: { cookie: "ambla.session_token=first" },
+      method: "GET",
+      remoteAddress: "203.0.113.30",
+      url: "/",
+    });
+    const second = await api.inject({
+      headers: { cookie: "ambla.session_token=rotated" },
+      method: "GET",
+      remoteAddress: "203.0.113.31",
+      url: "/",
+    });
+
+    expect(first.statusCode).toBe(200);
+    expect(second.statusCode).toBe(429);
+    expect(currentUser).toHaveBeenCalledTimes(2);
+  });
+
+  it("bounds credential validation by IP before consulting session persistence", async () => {
+    const { createFixedWindowRateLimiter } = await import("@ambla/application");
+    const currentUser = vi.fn(async () => ({ ok: false as const }));
+    const api = buildApi({
+      auth: {
+        auth: { handler: async () => new Response(null, { status: 404 }) },
+        currentUser,
+        googleEnabled: false,
+        requestMagicLink: async () => ({ status: "accepted" as const }),
+      } as never,
+      authenticatedRateLimiter: createFixedWindowRateLimiter({ limit: 10, windowMs: 60_000 }),
+      corsOrigins: ["https://allowed.example"],
+      credentialValidationRateLimiter: createCredentialValidationRateLimiter({
+        limit: 1,
+        windowMs: 60_000,
+      }),
+      logger: false,
+      publicRateLimiter: createFixedWindowRateLimiter({ limit: 1, windowMs: 60_000 }),
+      readiness: { check: async () => undefined },
+    });
+    openApis.push(api);
+
+    const first = await api.inject({
+      headers: { cookie: "__Secure-ambla.session_token=first" },
+      method: "GET",
+      remoteAddress: "203.0.113.40",
+      url: "/",
+    });
+    const blockedBeforeAuth = await api.inject({
+      headers: { cookie: "__Secure-ambla.session_token=rotated" },
+      method: "GET",
+      remoteAddress: "203.0.113.40",
+      url: "/",
+    });
+
+    expect(first.statusCode).toBe(200);
+    expect(blockedBeforeAuth.statusCode).toBe(429);
+    expect(currentUser).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a general pre-auth IP ceiling after an actor exhausts its own budget", async () => {
+    const { createFixedWindowRateLimiter } = await import("@ambla/application");
+    const currentUser = vi.fn(async () => ({
+      ok: true as const,
+      user: { id: "user-validated" },
+    }));
+    const api = buildApi({
+      auth: {
+        auth: { handler: async () => new Response(null, { status: 404 }) },
+        currentUser,
+        googleEnabled: false,
+        requestMagicLink: async () => ({ status: "accepted" as const }),
+      } as never,
+      authenticatedRateLimiter: createFixedWindowRateLimiter({ limit: 1, windowMs: 60_000 }),
+      corsOrigins: ["https://allowed.example"],
+      credentialValidationRateLimiter: createCredentialValidationRateLimiter({
+        limit: 2,
+        windowMs: 60_000,
+      }),
+      logger: false,
+      publicRateLimiter: createFixedWindowRateLimiter({ limit: 1, windowMs: 60_000 }),
+      readiness: { check: async () => undefined },
+    });
+    openApis.push(api);
+
+    const first = await api.inject({
+      headers: { cookie: "__Secure-ambla.session_token=valid" },
+      method: "GET",
+      remoteAddress: "203.0.113.50",
+      url: "/",
+    });
+    const second = await api.inject({
+      headers: { cookie: "__Secure-ambla.session_token=valid" },
+      method: "GET",
+      remoteAddress: "203.0.113.50",
+      url: "/",
+    });
+    const blockedBeforeAnotherLookup = await api.inject({
+      headers: { cookie: "__Secure-ambla.session_token=valid" },
+      method: "GET",
+      remoteAddress: "203.0.113.50",
+      url: "/",
+    });
+
+    expect(first.statusCode).toBe(200);
+    expect(second.statusCode).toBe(429);
+    expect(blockedBeforeAnotherLookup.statusCode).toBe(429);
+    expect(currentUser).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the default pre-auth ceiling above the per-user contract", () => {
+    expect(CREDENTIAL_VALIDATION_IP_LIMIT).toBeGreaterThan(AUTHENTICATED_API_LIMIT);
   });
 
   it("answers liveness inside the directional core API p95 budget", async () => {

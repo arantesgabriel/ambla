@@ -1,6 +1,6 @@
 # 27 — Run a versioned Road Journey with profile, anchors, and low-attention UI
 
-**Status:** done
+**Status:** reopened
 
 ## Milestone
 
@@ -66,4 +66,3 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 ## Comments
 
 2026-08-20 — TravelLeg remains intention; RoutePlan versions are append-only. Anchors are constrained RouteStops, not a separate entity. JourneyShell is low-attention: next stop and timing before optional map. Playwright `e2e/journey.spec.ts`.
-

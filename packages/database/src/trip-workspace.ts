@@ -356,19 +356,18 @@ function toBooking(record: {
 export function createPrismaTripWorkspace(client: PrismaClient): TripWorkspace {
   return {
     async applyMutation(mutation: TripMutation) {
-      await client.$transaction(async (tx) => {
-        const rows = await tx.$queryRaw<Array<{ revision: number }>>`
-          SELECT revision FROM trips WHERE id = ${mutation.trip.id} FOR UPDATE
-        `;
-        const current = rows[0];
-        if (!current) {
-          throw new ConflictError("The trip changed. Refresh and try again.");
-        }
-        if (
-          current.revision !== mutation.trip.revision &&
-          current.revision !== mutation.trip.revision - 1
-        ) {
-          throw new ConflictError("The trip changed. Refresh and try again.");
+      const applied = await client.$transaction(async (tx) => {
+        const expectedPersistedRevision =
+          mutation.notify === false ? mutation.trip.revision : mutation.trip.revision - 1;
+        const claimedRevision = await tx.trip.updateMany({
+          data: { revision: mutation.trip.revision },
+          where: {
+            id: mutation.trip.id,
+            revision: expectedPersistedRevision,
+          },
+        });
+        if (claimedRevision.count !== 1) {
+          return false;
         }
         await persistMutation(tx as unknown as PrismaClient, mutation);
         if (mutation.notify !== false) {
@@ -378,7 +377,11 @@ export function createPrismaTripWorkspace(client: PrismaClient): TripWorkspace {
           });
           await tx.$executeRaw`SELECT pg_notify('ambla_trip_changes', ${payload})`;
         }
+        return true;
       });
+      if (!applied) {
+        throw new ConflictError("The trip changed. Refresh and try again.");
+      }
     },
     async findBooking(tripId, bookingId) {
       const record = await client.booking.findFirst({

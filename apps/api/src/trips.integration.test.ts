@@ -56,34 +56,99 @@ afterAll(async () => {
 
 const openApis: Array<ReturnType<typeof buildApi>> = [];
 const databases: Array<ReturnType<typeof createDatabase>> = [];
+const unsafeMethods = new Set(["DELETE", "PATCH", "POST", "PUT"]);
+
+function addAllowedOriginToCookieMutation(api: ReturnType<typeof buildApi>): void {
+  const inject = api.inject.bind(api);
+  type InjectInput =
+    | string
+    | ({
+        headers?: Record<string, string | string[] | undefined>;
+        method?: string;
+      } & Record<string, unknown>);
+  api.inject = (async (input: InjectInput) => {
+    if (typeof input === "string") {
+      return inject(input);
+    }
+    const method = String(input.method ?? "GET").toUpperCase();
+    const headers = { ...input.headers } as Record<string, string | string[] | undefined>;
+    if (
+      unsafeMethods.has(method) &&
+      headers.cookie !== undefined &&
+      headers.origin === undefined &&
+      headers.referer === undefined
+    ) {
+      headers.origin = "http://127.0.0.1:3000";
+    }
+    const omitRevision = headers["x-test-omit-if-match"] === "true";
+    delete headers["x-test-omit-if-match"];
+    const url = typeof input.url === "string" ? input.url : "";
+    const tripMatch = /^\/v1\/trips\/([^/?]+)/.exec(url);
+    const revisionExempt = [
+      /\/places\/search(?:\?|$)/,
+      /\/ambla\/(?:ask|review|suggest|jobs)(?:\?|$)/,
+      /\/proposals(?:\?|$)/,
+      /\/proposals\/[^/]+\/(?:dismiss|adjust)(?:\?|$)/,
+      /\/today\/(?:context|delay)(?:\?|$)/,
+      /\/stops\/preview(?:\?|$)/,
+      /\/claim(?:\?|$)/,
+    ].some((pattern) => pattern.test(url));
+    if (
+      !omitRevision &&
+      tripMatch?.[1] &&
+      unsafeMethods.has(method) &&
+      headers.cookie !== undefined &&
+      headers["if-match"] === undefined &&
+      !revisionExempt
+    ) {
+      const current = await inject({
+        headers: { cookie: headers.cookie },
+        method: "GET",
+        url: `/v1/trips/${tripMatch[1]}`,
+      });
+      if (current.statusCode === 200) {
+        headers["if-match"] = `"${current.json().revision}"`;
+      } else {
+        headers["if-match"] = '"0"';
+      }
+    }
+    return inject({ ...input, headers } as never);
+  }) as typeof api.inject;
+}
 
 afterEach(async () => {
   await Promise.all(openApis.splice(0).map(async (api) => api.close()));
   await Promise.all(databases.splice(0).map(async (database) => database.disconnect()));
 });
 
-async function buildTripApi() {
+async function buildTripApi(options: { nodeEnv?: "production" | "test" } = {}) {
   const database = createDatabase({ url: databaseUrl });
   databases.push(database);
   const mailbox = new DevelopmentMailbox();
   const auth = createAuthRuntime({
-    apiPublicUrl: "http://127.0.0.1:3001",
+    apiPublicUrl:
+      options.nodeEnv === "production" ? "https://api.ambla.test" : "http://127.0.0.1:3001",
     authSecret: "ambla-test-auth-secret-not-for-production",
-    corsOrigins: ["http://127.0.0.1:3000"],
+    corsOrigins:
+      options.nodeEnv === "production" ? ["https://ambla.test"] : ["http://127.0.0.1:3000"],
     database: database.client,
     mailbox,
-    nodeEnv: "test",
+    nodeEnv: options.nodeEnv ?? "test",
     users: createPrismaUserRepository(database.client),
-    webAppUrl: "http://127.0.0.1:3000",
+    webAppUrl: options.nodeEnv === "production" ? "https://ambla.test" : "http://127.0.0.1:3000",
   });
   const api = buildApi({
     auth,
-    corsOrigins: ["http://127.0.0.1:3000"],
+    corsOrigins:
+      options.nodeEnv === "production" ? ["https://ambla.test"] : ["http://127.0.0.1:3000"],
     logger: false,
     privacy: createApiPrivacyCommands(database.client),
     readiness: database,
     trips: createTripCommands({ workspace: createPrismaTripWorkspace(database.client) }),
   });
+  if (options.nodeEnv !== "production") {
+    addAllowedOriginToCookieMutation(api);
+  }
   openApis.push(api);
   return { api, database, mailbox };
 }
@@ -149,7 +214,7 @@ describe("private trip authorization", () => {
     const { api, mailbox } = await buildTripApi();
     const cookie = await signIn(api, mailbox, "planner@example.com");
     const created = await api.inject({
-      headers: { cookie },
+      headers: { cookie, origin: "http://127.0.0.1:3000" },
       method: "POST",
       payload: { name: "Portugal" },
       url: "/v1/trips",
@@ -187,7 +252,7 @@ describe("private trip authorization", () => {
       url: `/v1/trips/${tripId}/items`,
     });
     const skipped = await api.inject({
-      headers: { cookie },
+      headers: { cookie, "if-match": String(free.json().revision) },
       method: "POST",
       url: `/v1/trips/${tripId}/items/${free.json().item.id}/skip`,
     });
@@ -198,7 +263,7 @@ describe("private trip authorization", () => {
       url: `/v1/trips/${tripId}/items`,
     });
     await api.inject({
-      headers: { cookie },
+      headers: { cookie, "if-match": String(other.json().revision) },
       method: "DELETE",
       url: `/v1/trips/${tripId}/items/${other.json().item.id}`,
     });
@@ -222,6 +287,37 @@ describe("private trip authorization", () => {
 });
 
 describe("collaborative trip authorization", () => {
+  it("marks a GuestSession cookie Secure in production", async () => {
+    const { api, mailbox } = await buildTripApi({ nodeEnv: "production" });
+    const ownerCookie = await signIn(api, mailbox, "secure-cookie-owner@example.com");
+    const created = await api.inject({
+      headers: { cookie: ownerCookie, origin: "https://ambla.test" },
+      method: "POST",
+      payload: { name: "Secure guest trip" },
+      url: "/v1/trips",
+    });
+    const share = await api.inject({
+      headers: {
+        cookie: ownerCookie,
+        "if-match": String(created.json().revision),
+        origin: "https://ambla.test",
+      },
+      method: "POST",
+      url: `/v1/trips/${created.json().id}/share-links`,
+    });
+    const joined = await api.inject({
+      headers: { origin: "https://ambla.test" },
+      method: "POST",
+      payload: { code: share.json().code, displayName: "Secure guest" },
+      url: "/v1/join",
+    });
+
+    expect(joined.statusCode).toBe(201);
+    expect(joined.headers["set-cookie"]).toContain("Secure");
+    expect(joined.headers["set-cookie"]).toContain("HttpOnly");
+    expect(joined.headers["set-cookie"]).toContain("SameSite=Lax");
+  });
+
   it("lets a guest join by code, keeps identity on claim, and isolates outsiders", async () => {
     const { api, mailbox } = await buildTripApi();
     const ownerCookie = await signIn(api, mailbox, "owner@example.com");
@@ -339,6 +435,149 @@ describe("collaborative trip authorization", () => {
     expect(retry.json().bookingId).toBe(booking.json().bookingId);
     expect(stale.statusCode).toBe(409);
     expect(listed.json().bookings[0].components).toHaveLength(2);
+  });
+
+  it("allows exactly one of two clients writing the same revision without overwrite", async () => {
+    const { api, mailbox } = await buildTripApi();
+    const cookie = await signIn(api, mailbox, "concurrent-writers@example.com");
+    const created = await api.inject({
+      headers: { cookie, origin: "http://127.0.0.1:3000" },
+      method: "POST",
+      payload: { name: "Concurrent trip" },
+      url: "/v1/trips",
+    });
+    const tripId = created.json().id as string;
+    const revision = created.json().revision as number;
+
+    const writes = await Promise.all([
+      api.inject({
+        headers: {
+          cookie,
+          "if-match": `"${revision}"`,
+          origin: "http://127.0.0.1:3000",
+        },
+        method: "POST",
+        payload: { title: "Client A" },
+        url: `/v1/trips/${tripId}/days`,
+      }),
+      api.inject({
+        headers: {
+          cookie,
+          "if-match": `"${revision}"`,
+          origin: "http://127.0.0.1:3000",
+        },
+        method: "POST",
+        payload: { title: "Client B" },
+        url: `/v1/trips/${tripId}/days`,
+      }),
+    ]);
+    const reloaded = await api.inject({
+      headers: { cookie, origin: "http://127.0.0.1:3000" },
+      method: "GET",
+      url: `/v1/trips/${tripId}`,
+    });
+
+    expect(writes.map((response) => response.statusCode).sort()).toEqual([201, 409]);
+    expect(reloaded.json().days).toHaveLength(1);
+    expect(["Client A", "Client B"]).toContain(reloaded.json().days[0].title);
+    expect(reloaded.json().revision).toBe(revision + 1);
+  });
+
+  it("rejects malformed If-Match and requires it before overwriting an item", async () => {
+    const { api, mailbox } = await buildTripApi();
+    const cookie = await signIn(api, mailbox, "revision-precondition@example.com");
+    const created = await api.inject({
+      headers: { cookie, origin: "http://127.0.0.1:3000" },
+      method: "POST",
+      payload: { name: "Revision preconditions" },
+      url: "/v1/trips",
+    });
+    const tripId = created.json().id as string;
+    const malformed = await api.inject({
+      headers: {
+        cookie,
+        "if-match": "1-and-more",
+        origin: "http://127.0.0.1:3000",
+      },
+      method: "POST",
+      payload: { title: "Must not exist" },
+      url: `/v1/trips/${tripId}/days`,
+    });
+    const item = await api.inject({
+      headers: { cookie, origin: "http://127.0.0.1:3000" },
+      method: "POST",
+      payload: { title: "Original", type: "ACTIVITY" },
+      url: `/v1/trips/${tripId}/items`,
+    });
+    const missing = await api.inject({
+      headers: {
+        cookie,
+        origin: "http://127.0.0.1:3000",
+        "x-test-omit-if-match": "true",
+      },
+      method: "PATCH",
+      payload: { title: "Silent overwrite" },
+      url: `/v1/trips/${tripId}/items/${item.json().item.id}`,
+    });
+    const reloaded = await api.inject({
+      headers: { cookie },
+      method: "GET",
+      url: `/v1/trips/${tripId}`,
+    });
+
+    expect(malformed.statusCode).toBe(400);
+    expect(missing.statusCode).toBe(428);
+    expect(missing.json().type).toBe("https://ambla.app/problems/precondition-required");
+    expect(reloaded.json().items[0].title).toBe("Original");
+  });
+
+  it("requires If-Match across significant Trip mutation families", async () => {
+    const { api, mailbox } = await buildTripApi();
+    const cookie = await signIn(api, mailbox, "required-revision-matrix@example.com");
+    const created = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { name: "Revision matrix" },
+      url: "/v1/trips",
+    });
+    const tripId = created.json().id as string;
+    const headers = { cookie, "x-test-omit-if-match": "true" };
+    const responses = await Promise.all([
+      api.inject({ headers, method: "POST", url: `/v1/trips/${tripId}/archive` }),
+      api.inject({
+        headers,
+        method: "POST",
+        payload: { title: "Day" },
+        url: `/v1/trips/${tripId}/days`,
+      }),
+      api.inject({ headers, method: "POST", url: `/v1/trips/${tripId}/share-links` }),
+      api.inject({
+        headers,
+        method: "POST",
+        payload: { components: [{}], type: "OTHER" },
+        url: `/v1/trips/${tripId}/bookings`,
+      }),
+      api.inject({
+        headers,
+        method: "PATCH",
+        payload: { interests: ["food"] },
+        url: `/v1/trips/${tripId}/profile`,
+      }),
+      api.inject({
+        headers,
+        method: "POST",
+        payload: { scope: "TRIP", type: "pace", value: "slow" },
+        url: `/v1/trips/${tripId}/constraints`,
+      }),
+      api.inject({
+        headers,
+        method: "POST",
+        payload: { text: "Hotel note" },
+        url: `/v1/trips/${tripId}/inbox`,
+      }),
+    ]);
+
+    expect(responses.map((response) => response.statusCode)).toEqual(Array(7).fill(428));
   });
 
   it("searches places with degradation and persists a selected place onto a trip item", async () => {
@@ -702,11 +941,70 @@ describe("LGPD operational paths", () => {
   it("exports, corrects, and records a 30-day deletion purge", async () => {
     const { api, database, mailbox } = await buildTripApi();
     const cookie = await signIn(api, mailbox, "privacy@example.com");
-    await api.inject({
+    const soloTrip = await api.inject({
       headers: { cookie },
       method: "POST",
       payload: { name: "Lisbon together", destination: "Lisbon" },
       url: "/v1/trips",
+    });
+    const privacyMe = await api.inject({ headers: { cookie }, method: "GET", url: "/v1/me" });
+    const collaboratorCookie = await signIn(api, mailbox, "privacy-collaborator@example.com");
+    const collaboratorMe = await api.inject({
+      headers: { cookie: collaboratorCookie },
+      method: "GET",
+      url: "/v1/me",
+    });
+    const sharedOwnedTrip = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { name: "Shared owner trip" },
+      url: "/v1/trips",
+    });
+    const collaboratorOwnedTrip = await api.inject({
+      headers: { cookie: collaboratorCookie },
+      method: "POST",
+      payload: { name: "Collaborator owner trip" },
+      url: "/v1/trips",
+    });
+    await database.client.tripParticipant.createMany({
+      data: [
+        {
+          accessLevel: "EDIT",
+          displayName: "Collaborator",
+          id: "privacy-shared-collaborator",
+          isOwner: false,
+          joinedAt: new Date(),
+          state: "ACTIVE",
+          tripId: sharedOwnedTrip.json().id,
+          userId: collaboratorMe.json().id,
+        },
+        {
+          accessLevel: "EDIT",
+          displayName: "Ana",
+          id: "privacy-other-owner-participant",
+          isOwner: false,
+          joinedAt: new Date(),
+          state: "ACTIVE",
+          tripId: collaboratorOwnedTrip.json().id,
+          userId: privacyMe.json().id,
+        },
+      ],
+    });
+    const privacySharedOwner = await database.client.tripParticipant.findFirstOrThrow({
+      where: { isOwner: true, tripId: sharedOwnedTrip.json().id },
+    });
+    await database.client.commandIdempotency.create({
+      data: {
+        createdAt: new Date(),
+        id: "privacy-sensitive-idempotency",
+        key: "privacy-sensitive-command",
+        participantId: privacySharedOwner.id,
+        responseJson: JSON.stringify({
+          confirmationCode: "SECRET-BOOKING-CODE",
+          inbox: "private traveler note",
+        }),
+        tripId: sharedOwnedTrip.json().id,
+      },
     });
 
     const inventory = await api.inject({ method: "GET", url: "/v1/privacy/inventory" });
@@ -731,9 +1029,23 @@ describe("LGPD operational paths", () => {
     expect(inventory.json().categories.length).toBeGreaterThanOrEqual(6);
     expect(exported.statusCode).toBe(200);
     expect(exported.json().user.displayName).toBe("Ana C.");
-    expect(exported.json().trips[0]?.name).toBe("Lisbon together");
+    expect(exported.json().trips.map((trip: { name: string }) => trip.name)).toEqual(
+      expect.arrayContaining(["Lisbon together", "Shared owner trip", "Collaborator owner trip"]),
+    );
     expect(JSON.stringify(exported.json())).not.toMatch(/session_token|shareToken|password/i);
     expect(corrected.json().displayName).toBe("Ana C.");
+    await database.client.providerSpendEvent.create({
+      data: {
+        capability: "privacy-test",
+        createdAt: new Date(),
+        environment: "test",
+        estimatedCostUsd: "0.000001",
+        id: "privacy-provider-spend",
+        provider: "fixture",
+        success: true,
+        userId: exported.json().user.id,
+      },
+    });
     expect(deletion.statusCode).toBe(200);
     expect(deletion.json().status).toBe("ACCEPTED");
     const due = new Date(deletion.json().purgeDueAt as string).getTime() - Date.now();
@@ -746,6 +1058,88 @@ describe("LGPD operational paths", () => {
       new Date(Date.now() + 31 * 24 * 60 * 60 * 1000),
     );
     expect(purged[0]?.displayName).toBe("Deleted traveler");
+    const purgedUserId = purged[0]?.id;
+    expect(purgedUserId).toBeDefined();
+    if (!purgedUserId) {
+      throw new Error("Expected the due privacy request to purge one user.");
+    }
+    const purgedUser = await database.client.user.findUnique({
+      include: { authUser: true, privacyRequests: true },
+      where: { id: purgedUserId },
+    });
+    expect(purgedUser).not.toBeNull();
+    if (!purgedUser) {
+      throw new Error("Expected the anonymized user to remain as legal evidence.");
+    }
+    expect(purgedUser).toMatchObject({
+      authUser: { image: null },
+      displayName: "Deleted traveler",
+      locale: null,
+    });
+    expect(purgedUser.authUser.name).not.toBe("Ana C.");
+    expect(purgedUser.authUser.email).toMatch(/^purged-.+@purged\.invalid$/);
+    expect(purgedUser.privacyRequests).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: "CORRECTION", status: "COMPLETED" }),
+        expect.objectContaining({ kind: "EXPORT", status: "COMPLETED" }),
+        expect.objectContaining({ kind: "DELETION", status: "COMPLETED" }),
+      ]),
+    );
+    expect(
+      await database.client.authSession.count({ where: { userId: purgedUser.authUserId } }),
+    ).toBe(0);
+    expect(
+      await database.client.authAccount.count({ where: { userId: purgedUser.authUserId } }),
+    ).toBe(0);
+    expect(
+      await database.client.providerSpendEvent.findUnique({
+        select: { userId: true },
+        where: { id: "privacy-provider-spend" },
+      }),
+    ).toEqual({ userId: null });
+    expect(await database.client.trip.count({ where: { id: soloTrip.json().id } })).toBe(0);
+    expect(await database.client.trip.count({ where: { id: sharedOwnedTrip.json().id } })).toBe(1);
+    expect(
+      await database.client.trip.count({ where: { id: collaboratorOwnedTrip.json().id } }),
+    ).toBe(1);
+    const preservedOwner = await database.client.tripParticipant.findFirstOrThrow({
+      where: { isOwner: true, tripId: sharedOwnedTrip.json().id },
+    });
+    expect(preservedOwner).toMatchObject({
+      displayName: "Deleted traveler",
+      isOwner: true,
+      state: "ACTIVE",
+      userId: null,
+    });
+    expect(preservedOwner.guestIdentityId).toMatch(/^purged-guest-/);
+    expect(
+      await database.client.tripParticipant.findUnique({
+        where: { id: "privacy-other-owner-participant" },
+      }),
+    ).toMatchObject({
+      displayName: "Deleted traveler",
+      state: "LEFT",
+      userId: null,
+    });
+    expect(await database.client.tripParticipant.count({ where: { userId: purgedUser.id } })).toBe(
+      0,
+    );
+    expect(
+      await database.client.commandIdempotency.findUnique({
+        where: { id: "privacy-sensitive-idempotency" },
+      }),
+    ).toBeNull();
+    const collaboratorRead = await api.inject({
+      headers: { cookie: collaboratorCookie },
+      method: "GET",
+      url: `/v1/trips/${sharedOwnedTrip.json().id}`,
+    });
+    expect(collaboratorRead.statusCode).toBe(200);
+    await expect(
+      createApiPrivacyCommands(database.client).completeDuePurges(
+        new Date(Date.now() + 32 * 24 * 60 * 60 * 1000),
+      ),
+    ).resolves.toEqual([]);
     const after = await api.inject({ headers: { cookie }, method: "GET", url: "/v1/me" });
     expect(after.statusCode).toBe(401);
   });

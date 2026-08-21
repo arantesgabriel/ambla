@@ -37,6 +37,90 @@ afterEach(() => {
 });
 
 describe("offline request seam", () => {
+  it("announces a stale Trip conflict without advancing the local revision", async () => {
+    const dispatched: Event[] = [];
+    vi.stubGlobal("navigator", { onLine: true });
+    vi.stubGlobal("window", {
+      dispatchEvent(event: Event) {
+        dispatched.push(event);
+      },
+      localStorage: memoryStorage(),
+      sessionStorage: memoryStorage(),
+    });
+    vi.stubGlobal(
+      "CustomEvent",
+      class<T> extends Event {
+        public constructor(
+          type: string,
+          public readonly detail: T,
+        ) {
+          super(type);
+        }
+      },
+    );
+    const observedIfMatch: Array<string | null> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo, init?: RequestInit) => {
+        if ((init?.method ?? "GET") === "GET") {
+          return new Response(JSON.stringify({ id: "trip-1", revision: 9 }));
+        }
+        observedIfMatch.push(new Headers(init?.headers).get("if-match"));
+        return new Response(
+          JSON.stringify({ detail: "The trip changed. Refresh and try again." }),
+          { status: 409 },
+        );
+      }),
+    );
+
+    await requestJson("/v1/trips/trip-1");
+    await requestJson("/v1/trips/trip-1/items", {
+      body: JSON.stringify({ title: "Keep this draft" }),
+      method: "POST",
+    });
+    await requestJson("/v1/trips/trip-1/items", {
+      body: JSON.stringify({ title: "Retry this draft" }),
+      method: "POST",
+    });
+
+    expect(observedIfMatch).toEqual(['"9"', '"9"']);
+    expect(dispatched.map((event) => event.type)).toContain("ambla:trip-conflict");
+  });
+
+  it("propagates the loaded Trip revision across significant browser mutations", async () => {
+    const observedIfMatch: Array<string | null> = [];
+    vi.stubGlobal("navigator", { onLine: true });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo, init?: RequestInit) => {
+        const method = init?.method ?? "GET";
+        if (method !== "GET") {
+          observedIfMatch.push(new Headers(init?.headers).get("if-match"));
+        }
+        if (method === "GET") {
+          return new Response(JSON.stringify({ id: "trip-1", revision: 5 }));
+        }
+        return new Response(JSON.stringify({ status: "ok" }));
+      }),
+    );
+
+    await requestJson("/v1/trips/trip-1");
+    await requestJson("/v1/trips/trip-1/days", {
+      body: JSON.stringify({ title: "Day 1" }),
+      method: "POST",
+    });
+    await requestJson("/v1/trips/trip-1/profile", {
+      body: JSON.stringify({ pace: "BALANCED" }),
+      method: "PATCH",
+    });
+    await requestJson("/v1/trips/trip-1/ambla/ask", {
+      body: JSON.stringify({ question: "Why?" }),
+      method: "POST",
+    });
+
+    expect(observedIfMatch).toEqual(['"5"', '"6"', null]);
+  });
+
   it("serves a cached Today payload when the network fails and blocks mutations", async () => {
     configureOfflineStorage(memoryStorage());
     isolateOfflineUser("user-1");
@@ -115,6 +199,30 @@ describe("offline request seam", () => {
     const result = await cached;
     expect(result.fromCache).toBeUndefined();
     expect(result.ok).toBe(false);
+  });
+
+  it("clears private snapshots immediately when logout is attempted offline", async () => {
+    const storage = memoryStorage();
+    configureOfflineStorage(storage);
+    isolateOfflineUser("user-1");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo) => {
+        if (String(input).includes("/v1/trips/trip-1/today")) {
+          return new Response(JSON.stringify({ now: { title: "Colosseum" } }));
+        }
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+    await requestJson("/v1/trips/trip-1/today");
+
+    vi.stubGlobal("navigator", { onLine: false });
+    await requestJson("/v1/auth/sign-out", { method: "POST" });
+
+    expect(storage.getItem("ambla.offline.user")).toBeNull();
+    expect([...Array(storage.length)].map((_, index) => storage.key(index)).join("")).not.toContain(
+      "ambla.critical.",
+    );
   });
 });
 

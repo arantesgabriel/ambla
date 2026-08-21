@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, ChangeDiff, JourneyShell, JourneyView, Link } from "@ambla/ui";
-import type { JourneyContract } from "@ambla/contracts";
+import type { JourneyContract, TripDetail } from "@ambla/contracts";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
@@ -41,10 +41,11 @@ export default function TripJourneyPage() {
 
   useEffect(() => {
     setItineraryHref(readItineraryHref(tripId));
-    void requestJson<JourneyContract>(`/v1/trips/${tripId}/journey`).then((result) => {
-      if (result.ok) {
-        setJourney(result.data);
-      }
+    void Promise.all([
+      requestJson<JourneyContract>(`/v1/trips/${tripId}/journey`),
+      requestJson<TripDetail>(`/v1/trips/${tripId}`),
+    ]).then(([result]) => {
+      if (result.ok) setJourney(result.data);
     });
   }, [tripId]);
 

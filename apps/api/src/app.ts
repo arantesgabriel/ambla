@@ -26,13 +26,21 @@ import { registerPrivacyRoutes } from "./privacy.js";
 import { registerRealtime } from "./realtime.js";
 import {
   SECURITY_HEADERS,
+  cookieHasAmblaSession,
+  createCredentialValidationRateLimiter,
   isCsrfBlocked,
   isRateLimitExemptPath,
   requestOrigin,
+  type CredentialValidationRateLimiter,
 } from "./security.js";
 import { registerTripRoutes } from "./trips.js";
+import { readCookie } from "./http.js";
+import { GUEST_SESSION_COOKIE } from "@ambla/application";
 
 const safeCorrelationId = /^[A-Za-z0-9._:-]{1,128}$/;
+// This is a coarse DB-amplification ceiling, not the user's API budget. Keeping
+// it above the per-user contract avoids turning shared NAT into a 60/min cap.
+export const CREDENTIAL_VALIDATION_IP_LIMIT = AUTHENTICATED_API_LIMIT * 10;
 
 function requestPathname(url: string): string {
   const path = url.split("?")[0] ?? "/";
@@ -47,6 +55,7 @@ export interface BuildApiOptions {
   readonly auth?: AuthRuntime;
   readonly authenticatedRateLimiter?: RateLimiter;
   readonly corsOrigins?: readonly string[];
+  readonly credentialValidationRateLimiter?: CredentialValidationRateLimiter;
   readonly enableRealtime?: boolean;
   readonly logger?: false | FastifyBaseLogger;
   readonly maxWebSocketsPerUser?: number;
@@ -75,6 +84,12 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
     options.authenticatedRateLimiter ??
     createFixedWindowRateLimiter({
       limit: AUTHENTICATED_API_LIMIT,
+      windowMs: AUTHENTICATED_API_WINDOW_MS,
+    });
+  const credentialValidationRateLimiter =
+    options.credentialValidationRateLimiter ??
+    createCredentialValidationRateLimiter({
+      limit: CREDENTIAL_VALIDATION_IP_LIMIT,
       windowMs: AUTHENTICATED_API_WINDOW_MS,
     });
   const commonOptions = {
@@ -124,8 +139,42 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
     if (!isRateLimitExemptPath(path) && request.method !== "OPTIONS") {
       const cookie =
         typeof request.headers.cookie === "string" ? request.headers.cookie : undefined;
-      const limiter = cookie ? authenticatedRateLimiter : publicRateLimiter;
-      const key = cookie ? cookie.slice(0, 80) : request.ip;
+      let authenticatedIdentity: string | undefined;
+      if (cookieHasAmblaSession(cookie) && options.auth) {
+        const credentialDecision = credentialValidationRateLimiter.take(request.ip);
+        if (!credentialDecision.allowed) {
+          void reply.header("retry-after", String(credentialDecision.retryAfterSeconds));
+          return reply.status(429).send(
+            problemDetails({
+              detail: "Too many requests. Try again shortly.",
+              status: 429,
+              title: "Too Many Requests",
+              type: "https://ambla.app/problems/rate-limited",
+            }),
+          );
+        }
+        const current = await options.auth
+          .currentUser(request)
+          .catch(() => ({ ok: false as const }));
+        if (current.ok) {
+          authenticatedIdentity = `user:${current.user.id}`;
+        } else if (options.trips) {
+          const guestToken = readCookie(request, GUEST_SESSION_COOKIE);
+          if (guestToken) {
+            const guest = await options.trips
+              .resolveGuestSession(guestToken)
+              .catch(() => ({ ok: false as const }));
+            if (guest.ok) {
+              authenticatedIdentity =
+                guest.actor.kind === "guest"
+                  ? `guest:${guest.actor.guestIdentityId}`
+                  : `user:${guest.actor.user.id}`;
+            }
+          }
+        }
+      }
+      const limiter = authenticatedIdentity ? authenticatedRateLimiter : publicRateLimiter;
+      const key = authenticatedIdentity ?? request.ip;
       const decision = limiter.take(key);
       if (!decision.allowed) {
         void reply.header("retry-after", String(decision.retryAfterSeconds));

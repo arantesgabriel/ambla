@@ -1,6 +1,6 @@
 # 34 — Prepare and verify the Closed Alpha recovery system
 
-**Status:** done
+**Status:** reopened
 
 ## Milestone
 
@@ -42,8 +42,8 @@ RPO ≤15m, RTO ≤4h; daily14/weekly8/monthly6 retention; backup not verified u
 
 ## Acceptance criteria
 
-- [x] Backup scripts/config validate without embedded secrets and portable artifact is documented.
-- [x] Restore procedure targets sibling/recovery DB before cutover and runs integrity/core-flow smoke.
+- [ ] Backup scripts/config validate without embedded secrets and portable artifact is documented.
+- [ ] Restore procedure targets sibling/recovery DB before cutover and runs integrity/core-flow smoke.
 - [x] Runbook defines owners, timing, rollback/cutover and quarterly cadence.
 - [x] External real drill checkpoint is explicit and blocks production readiness until evidenced.
 
@@ -66,4 +66,3 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 ## Comments
 
 2026-08-21 — Encrypted portable `pg_dump` lives in `tooling/ops/backup.mjs` (AES-256-GCM, no embedded secrets, operator `AMBLA_BACKUP_DIR`). Restore refuses the source database name and requires a sibling/recovery target. Retention is daily 14 / weekly 8 / monthly 6. Destructive SQL needs `AMBLA_VERIFIED_BACKUP_ID` after a sibling restore. Railway volume backups and PITR remain a human checklist. Testcontainers rehearses dump/restore. The production restore drill is still pending and keeps durability unready.
-

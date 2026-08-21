@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, FormField, StatusLabel, TextField, TripShell } from "@ambla/ui";
+import type { TripDetail } from "@ambla/contracts";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
@@ -38,11 +39,14 @@ export default function BookingsPage() {
   const [itineraryHref, setItineraryHref] = useState(`/trips/${tripId}/itinerary`);
 
   const load = useCallback(async () => {
-    const result = await requestJson<{
-      bookings?: BookingView[];
-      mismatches?: Array<{ detail: string }>;
-      signals?: Array<{ detail: string }>;
-    }>(`/v1/trips/${tripId}/bookings`);
+    const [result] = await Promise.all([
+      requestJson<{
+        bookings?: BookingView[];
+        mismatches?: Array<{ detail: string }>;
+        signals?: Array<{ detail: string }>;
+      }>(`/v1/trips/${tripId}/bookings`),
+      requestJson<TripDetail>(`/v1/trips/${tripId}`),
+    ]);
     if (result.ok) {
       setBookings(result.data.bookings ?? []);
       setMismatches(result.data.mismatches ?? []);

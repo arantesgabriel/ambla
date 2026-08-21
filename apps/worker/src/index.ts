@@ -10,7 +10,9 @@ import { recordOperationalMetric } from "@ambla/domain";
 import {
   AMBLA_COMPLEX_QUEUE,
   createDatabase,
+  createPrismaPrivacyCommands,
   createPrismaTripWorkspace,
+  registerPrivacyPurgeWorker,
   startAmblaJobBoss,
   type DatabaseTracer,
 } from "@ambla/database";
@@ -49,6 +51,11 @@ async function start(): Promise<void> {
       workspace: createPrismaTripWorkspace(database.client),
     });
     const boss = await startAmblaJobBoss(config.databaseUrl);
+    const privacy = createPrismaPrivacyCommands(database.client);
+    await registerPrivacyPurgeWorker(boss, async () => {
+      const purged = await privacy.completeDuePurges();
+      logger.info({ purgedUsers: purged.length }, "Privacy purge completed");
+    });
     await boss.work(
       AMBLA_COMPLEX_QUEUE,
       { localConcurrency: config.workerConcurrency },

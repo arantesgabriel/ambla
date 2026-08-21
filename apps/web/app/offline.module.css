@@ -1,4 +1,8 @@
 .banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
   margin: 0;
   padding: var(--space-3) var(--page-gutter);
   border-bottom: 1px solid var(--border-default);
@@ -6,4 +10,15 @@
   color: var(--text-primary);
   font-size: var(--text-sm-size);
   line-height: var(--text-sm-leading);
+}
+
+.banner button {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
 }

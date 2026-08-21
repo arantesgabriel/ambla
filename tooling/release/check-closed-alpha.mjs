@@ -60,6 +60,17 @@ export async function assertClosedAlphaAudit() {
   const evals = await readFile(path.join(root, "packages/application/src/ambla-evals.ts"), "utf8");
   const audit = await readFile(path.join(root, "docs/qa/Closed_Alpha_Release_Audit.md"), "utf8");
   const dogfood = await readFile(path.join(root, "docs/qa/Dogfood.md"), "utf8");
+  const remediation = await readFile(path.join(root, "docs/qa/Remediation_Tracker.md"), "utf8");
+
+  const openRemediationRows = remediation
+    .split("\n")
+    .filter((line) => /^\| [A-Z]{2}-\d{2} \|/.test(line))
+    .filter((line) => /\| (?:open|in_progress|blocked) \|/.test(line));
+  if (openRemediationRows.length > 0) {
+    problems.push(
+      `Closed Alpha has ${String(openRemediationRows.length)} open implementation remediation item(s).`,
+    );
+  }
 
   for (const snippet of REQUIRED_EVIDENCE_SNIPPETS) {
     if (!evidence.toLowerCase().includes(snippet.toLowerCase())) {
@@ -112,7 +123,7 @@ export async function assertClosedAlphaAudit() {
   return {
     problems,
     readiness: {
-      blockingP1: false,
+      blockingP1: openRemediationRows.length > 0,
       deviceDogfoodCompleted: false,
       eightSeamsPresent: RELEASE_SEAMS.every(
         (seam) => evidence.includes(seam.e2e) || evidence.includes(seam.id),

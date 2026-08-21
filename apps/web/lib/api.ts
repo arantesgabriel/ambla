@@ -9,6 +9,7 @@ import {
 } from "./offline-cache";
 
 let identityPromise: Promise<void> | undefined;
+const tripRevisions = new Map<string, number>();
 
 export function apiUrl(path: string): string {
   const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
@@ -25,6 +26,7 @@ export function loadOfflineIdentity(): Promise<void> {
 
 export function resetOfflineIdentity(): void {
   identityPromise = undefined;
+  tripRevisions.clear();
 }
 
 export interface JsonResult<T> {
@@ -36,9 +38,15 @@ export interface JsonResult<T> {
   readonly status: number;
 }
 
+export const TRIP_CONFLICT_DETAIL =
+  "This trip changed in another session. Your input is still here—review the latest trip before trying again.";
+
 export async function requestJson<T>(path: string, init?: RequestInit): Promise<JsonResult<T>> {
   bindBrowserOfflineStorage();
   const method = (init?.method ?? "GET").toUpperCase();
+  if (method !== "GET" && isLogoutPath(path)) {
+    forgetOfflineIdentity();
+  }
   if (method !== "GET") {
     const blocked = mutationBlockedReason();
     if (blocked) {
@@ -55,16 +63,26 @@ export async function requestJson<T>(path: string, init?: RequestInit): Promise<
   }
 
   try {
+    const tripId = tripIdFromPath(path);
+    const requiresRevision = tripId !== undefined && mutationRequiresTripRevision(path, method);
+    const knownRevision = tripId === undefined ? undefined : tripRevisions.get(tripId);
     const response = await fetch(apiUrl(path), {
       credentials: "include",
       ...init,
       headers: {
         accept: "application/json",
         ...(init?.body ? { "content-type": "application/json" } : {}),
+        ...(requiresRevision && knownRevision !== undefined
+          ? { "if-match": `"${knownRevision}"` }
+          : {}),
         ...init?.headers,
       },
     });
     const data = (await response.json().catch(() => ({}))) as T;
+    rememberTripRevision(tripId, method, requiresRevision, response.ok, data);
+    if (response.status === 409 && requiresRevision) {
+      notifyTripConflict(tripId);
+    }
     rememberIdentity(path, response.status, data);
     if (response.ok && method === "GET") {
       rememberCriticalSnapshot(path, data);
@@ -97,6 +115,56 @@ export async function requestJson<T>(path: string, init?: RequestInit): Promise<
   }
 }
 
+function notifyTripConflict(tripId: string | undefined): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent("ambla:trip-conflict", {
+      detail: { message: TRIP_CONFLICT_DETAIL, tripId },
+    }),
+  );
+}
+
+function tripIdFromPath(path: string): string | undefined {
+  return /^\/v1\/trips\/([^/?]+)/.exec(path)?.[1];
+}
+
+function mutationRequiresTripRevision(path: string, method: string): boolean {
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+    return false;
+  }
+  return ![
+    /\/places\/search(?:\?|$)/,
+    /\/ambla\/(?:ask|review|suggest|jobs)(?:\?|$)/,
+    /\/proposals(?:\?|$)/,
+    /\/proposals\/[^/]+\/(?:dismiss|adjust)(?:\?|$)/,
+    /\/today\/(?:context|delay)(?:\?|$)/,
+    /\/stops\/preview(?:\?|$)/,
+    /\/claim(?:\?|$)/,
+  ].some((pattern) => pattern.test(path));
+}
+
+function rememberTripRevision(
+  tripId: string | undefined,
+  method: string,
+  required: boolean,
+  ok: boolean,
+  data: unknown,
+): void {
+  if (!tripId || !ok) {
+    return;
+  }
+  if (data && typeof data === "object" && "revision" in data && typeof data.revision === "number") {
+    tripRevisions.set(tripId, data.revision);
+    return;
+  }
+  if (method !== "GET" && required) {
+    const current = tripRevisions.get(tripId);
+    if (current !== undefined) {
+      tripRevisions.set(tripId, current + 1);
+    }
+  }
+}
+
 export async function readJson<T>(path: string, init?: RequestInit): Promise<T> {
   const result = await requestJson<T>(path, init);
   return result.data;
@@ -115,6 +183,19 @@ function rememberIdentity(path: string, status: number, data: unknown): void {
   }
   if (data && typeof data === "object" && "id" in data && typeof data.id === "string") {
     isolateOfflineUser(data.id);
+  }
+}
+
+function isLogoutPath(path: string): boolean {
+  const pathname = path.split("?")[0];
+  return pathname === "/v1/auth/sign-out" || pathname === "/api/auth/sign-out";
+}
+
+function forgetOfflineIdentity(): void {
+  resetOfflineIdentity();
+  clearOfflineCache();
+  if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+    void navigator.serviceWorker.controller?.postMessage("ambla:clear-cache");
   }
 }
 

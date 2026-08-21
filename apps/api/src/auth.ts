@@ -139,6 +139,7 @@ export interface AuthRuntime {
   readonly auth: ReturnType<typeof createBetterAuth>;
   readonly googleEnabled: boolean;
   readonly mailbox?: DevelopmentMailbox;
+  readonly secureCookies: boolean;
   currentUser(
     request: FastifyRequest,
   ): Promise<
@@ -169,6 +170,7 @@ export function createAuthRuntime(options: CreateAuthRuntimeOptions): AuthRuntim
   return {
     auth,
     googleEnabled,
+    secureCookies: options.nodeEnv === "production",
     ...(mailbox ? { mailbox } : {}),
     async currentUser(request) {
       const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });

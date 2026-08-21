@@ -49,6 +49,14 @@ describe("HTTP security controls", () => {
         origin: "https://attacker.example",
       }),
     ).toBe(false);
+    expect(
+      isCsrfBlocked({
+        allowlist: ["https://app.ambla.example"],
+        cookie: "ambla.session_token=opaque",
+        method: "POST",
+        origin: undefined,
+      }),
+    ).toBe(true);
   });
 
   it("reads Origin or Referer and recognizes Ambla session cookies", () => {
@@ -59,6 +67,7 @@ describe("HTTP security controls", () => {
       "https://app.ambla.example",
     );
     expect(cookieHasAmblaSession("theme=dark; ambla.session_token=abc")).toBe(true);
+    expect(cookieHasAmblaSession("__Secure-ambla.session_token=production")).toBe(true);
     expect(cookieHasAmblaSession("ambla.guest_session=guest")).toBe(true);
     expect(cookieHasAmblaSession("theme=dark")).toBe(false);
   });

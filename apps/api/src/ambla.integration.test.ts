@@ -57,6 +57,40 @@ afterAll(async () => {
 const openApis: Array<ReturnType<typeof buildApi>> = [];
 const databases: Array<ReturnType<typeof createDatabase>> = [];
 
+function addMutationContracts(api: ReturnType<typeof buildApi>): void {
+  const inject = api.inject.bind(api);
+  api.inject = (async (
+    input:
+      | string
+      | (Record<string, unknown> & {
+          headers?: Record<string, string>;
+          method?: string;
+          url?: string;
+        }),
+  ) => {
+    if (typeof input === "string") return inject(input);
+    const headers = { ...input.headers };
+    const method = String(input.method ?? "GET").toUpperCase();
+    if (["DELETE", "PATCH", "POST", "PUT"].includes(method) && headers.cookie) {
+      headers.origin ??= "http://127.0.0.1:3000";
+    }
+    const match = /^\/v1\/trips\/([^/?]+)/.exec(input.url ?? "");
+    const exempt =
+      /\/(?:ambla\/(?:ask|review|suggest|jobs)|proposals(?:\/[^/]+\/(?:dismiss|adjust))?|today\/(?:context|delay)|stops\/preview)(?:\?|$)/.test(
+        input.url ?? "",
+      );
+    if (match?.[1] && headers.cookie && method !== "GET" && !headers["if-match"] && !exempt) {
+      const current = await inject({
+        headers: { cookie: headers.cookie },
+        method: "GET",
+        url: `/v1/trips/${match[1]}`,
+      });
+      if (current.statusCode === 200) headers["if-match"] = `"${current.json().revision}"`;
+    }
+    return inject({ ...input, headers } as never);
+  }) as typeof api.inject;
+}
+
 afterEach(async () => {
   await Promise.all(openApis.splice(0).map(async (api) => api.close()));
   await Promise.all(databases.splice(0).map(async (database) => database.disconnect()));
@@ -94,6 +128,7 @@ async function buildAmblaApi(options?: {
       ...(options?.jobs ? { jobs: options.jobs } : {}),
     }),
   });
+  addMutationContracts(api);
   openApis.push(api);
   return { api, mailbox };
 }

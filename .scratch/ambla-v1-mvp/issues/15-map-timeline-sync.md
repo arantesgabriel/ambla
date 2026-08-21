@@ -1,6 +1,6 @@
 # 15 — Plan spatially with synchronized Map and Timeline
 
-**Status:** done
+**Status:** reopened
 
 ## Milestone
 
@@ -66,4 +66,3 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 ## Comments
 
 2026-08-20 — Itinerary Timeline stays the textual equivalent. Map pane is itinerary-only; missing browser key keeps Timeline plus named stop list. Desktop Timeline is 400–520px with a flexible map; mobile Map is a closeable fullscreen overlay above the shell header.
-

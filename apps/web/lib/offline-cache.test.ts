@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import {
   clearOfflineCache,
+  configureOfflineSessionStorage,
   configureOfflineStorage,
   isolateOfflineUser,
   mutationBlockedReason,
@@ -59,6 +60,33 @@ describe("critical offline cache", () => {
     expect([...Array(storage.length)].map((_, index) => storage.key(index)).join("")).not.toContain(
       "user-ana",
     );
+  });
+
+  it("does not trust a persisted user marker in a new unknown browser session", () => {
+    const storage = memoryStorage();
+    configureOfflineStorage(storage);
+    isolateOfflineUser("user-ana");
+    rememberCriticalSnapshot("/v1/trips/trip-1/today", { now: { title: "Colosseum" } });
+
+    configureOfflineStorage(storage);
+
+    expect(readCriticalSnapshot("/v1/trips/trip-1/today")).toBeUndefined();
+  });
+
+  it("restores the confirmed identity across reloads in the same browser tab", () => {
+    const local = memoryStorage();
+    const session = memoryStorage();
+    configureOfflineStorage(local);
+    configureOfflineSessionStorage(session);
+    isolateOfflineUser("user-ana");
+    rememberCriticalSnapshot("/v1/trips/trip-1/today", { now: { title: "Colosseum" } });
+
+    configureOfflineStorage(local);
+    configureOfflineSessionStorage(session);
+
+    expect(readCriticalSnapshot("/v1/trips/trip-1/today")?.data).toEqual({
+      now: { title: "Colosseum" },
+    });
   });
 
   it("expires snapshots and never queues an offline mutation", () => {

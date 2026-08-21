@@ -156,4 +156,59 @@ describe("privacy rights commands", () => {
 
     await expect(privacy.exportMyData(ana)).rejects.toBeInstanceOf(UnauthenticatedError);
   });
+
+  it("delegates each due deletion to one atomic primary-data purge", async () => {
+    const users = new MemoryUsers([ana]);
+    const requests = new MemoryPrivacyRequests();
+    const deletion = await requests.save({
+      id: "privacy-delete-1",
+      kind: "DELETION",
+      purgeDueAt: ana.createdAt,
+      requestedAt: new Date("2026-07-20T12:00:00.000Z"),
+      status: "ACCEPTED",
+      userId: ana.id,
+    });
+    const calls: string[] = [];
+    const privacy = createPrivacyCommands({
+      completePrimaryDataPurge: async (request, now) => {
+        calls.push(`${request.id}:${now.toISOString()}`);
+        return {
+          kind: "purged",
+          user: { ...ana, displayName: "Deleted traveler", purgedAt: now },
+        };
+      },
+      clock: { now: () => ana.createdAt },
+      listTrips: async () => [],
+      requests,
+      users,
+    });
+
+    await expect(privacy.completeDuePurges()).resolves.toEqual([
+      expect.objectContaining({ displayName: "Deleted traveler" }),
+    ]);
+    expect(calls).toEqual([`${deletion.id}:${ana.createdAt.toISOString()}`]);
+    expect(requests.records[0]?.status).toBe("ACCEPTED");
+  });
+
+  it("does not report an already-completed adapter outcome as a new purge", async () => {
+    const users = new MemoryUsers();
+    const requests = new MemoryPrivacyRequests();
+    await requests.save({
+      id: "privacy-delete-missing-user",
+      kind: "DELETION",
+      purgeDueAt: ana.createdAt,
+      requestedAt: new Date("2026-07-20T12:00:00.000Z"),
+      status: "ACCEPTED",
+      userId: "missing-user",
+    });
+    const privacy = createPrivacyCommands({
+      completePrimaryDataPurge: async () => ({ kind: "already-completed" }),
+      clock: { now: () => ana.createdAt },
+      listTrips: async () => [],
+      requests,
+      users,
+    });
+
+    await expect(privacy.completeDuePurges()).resolves.toEqual([]);
+  });
 });

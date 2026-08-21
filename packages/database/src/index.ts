@@ -4,8 +4,15 @@ import { Pool } from "pg";
 import { PrismaClient } from "./generated/prisma/client.js";
 
 export { createPrismaProviderSpendStore } from "./provider-spend.js";
+export { createPrismaPrivacyCommands } from "./privacy.js";
 export { PrismaClient } from "./generated/prisma/client.js";
-export { AMBLA_COMPLEX_QUEUE, startAmblaJobBoss } from "./ambla-jobs.js";
+export {
+  AMBLA_COMPLEX_QUEUE,
+  PRIVACY_PURGE_CRON,
+  PRIVACY_PURGE_QUEUE,
+  registerPrivacyPurgeWorker,
+  startAmblaJobBoss,
+} from "./ambla-jobs.js";
 export { createPrismaTripWorkspace } from "./trip-workspace.js";
 
 export interface DatabaseCorrelation {

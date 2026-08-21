@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, FormField, StatusLabel, TextField, TripShell } from "@ambla/ui";
+import type { TripDetail } from "@ambla/contracts";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
@@ -26,7 +27,10 @@ export default function InboxPage() {
   const [itineraryHref, setItineraryHref] = useState(`/trips/${tripId}/itinerary`);
 
   const load = useCallback(async () => {
-    const result = await requestJson<{ entries?: InboxEntryView[] }>(`/v1/trips/${tripId}/inbox`);
+    const [result] = await Promise.all([
+      requestJson<{ entries?: InboxEntryView[] }>(`/v1/trips/${tripId}/inbox`),
+      requestJson<TripDetail>(`/v1/trips/${tripId}`),
+    ]);
     if (result.ok) {
       setEntries(result.data.entries ?? []);
     }

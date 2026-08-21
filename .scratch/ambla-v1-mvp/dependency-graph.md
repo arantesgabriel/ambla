@@ -28,7 +28,21 @@
 
 ## Current ready frontier
 
-All 35 tickets are Done. M0–M8 are closed in-repository. External production provisioning (Railway, DNS, live provider keys, restore drill, device dogfood) remains a human checkpoint and is **not** claimed as production ready.
+The 2026-08-21 implementation audit invalidated the previous all-Done claim. The authoritative
+remediation state is `docs/qa/Remediation_Tracker.md`.
+
+Active Phase 1 frontier:
+
+```text
+09  GuestSession cookie hardening
+12  optimistic concurrency / strict CAS
+25  offline private-snapshot isolation
+30  CSRF, rate-limit identity, SSRF and operational LGPD purge
+```
+
+Tickets 01, 04, 06, 13, 15–17, 21, 27–28, 31, 33–34 are reopened for later phases. Ticket 35 is
+blocked until remediation evidence replaces file-presence/mock-only release claims. External
+provisioning remains a later human checkpoint and does not satisfy these implementation gaps.
 
 ## Critical spine
 

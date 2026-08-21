@@ -37,12 +37,12 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 import type { AuthRuntime } from "./auth.js";
 import {
-  expectedRevision,
   guestSessionCookie,
   idempotencyKey,
   readCookie,
   requireActor,
   requireCurrentUser,
+  requiredExpectedRevision,
   sendApplicationError,
 } from "./http.js";
 import {
@@ -61,11 +61,8 @@ import {
   type TripItemDetailsPatch,
 } from "@ambla/domain";
 
-function revisionFields(
-  request: FastifyRequest,
-): { expectedRevision: number } | Record<string, never> {
-  const revision = expectedRevision(request);
-  return revision === undefined ? {} : { expectedRevision: revision };
+function revisionFields(request: FastifyRequest): { expectedRevision: number } {
+  return { expectedRevision: requiredExpectedRevision(request) };
 }
 
 function mutationHeaders(request: FastifyRequest) {
@@ -645,7 +642,10 @@ export function registerTripRoutes(
         ...(parsed.data.token === undefined ? {} : { token: parsed.data.token }),
       });
       if (joined.guestSessionToken) {
-        void reply.header("set-cookie", guestSessionCookie(joined.guestSessionToken, false));
+        void reply.header(
+          "set-cookie",
+          guestSessionCookie(joined.guestSessionToken, auth.secureCookies),
+        );
       }
       void reply.status(201);
       return {
@@ -733,6 +733,7 @@ export function registerTripRoutes(
       const params = request.params as { itemId: string; tripId: string };
       const priority = await trips.setPriority({
         actor,
+        ...revisionFields(request),
         itemId: params.itemId,
         level: parsed.data.level,
         tripId: params.tripId,
@@ -1506,6 +1507,7 @@ export function registerTripRoutes(
       }
       const captured = await trips.captureInbox({
         actor,
+        ...revisionFields(request),
         tripId: String((request.params as { tripId: string }).tripId),
         ...(parsed.data.text === undefined ? {} : { text: parsed.data.text }),
         ...(parsed.data.url === undefined ? {} : { url: parsed.data.url }),
@@ -1530,6 +1532,7 @@ export function registerTripRoutes(
       }
       const captured = await trips.captureInbox({
         actor,
+        ...revisionFields(request),
         tripId: String((request.params as { tripId: string }).tripId),
         url: parsed.data.url,
       });
@@ -1553,6 +1556,7 @@ export function registerTripRoutes(
       }
       const updated = await trips.updateInboxCandidate({
         actor,
+        ...revisionFields(request),
         entryId: String((request.params as { entryId: string }).entryId),
         tripId: String((request.params as { tripId: string }).tripId),
         ...(parsed.data.bookingType === undefined ? {} : { bookingType: parsed.data.bookingType }),
@@ -1570,6 +1574,7 @@ export function registerTripRoutes(
       toInboxContract(
         await trips.dismissInbox({
           actor,
+          ...revisionFields(request),
           entryId: String((request.params as { entryId: string }).entryId),
           tripId: String((request.params as { tripId: string }).tripId),
         }),

@@ -42,10 +42,10 @@ Atomic revision+change transaction; retry-sensitive commands idempotent; core tr
 
 ## Acceptance criteria
 
-- [ ] Two clients editing same revision cause one success and one 409 without overwrite.
-- [ ] Manual meaningful mutation increments revision and records actor/executionSource.
-- [ ] Retry with same idempotency key does not duplicate effects.
-- [ ] Unrelated automatic merge is absent unless explicitly modeled.
+- [x] Two clients editing same revision cause one success and one 409 without overwrite.
+- [x] Manual meaningful mutation increments revision and records actor/executionSource.
+- [x] Retry with same idempotency key does not duplicate effects.
+- [x] Unrelated automatic merge is absent unless explicitly modeled.
 
 ## Tests
 
@@ -67,3 +67,11 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 
 2026-08-20 — Mutations use `SELECT … FOR UPDATE`, If-Match, 409 Problem Details, ChangeRecord with actor vs executionSource, and Idempotency-Key replay.
 
+2026-08-21 — Reopened by implementation audit. The transaction accepted both the base and output
+revision, so two clients could write the same N+1 without a conflict. Phase 1 requires strict CAS
+and a real PostgreSQL race proving one success, one 409 and no overwrite (SI-01).
+
+2026-08-21 — Phase 1 remediation complete. Strict PostgreSQL CAS permits exactly one writer for a
+base revision; the losing command returns 409 without overwrite. Every command that mutates the
+official Trip aggregate requires `If-Match`, and the Web client propagates the loaded revision.
+API integration passed 43/43, including the real PostgreSQL race and immutable change evidence.

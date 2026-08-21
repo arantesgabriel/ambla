@@ -1,6 +1,6 @@
 # 09 — Share a Trip with a guest and preserve identity through account claim
 
-**Status:** done
+**Status:** in_progress
 
 ## Milestone
 
@@ -67,3 +67,9 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 
 2026-08-20 — Share secrets returned once; hashes at rest. Guest cookie `ambla.guest_session`. Join + claim keep the same `TripParticipant` id. Playwright `e2e/collaboration.spec.ts` covers join without password.
 
+2026-08-21 — Reopened by implementation audit. The production join path serialized the
+GuestSession cookie without `Secure`; the frontend claim journey also remains future Phase 2 work.
+Phase 1 evidence is tracked as SI-02 in `docs/qa/Remediation_Tracker.md`.
+
+2026-08-21 — SI-02 complete: production GuestSession cookies are Secure, HttpOnly and SameSite=Lax.
+Ticket remains in progress because the frontend account-claim journey is Phase 2 scope.

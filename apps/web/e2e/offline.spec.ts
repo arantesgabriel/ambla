@@ -97,3 +97,51 @@ test("a later user cannot read another traveler's cached trip", async ({ page })
   await expect(page.getByRole("heading", { name: "Colosseum" })).toHaveCount(0);
   await expect(page.getByText(/Loading today/i)).toBeVisible();
 });
+
+test("logout followed by network loss cannot reveal the previous trip snapshot", async ({
+  page,
+}) => {
+  let authenticated = true;
+  let todayOnline = true;
+  await page.route("**/v1/me", async (route) => {
+    if (!authenticated) {
+      await route.fulfill({ body: JSON.stringify({ detail: "Unauthenticated" }), status: 401 });
+      return;
+    }
+    await route.fulfill({
+      body: JSON.stringify({
+        createdAt: "2026-08-20T12:00:00.000Z",
+        displayName: "Ana",
+        id: "user-1",
+      }),
+      contentType: "application/json",
+    });
+  });
+  await page.route("**/v1/auth/methods", async (route) => {
+    await route.fulfill({
+      body: JSON.stringify({ google: false, magicLink: true, password: false }),
+      contentType: "application/json",
+    });
+  });
+  await page.route("**/v1/trips/trip-1/today", async (route) => {
+    if (!todayOnline) {
+      await route.abort("internetdisconnected");
+      return;
+    }
+    await route.fulfill({ body: JSON.stringify(today), contentType: "application/json" });
+  });
+
+  await page.goto("/trips/trip-1/today");
+  await expect(page.getByRole("heading", { name: "Colosseum" })).toBeVisible();
+
+  authenticated = false;
+  todayOnline = false;
+  await page.reload();
+
+  await expect(page.getByRole("heading", { name: "Colosseum" })).toHaveCount(0);
+  await expect(page.getByText(/Loading today/i)).toBeVisible();
+  const privateKeys = await page.evaluate(() =>
+    Object.keys(localStorage).filter((key) => key.startsWith("ambla.critical.")),
+  );
+  expect(privateKeys).toEqual([]);
+});

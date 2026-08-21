@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, FormField, StatusLabel, TextField, TripShell } from "@ambla/ui";
+import type { TripDetail } from "@ambla/contracts";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
@@ -29,10 +30,13 @@ export default function TravelersPage() {
   const [error, setError] = useState<string | undefined>();
 
   const load = useCallback(async () => {
-    const result = await requestJson<{
-      disagreements?: Array<{ field: string; values: string[] }>;
-      participants?: Traveler[];
-    }>(`/v1/trips/${tripId}/travelers`);
+    const [result] = await Promise.all([
+      requestJson<{
+        disagreements?: Array<{ field: string; values: string[] }>;
+        participants?: Traveler[];
+      }>(`/v1/trips/${tripId}/travelers`),
+      requestJson<TripDetail>(`/v1/trips/${tripId}`),
+    ]);
     if (result.ok) {
       setTravelers(result.data.participants ?? []);
       setDisagreements(result.data.disagreements ?? []);
@@ -131,7 +135,14 @@ export default function TravelersPage() {
             void requestJson(`/v1/trips/${tripId}/constraints`, {
               body: JSON.stringify({ scope: "TRIP", type: "note", value: constraint }),
               method: "POST",
-            }).then(() => setConstraint(""));
+            }).then((result) => {
+              if (result.ok) {
+                setConstraint("");
+                void load();
+              } else if (result.status === 409) {
+                setError("Review the latest trip before saving this constraint again.");
+              }
+            });
           }}
         >
           <TextField

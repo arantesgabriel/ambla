@@ -1,4 +1,5 @@
 const USER_KEY = "ambla.offline.user";
+const SESSION_USER_KEY = "ambla.offline.session-user";
 const PREFIX = "ambla.critical.";
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -28,12 +29,16 @@ export interface OfflineStorage {
 }
 
 interface MemoryState {
+  confirmedUserId: string | undefined;
+  identityStorage: Pick<OfflineStorage, "getItem" | "removeItem" | "setItem"> | undefined;
   pending: Array<{ data: unknown; path: string }>;
   storage: OfflineStorage;
   storageLocked: boolean;
 }
 
 const memory: MemoryState = {
+  confirmedUserId: undefined,
+  identityStorage: undefined,
   pending: [],
   storage: createMemoryStorage(),
   storageLocked: false,
@@ -42,6 +47,17 @@ const memory: MemoryState = {
 export function configureOfflineStorage(storage: OfflineStorage): void {
   memory.storage = storage;
   memory.storageLocked = true;
+  memory.confirmedUserId = undefined;
+  memory.identityStorage = undefined;
+}
+
+export function configureOfflineSessionStorage(
+  storage: Pick<OfflineStorage, "getItem" | "removeItem" | "setItem">,
+): void {
+  memory.identityStorage = storage;
+  const persisted = currentOfflineUserId();
+  const sessionUser = storage.getItem(SESSION_USER_KEY);
+  memory.confirmedUserId = persisted && persisted === sessionUser ? persisted : undefined;
 }
 
 export function isCriticalReadPath(path: string): boolean {
@@ -56,6 +72,8 @@ export function currentOfflineUserId(): string | undefined {
 export function isolateOfflineUser(userId: string): void {
   const previous = currentOfflineUserId();
   memory.storage.setItem(USER_KEY, userId);
+  memory.confirmedUserId = userId;
+  memory.identityStorage?.setItem(SESSION_USER_KEY, userId);
   if (previous && previous !== userId) {
     removeKeys((key) => key.startsWith(PREFIX) && !key.startsWith(`${PREFIX}${userId}:`));
   }
@@ -67,6 +85,8 @@ export function isolateOfflineUser(userId: string): void {
 
 export function clearOfflineCache(): void {
   memory.pending = [];
+  memory.confirmedUserId = undefined;
+  memory.identityStorage?.removeItem(SESSION_USER_KEY);
   memory.storage.removeItem(USER_KEY);
   removeKeys((key) => key.startsWith(PREFIX));
 }
@@ -76,7 +96,7 @@ export function rememberCriticalSnapshot(path: string, data: unknown): void {
     return;
   }
   const userId = currentOfflineUserId();
-  if (!userId) {
+  if (!userId || memory.confirmedUserId !== userId) {
     memory.pending.push({ data, path });
     return;
   }
@@ -88,7 +108,7 @@ export function readCriticalSnapshot<T>(
   now = Date.now(),
 ): CriticalSnapshot<T> | undefined {
   const userId = currentOfflineUserId();
-  if (!userId) {
+  if (!userId || memory.confirmedUserId !== userId) {
     return undefined;
   }
   const raw = memory.storage.getItem(snapshotKey(userId, path));
@@ -177,5 +197,9 @@ export function bindBrowserOfflineStorage(): void {
     return;
   }
   memory.storage = window.localStorage;
+  memory.identityStorage = window.sessionStorage;
+  const persisted = currentOfflineUserId();
+  const sessionUser = window.sessionStorage.getItem(SESSION_USER_KEY);
+  memory.confirmedUserId = persisted && persisted === sessionUser ? persisted : undefined;
   memory.storageLocked = true;
 }
