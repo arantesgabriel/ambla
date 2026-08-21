@@ -25,12 +25,23 @@ export function createServiceLogger(options: ServiceLoggerOptions): Logger {
 }
 
 export interface JobCorrelation {
+  readonly capability?: string;
   readonly jobId: string;
   readonly operationId?: string;
+  readonly provider?: string;
+  readonly requestId?: string;
+  readonly tripId?: string;
 }
 
 export function createJobLogger(logger: Logger, correlation: JobCorrelation): Logger {
-  return logger.child(correlation);
+  return logger.child({
+    jobId: correlation.jobId,
+    ...(correlation.capability ? { capability: correlation.capability } : {}),
+    ...(correlation.operationId ? { operationId: correlation.operationId } : {}),
+    ...(correlation.provider ? { provider: correlation.provider } : {}),
+    ...(correlation.requestId ? { requestId: correlation.requestId } : {}),
+    ...(correlation.tripId ? { tripId: correlation.tripId } : {}),
+  });
 }
 
 export interface TelemetryOptions {
@@ -70,7 +81,7 @@ export function initializeTelemetry(options: TelemetryOptions): Telemetry {
     dsn: options.dsn,
     enabled: true,
     environment: options.environment,
-    initialScope: { tags: { service: options.service } },
+    initialScope: { tags: { sentryProject: options.service, service: options.service } },
     integrations(defaultIntegrations) {
       return defaultIntegrations.filter(
         (integration) =>

@@ -291,6 +291,8 @@ const workerEnvironmentSchema = z.object({
   ...providerEnvironment,
   DATABASE_URL: databaseUrl,
   DB_READINESS_TIMEOUT_MS: readinessTimeout,
+  HOST: z.string().min(1).default("0.0.0.0"),
+  WORKER_HEALTH_PORT: positiveInteger.max(65_535).default(3002),
   WORKER_CONCURRENCY: positiveInteger.max(32).default(2),
 });
 
@@ -433,12 +435,14 @@ export interface WorkerConfig {
   readonly enableSmartStopEnrichment: boolean;
   readonly enableWeatherEnrichment: boolean;
   readonly googleMapsServerKey: string | undefined;
+  readonly host: string;
   readonly logLevel: z.infer<typeof logLevel>;
   readonly monthlyProviderBudgetUsd: string | undefined;
   readonly nodeEnv: "development" | "test" | "production";
   readonly deploymentEnvironment: "development" | "test" | "staging" | "production";
   readonly openRouterApiKey: string | undefined;
   readonly openRouterApprovedProviders: readonly string[];
+  readonly port: number;
   readonly providerAlertPercent: number;
   readonly providerBlockPercent: number;
   readonly providerDegradePercent: number;
@@ -458,6 +462,7 @@ export function parseWorkerConfig(environment: RuntimeEnvironment): WorkerConfig
     enableSmartStopEnrichment: parsed.ENABLE_SMART_STOP_ENRICHMENT,
     enableWeatherEnrichment: parsed.ENABLE_WEATHER_ENRICHMENT,
     googleMapsServerKey: parsed.GOOGLE_MAPS_SERVER_KEY,
+    host: parsed.HOST,
     logLevel: parsed.LOG_LEVEL,
     monthlyProviderBudgetUsd: parsed.MONTHLY_PROVIDER_BUDGET_USD,
     nodeEnv: parsed.NODE_ENV,
@@ -467,6 +472,7 @@ export function parseWorkerConfig(environment: RuntimeEnvironment): WorkerConfig
     ),
     openRouterApiKey: parsed.OPENROUTER_API_KEY,
     openRouterApprovedProviders: parseApprovedProviders(parsed.OPENROUTER_APPROVED_PROVIDERS),
+    port: parsed.WORKER_HEALTH_PORT,
     providerAlertPercent: parsed.PROVIDER_ALERT_PERCENT,
     providerBlockPercent: parsed.PROVIDER_BLOCK_PERCENT,
     providerDegradePercent: parsed.PROVIDER_DEGRADE_PERCENT,

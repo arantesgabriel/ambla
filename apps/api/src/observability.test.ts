@@ -86,15 +86,25 @@ describe("safe structured observability", () => {
       service: "ambla-worker",
     });
 
-    createJobLogger(logger, { jobId: "job-123", operationId: "operation-123" }).info("started");
+    createJobLogger(logger, {
+      capability: "ambla_complex",
+      jobId: "job-123",
+      operationId: "operation-123",
+      requestId: "request-123",
+      tripId: "trip-123",
+    }).info("started");
 
     expect(JSON.parse(destination.chunks.join(""))).toEqual(
       expect.objectContaining({
+        capability: "ambla_complex",
         jobId: "job-123",
         operationId: "operation-123",
+        requestId: "request-123",
         service: "ambla-worker",
+        tripId: "trip-123",
       }),
     );
+    expect(destination.chunks.join("")).not.toContain("prompt");
   });
 
   it("includes the API request correlation id in structured request logs", async () => {

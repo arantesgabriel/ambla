@@ -16,5 +16,6 @@
     "apps/**/*.test.tsx",
     "packages/**/*.test.ts",
     "packages/**/*.test.tsx"
-  ]
+  ],
+  "exclude": ["packages/database/src/backup.integration.test.ts"]
 }

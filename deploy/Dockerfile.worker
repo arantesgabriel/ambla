@@ -1,0 +1,37 @@
+# syntax=docker/dockerfile:1
+
+FROM node:24-bookworm-slim AS base
+RUN corepack enable
+WORKDIR /app
+
+FROM base AS deps
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json ./
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+COPY apps/worker/package.json apps/worker/
+COPY packages/application/package.json packages/application/
+COPY packages/config/package.json packages/config/
+COPY packages/contracts/package.json packages/contracts/
+COPY packages/database/package.json packages/database/
+COPY packages/domain/package.json packages/domain/
+COPY packages/integrations/package.json packages/integrations/
+COPY packages/test-support/package.json packages/test-support/
+COPY packages/ui/package.json packages/ui/
+RUN pnpm install --frozen-lockfile
+
+FROM deps AS build
+COPY . .
+ARG DATABASE_URL=postgresql://ambla:build-only@127.0.0.1:5432/ambla_build
+ARG NEXT_PUBLIC_API_URL=http://127.0.0.1:3001
+ENV DATABASE_URL=$DATABASE_URL
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+RUN pnpm --filter @ambla/worker... build
+
+FROM node:24-bookworm-slim AS runtime
+WORKDIR /app
+ENV NODE_ENV=production
+ENV HOST=0.0.0.0
+ENV WORKER_HEALTH_PORT=3002
+COPY --from=build /app /app
+EXPOSE 3002
+CMD ["node", "apps/worker/dist/index.js"]

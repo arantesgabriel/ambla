@@ -20,6 +20,7 @@ describe("web Sentry instrumentation", () => {
       {
         NEXT_PUBLIC_API_URL: "http://localhost:3001",
         NEXT_PUBLIC_SENTRY_DSN: "https://public@example.ingest.sentry.io/42",
+        NODE_ENV: "test",
       },
     );
 
@@ -27,6 +28,8 @@ describe("web Sentry instrumentation", () => {
     expect(options).toHaveLength(1);
     expect(options[0]).toMatchObject({
       enabled: true,
+      environment: "test",
+      initialScope: { tags: { sentryProject: "ambla-web", service: "ambla-web" } },
       sendDefaultPii: false,
       tracesSampleRate: 0,
     });

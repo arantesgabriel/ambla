@@ -1,6 +1,6 @@
 # 33 — Deploy observable services with SLO and release smoke controls
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ User-facing failures map to recoverable states without leaking internals.
 
 ## Acceptance criteria
 
-- [ ] Local/staging definitions build all services and enforce migration ownership/order.
-- [ ] Request → job → provider correlation is testable without sensitive payloads.
-- [ ] SLO/alert/runbook definitions cover core error, budget, backup failure, worker backlog.
-- [ ] Post-deploy smoke covers health, auth/session, Trip read/write, worker and degradation.
+- [x] Local/staging definitions build all services and enforce migration ownership/order.
+- [x] Request → job → provider correlation is testable without sensitive payloads.
+- [x] SLO/alert/runbook definitions cover core error, budget, backup failure, worker backlog.
+- [x] Post-deploy smoke covers health, auth/session, Trip read/write, worker and degradation.
 
 ## Tests
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-21 — Railway/Docker catalogs pin Node 24, US East, and API-only `prisma migrate deploy`. Worker and web images must not migrate. Sentry projects stay `ambla-web` / `ambla-api` / `ambla-worker` and remain no-op without DSNs. Correlation is `requestId`/`operationId`/`jobId`/`tripId`/`provider`/`capability` without prompts or tokens. SLO evaluator encodes 99.5%/99.5%/99% and 50/80/100 error-budget actions. Post-deploy smoke and rollback runbooks are in `docs/ops/` and `tooling/release/`. Residual: human Railway authorization, DNS, live Sentry DSNs, and backup drill (ticket 34).
 

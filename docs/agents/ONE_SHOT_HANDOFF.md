@@ -9,11 +9,12 @@ Este arquivo é um guia operacional de retomada. Ele não substitui os documento
 
 ## Resumo executivo
 
-A missão One-Shot foi preparada, especificada e decomposta em 35 tickets. M0, M1, M2, M3, M4, M5, M6 e M7 estão implementados no branch `feat/mvp-one-shot`. M8 está em andamento.
+A missão One-Shot foi preparada, especificada e decomposta em 35 tickets. M0–M8 estão implementados no branch `feat/mvp-one-shot`.
 
 Estado real:
 
-- Tickets 01–32 estão `done`. M0–M7 estão fechados. M8 avançou pelos tickets 30–32.
+- Tickets 01–35 estão `done`. M0–M8 estão fechados no repositório.
+- A implementação local/CI está completa. Provisionamento externo (Railway, DNS, chaves live, drill de restore, dogfood em dispositivo) permanece checkpoint humano. O produto **não** está production ready.
 - M1 está no commit `cc1893d`. M2 está no commit `a954f2e`. M3 está no commit `f63d1fd`. M4 está no commit `d1a34f6`. M5 está no commit `e57c117`. M6 está no commit `05fcd67`. M7 está no commit `5ad1bbb`.
 - Ideas são TripItems `IDEA` sem day. InboxEntry vira candidato revisável; accept cria item/booking; dismiss preserva a origem. SSRF falha fechado.
 - Overview é projeção. Free Time não gera aviso de incompletude. Os cinco destinos principais têm função real.
@@ -21,7 +22,8 @@ Estado real:
 - Road Journey faz parte da Trip: TravelLeg ≠ RoutePlan, versões append-only, anchors protegidos, SmartStopCandidate ≠ RouteStop.
 - CSRF, headers, rate limits configuráveis e direitos LGPD (acesso/correção/exportação/exclusão com purge em 30 dias) estão operacionais.
 - Spend mensal de providers é atribuído por ambiente (70/85/95/100). Kill switches e falhas de adapter preservam o Trip manual, Timeline e colaboração. Sem créditos de IA visíveis.
-- A próxima feature é o ticket 33: observabilidade, deploy, SLO e release smoke. O ticket 34 também está desbloqueado.
+- Backup/restore: dump criptografado portátil, restore em sibling, retenção 14/8/6, drill humano pendente (`docs/ops/Backup_Restore.md`).
+- Auditoria Closed Alpha: oito seams E2E, evals, índice de evidência **not production ready** (`docs/ops/Closed_Alpha_Evidence.md`).
 
 ## Estado Git e checkpoints
 
@@ -55,7 +57,7 @@ O branch ainda é local. Não há push ou PR registrado. A autenticação do Git
 - Convenção de domínio: `docs/agents/domain.md`
 - Contrato persistente dos agentes: `AGENTS.md`
 
-O grafo foi validado como acíclico. A ready frontier aponta para o ticket 33.
+O grafo foi validado como acíclico. A ready frontier de implementação está vazia; restam checkpoints humanos.
 
 ## Workflow e skills já configurados
 
@@ -400,11 +402,11 @@ Residual não bloqueante:
 - O shell renderiza antes de `/v1/me`. Leituras de cache crítico esperam a identidade da sessão para não vazar snapshot entre usuários.
 - Undo de Smart Stop usa versões anteriores do RoutePlan; ADD_ROUTE_STOP genérico em ChangeSet de Ambla ainda não aplica paradas.
 
-## M8 em andamento
+## M8 fechado
 
-Tickets 30–32 estão `done`. A ready frontier aponta para o ticket 33. O ticket 34 também está desbloqueado quando o overlap de arquivos for baixo.
+Tickets 30–35 estão `done`.
 
-Operadores e viajantes conseguem:
+Operadores e viajantes conseguem, no código:
 
 ```text
 controlar spend mensal por ambiente (alerta 70 / revisão 85 / degrade 95 / block 100)
@@ -424,6 +426,7 @@ Residual não bloqueante:
 - Spend estimado é atribuição operacional, não fatura.
 - Sem fonte live de Weather/fuel, os adapters falham fechados com o fallback documentado.
 - VoiceOver, Safari iOS e Chrome Android continuam checklist humano em `docs/qa/Closed_Alpha_Manual_Smoke.md`.
+- Dump criptografado e restore em sibling estão automatizados; o drill de restore em ambiente autorizado continua checkpoint humano.
 
 ## Escopo já entregue em M6 (contexto)
 
@@ -449,7 +452,7 @@ Residual não bloqueante:
 - Distância ao próximo stop só aparece com precisão/freshness úteis; atraso urbano proativo continua fora de V1.
 - O shell renderiza antes de `/v1/me`. Leituras de cache crítico esperam a identidade da sessão para não vazar snapshot entre usuários.
 
-## Escopo restante: M8 tickets 32–35
+## Escopo M8 — Closed Alpha hardening (feito)
 
 ### M1 — Private manual Trip, auth e Timeline — feito
 
@@ -503,42 +506,21 @@ Residual não bloqueante:
 - 30 — Segurança e caminhos operacionais LGPD. **feito**
 - 31 — Provider budgets, falhas e degradação. **feito**
 - 32 — Acessibilidade, browsers, responsive e performance. **feito**
-- 33 — Observabilidade, deploy, SLO e release smoke.
-- 34 — Backup/restore/recovery.
-- 35 — Auditoria final Closed Alpha.
+- 33 — Observabilidade, deploy, SLO e release smoke. **feito**
+- 34 — Backup/restore/recovery. **feito**
+- 35 — Auditoria final Closed Alpha. **feito**
 
 Os arquivos individuais dos tickets são autoritativos para blockers e acceptance criteria. Não execute um ticket apenas porque o status textual diz `ready-for-agent`; recalcule os blockers primeiro.
 
 ## Próxima sequência blockers-first
 
 ```text
-M0 closed
-→ M1 closed
-→ M2 closed
-→ M3 closed
-→ M4 closed
-→ M5 closed
-→ M6 closed
-→ M7 closed
-→ M8 in progress
-→ 30 security/LGPD done
-→ 31 provider budgets/degradation done
-→ 32 accessibility/browsers/perf done
-→ 33 observability/deploy/SLO
-→ recalculate frontier
+M0–M8 closed in-repo (tickets 01–35 done)
+→ human provisioning / restore drill / device dogfood
+→ production Closed Alpha gate (NFR) only after those checkpoints
 ```
 
-O ticket 33 é o próximo blockers-first. O ticket 34 também está desbloqueado.
-
-Para o ticket 33, releia integralmente:
-
-1. `CONTEXT.md`;
-2. `ARCHITECTURE.md`, `NFR.md` e `IMPLEMENTATION.md`;
-3. canônicos detalhados de observabilidade, SLO e deploy;
-4. ticket 33 e blockers;
-5. Sentry, logs e health próximos.
-
-Use TDD. Observabilidade não pode tornar o core Trip indisponível. Não invente credenciais de produção.
+Não há ticket de implementação restante. Não declarar production ready.
 
 ## Comandos de retomada
 
@@ -605,9 +587,10 @@ branch feat/mvp-one-shot.
 Leia integralmente AGENTS.md, CONTEXT.md e
 docs/agents/ONE_SHOT_HANDOFF.md. Não confunda gates verdes com ticket Done.
 
-M0–M7 (tickets 01–29) estão done. Tickets 30–32 também estão done.
-Confirme o worktree e só então avance. A ready frontier é o ticket 33
-(observabilidade/deploy/SLO). O ticket 34 também está desbloqueado.
+M0–M8 (tickets 01–35) estão done no repositório. A implementação local/CI
+está completa. Não declare production ready: Railway, DNS, chaves live,
+policy OpenRouter, restore drill e dogfood em dispositivo continuam
+checkpoints humanos em docs/ops/Closed_Alpha_Evidence.md.
 
 LLM nunca escreve direto na
 persistência. Preserve provider fact ≠ domain truth, TripProposal ≠ Trip

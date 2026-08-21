@@ -315,7 +315,14 @@ describe("Ambla jobs and evals", () => {
       draft: { defaultCurrency: "EUR", name: "Rome" },
       user: ana,
     });
-    const queued = await trips.enqueueAmblaJob({ kind: "REVIEW", tripId: trip.id, user: ana });
+    const queued = await trips.enqueueAmblaJob({
+      correlationId: "operation-123",
+      kind: "REVIEW",
+      tripId: trip.id,
+      user: ana,
+    });
+    expect(queued.correlationId).toBe("operation-123");
+    expect(queued.payload).toEqual({ tripId: trip.id });
     const first = await trips.processAmblaJob(queued.id);
     const second = await trips.processAmblaJob(queued.id);
     expect(first.status).toBe("SUCCEEDED");

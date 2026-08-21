@@ -13,7 +13,7 @@ import {
   startAmblaJobBoss,
   type DatabaseTracer,
 } from "@ambla/database";
-import { FEATURE_GATES, createOpaqueId } from "@ambla/domain";
+import { FEATURE_GATES, createOpaqueId, recordOperationalMetric } from "@ambla/domain";
 import {
   APPROVED_OPENROUTER_PROVIDERS,
   createEcbFxAdapter,
@@ -132,6 +132,19 @@ async function start(): Promise<void> {
       fx: createEcbFxAdapter(),
       inbox: createInboxUrlFetcher(),
       onAmblaUsage: (telemetry) => {
+        logger.info(
+          {
+            metric: recordOperationalMetric({
+              correlation: {
+                capability: telemetry.capability,
+                provider: telemetry.provider,
+              },
+              kind: "ambla_ai",
+              outcome: telemetry.errorCategory ? "degraded" : "success",
+            }),
+          },
+          "ambla.metric",
+        );
         void database.client.amblaUsageEvent
           .create({
             data: {
@@ -173,7 +186,7 @@ async function start(): Promise<void> {
       ...(jobBoss
         ? {
             jobs: {
-              publish: async (jobId: string) => {
+              publish: async (jobId) => {
                 await jobBoss.send(AMBLA_COMPLEX_QUEUE, { jobId }, { singletonKey: jobId });
               },
             },

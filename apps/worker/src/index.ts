@@ -1,10 +1,12 @@
 import { createTripCommands } from "@ambla/application";
 import { ConfigValidationError, parseWorkerConfig } from "@ambla/config";
 import {
+  createJobLogger,
   createServiceLogger,
   getRuntimeTracer,
   initializeTelemetry,
 } from "@ambla/config/observability";
+import { recordOperationalMetric } from "@ambla/domain";
 import {
   AMBLA_COMPLEX_QUEUE,
   createDatabase,
@@ -12,6 +14,8 @@ import {
   startAmblaJobBoss,
   type DatabaseTracer,
 } from "@ambla/database";
+
+import { startWorkerHealthServer } from "./health.js";
 
 export const workerRuntime = { service: "ambla-worker" } as const;
 
@@ -32,6 +36,11 @@ async function start(): Promise<void> {
 
   try {
     await database.check();
+    const health = await startWorkerHealthServer({
+      check: (correlation) => database.check(correlation),
+      host: config.host,
+      port: config.port,
+    });
     const trips = createTripCommands({
       enableAmblaComplex: config.enableAmblaComplex,
       enableFuelPriceEnrichment: config.enableFuelPriceEnrichment,
@@ -44,24 +53,67 @@ async function start(): Promise<void> {
       AMBLA_COMPLEX_QUEUE,
       { localConcurrency: config.workerConcurrency },
       async ([job]) => {
-        const jobId =
-          job && typeof job.data === "object" && job.data && "jobId" in job.data
-            ? String((job.data as { jobId?: unknown }).jobId ?? "")
-            : "";
+        const payload =
+          job && typeof job.data === "object" && job.data
+            ? (job.data as Record<string, unknown>)
+            : {};
+        const jobId = typeof payload.jobId === "string" ? payload.jobId : "";
         if (!jobId) {
           return;
         }
-        await trips.processAmblaJob(jobId);
+        const span = tracer.startSpan("ambla.job.process", {
+          attributes: {
+            "ambla.job.id": jobId,
+            ...(typeof payload.operationId === "string"
+              ? { "ambla.operation.id": payload.operationId }
+              : {}),
+            ...(typeof payload.requestId === "string"
+              ? { "ambla.request.id": payload.requestId }
+              : {}),
+          },
+        });
+        try {
+          const processed = await trips.processAmblaJob(jobId);
+          const jobLogger = createJobLogger(logger, {
+            jobId,
+            capability: processed.kind,
+            ...(processed.correlationId ? { operationId: processed.correlationId } : {}),
+            ...(processed.tripId ? { tripId: processed.tripId } : {}),
+          });
+          const metric = recordOperationalMetric({
+            correlation: {
+              jobId,
+              capability: processed.kind,
+              operationId: processed.correlationId,
+              tripId: processed.tripId,
+            },
+            kind: "worker_job",
+            outcome:
+              processed.status === "SUCCEEDED"
+                ? "success"
+                : processed.status === "FAILED"
+                  ? "recoverable"
+                  : "success",
+          });
+          jobLogger.info({ metric, status: processed.status }, "ambla.metric");
+        } catch (error) {
+          span.recordException(error instanceof Error ? error : new Error("job-failed"));
+          telemetry.captureException(error);
+          throw error;
+        } finally {
+          span.end();
+        }
       },
     );
     logger.info(
-      { status: "ready", workerConcurrency: config.workerConcurrency },
+      { port: health.port, status: "ready", workerConcurrency: config.workerConcurrency },
       "Worker runtime ready",
     );
 
     const shutdown = async (signal: NodeJS.Signals): Promise<void> => {
       logger.info({ signal }, "Stopping worker");
       await boss.stop({ graceful: true, timeout: 5 });
+      await health.close();
       await database.disconnect();
     };
     process.once("SIGINT", () => void shutdown("SIGINT"));

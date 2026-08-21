@@ -1351,13 +1351,16 @@ export function registerTripRoutes(
           }),
         );
       }
+      const operationHeader = request.headers["x-operation-id"];
+      const fromHeader =
+        typeof operationHeader === "string" && /^[A-Za-z0-9._:-]{1,128}$/.test(operationHeader)
+          ? operationHeader
+          : undefined;
       const job = await trips.enqueueAmblaJob({
         actor,
         kind: parsed.data.kind,
         tripId: String((request.params as { tripId: string }).tripId),
-        ...(parsed.data.correlationId === undefined
-          ? {}
-          : { correlationId: parsed.data.correlationId }),
+        correlationId: parsed.data.correlationId ?? fromHeader ?? request.id,
       });
       void reply.status(202);
       return job;

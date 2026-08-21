@@ -7,6 +7,10 @@ export interface WebSentryOptions {
   readonly beforeSend: (event: WebSentryEvent) => WebSentryEvent;
   readonly dsn: string;
   readonly enabled: true;
+  readonly environment: string;
+  readonly initialScope: {
+    readonly tags: { readonly sentryProject: "ambla-web"; readonly service: "ambla-web" };
+  };
   readonly sendDefaultPii: false;
   readonly tracesSampleRate: 0;
 }
@@ -29,6 +33,8 @@ export function createWebSentryOptions(
     },
     dsn: config.sentryDsn,
     enabled: true,
+    environment: environment.NODE_ENV ?? "development",
+    initialScope: { tags: { sentryProject: "ambla-web", service: "ambla-web" } },
     sendDefaultPii: false,
     tracesSampleRate: 0,
   };

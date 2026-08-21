@@ -1,0 +1,41 @@
+{
+  "region": "us-east4",
+  "environments": ["local", "staging", "production"],
+  "services": [
+    {
+      "name": "web",
+      "sentryProject": "ambla-web",
+      "dockerfile": "deploy/Dockerfile.web",
+      "railwayConfig": "deploy/railway/web.toml",
+      "healthcheckPath": "/",
+      "runsMigrations": false,
+      "watchPatterns": [
+        "apps/web/**",
+        "packages/ui/**",
+        "packages/contracts/**",
+        "packages/config/**"
+      ]
+    },
+    {
+      "name": "api",
+      "sentryProject": "ambla-api",
+      "dockerfile": "deploy/Dockerfile.api",
+      "railwayConfig": "deploy/railway/api.toml",
+      "healthcheckPath": "/health/live",
+      "readinessPath": "/health/ready",
+      "runsMigrations": true,
+      "preDeployCommand": "node apps/api/scripts/migrate.mjs",
+      "watchPatterns": ["apps/api/**", "packages/**"]
+    },
+    {
+      "name": "worker",
+      "sentryProject": "ambla-worker",
+      "dockerfile": "deploy/Dockerfile.worker",
+      "railwayConfig": "deploy/railway/worker.toml",
+      "healthcheckPath": "/health/live",
+      "readinessPath": "/health/ready",
+      "runsMigrations": false,
+      "watchPatterns": ["apps/worker/**", "packages/**"]
+    }
+  ]
+}

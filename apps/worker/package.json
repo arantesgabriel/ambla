@@ -15,7 +15,8 @@
   "dependencies": {
     "@ambla/application": "workspace:*",
     "@ambla/config": "workspace:*",
-    "@ambla/database": "workspace:*"
+    "@ambla/database": "workspace:*",
+    "@ambla/domain": "workspace:*"
   },
   "devDependencies": {
     "tsx": "^4.20.6"

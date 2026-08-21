@@ -85,6 +85,8 @@ incrementally with their vertical feature slices.
 - API: `pnpm --filter @ambla/api dev` (default `http://localhost:3001`)
 - Worker: `pnpm --filter @ambla/worker dev`
 
+The worker exposes the same liveness/readiness split on its own port (default `3002`) so Railway can health-check it without treating providers as dependencies.
+
 The API exposes:
 
 - `GET /health/live`: process liveness only; it does not touch PostgreSQL or providers.
@@ -110,6 +112,10 @@ pnpm test:integration    integration tests
 pnpm db:migrate:deploy   deploy Prisma migrations (API-owned)
 pnpm build               build web, API, worker, and packages
 pnpm check:architecture  enforce the framework-independent Domain boundary
+pnpm check:bundles       enforce first-load JS budgets after build
+pnpm check:deploy        validate Railway/Docker ownership (API-only migrations)
+pnpm check:backup        validate backup/restore runbook and secret-free dump scripts
+pnpm check:closed-alpha  prove eight release seams and pending human checkpoints
 pnpm scan:secrets        scan the checkout for credential signatures
 pnpm scan:dependencies   fail on high/critical dependency advisories
 pnpm verify              run local PR correctness gates (Docker required)
@@ -123,6 +129,10 @@ predecessor, activate a real staged N−1 upgrade once a successor migration exi
 Prisma readiness. Docker must be available. CI or local operators may instead set
 `TEST_DATABASE_URL` to a disposable PostgreSQL 18 database whose database name includes `test`;
 the guard rejects other names.
+
+Encrypted portable dumps, sibling restore, and retention rotation are documented in
+`docs/ops/Backup_Restore.md`. Local rehearsal uses Testcontainers. A human restore drill is still
+required before production.
 
 ## Documentation
 

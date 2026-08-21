@@ -28,9 +28,7 @@
 
 ## Current ready frontier
 
-1. `33-observability-deployment-slo.md`
-
-Tickets 01–32 are Done. M0–M7 are closed. M8 is in progress. Ticket 33 is the next blockers-first slice. Ticket 34 is also unblocked when file overlap is low.
+All 35 tickets are Done. M0–M8 are closed in-repository. External production provisioning (Railway, DNS, live provider keys, restore drill, device dogfood) remains a human checkpoint and is **not** claimed as production ready.
 
 ## Critical spine
 
