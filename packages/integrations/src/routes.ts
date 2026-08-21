@@ -44,6 +44,7 @@ export function createGoogleRoutesAdapter(options: {
           "X-Goog-Api-Key": options.apiKey,
           "X-Goog-FieldMask": "routes.duration,routes.distanceMeters",
         },
+        idempotent: true,
         url: "https://routes.googleapis.com/directions/v2:computeRoutes",
       });
       const route = payload.routes?.[0];

@@ -63,6 +63,14 @@ export const PROCESSING_INVENTORY: readonly ProcessingCategory[] = [
     title: "Operational logs",
   },
   {
+    id: "provider-spend",
+    legalBasis: "LGPD Art. 7, IX — legitimate interest in controlling provider cost",
+    purpose:
+      "Attribute monthly provider spend by environment, capability, and estimated cost — never prompts or precise location.",
+    retention: `${OPERATIONAL_LOG_RETENTION_DAYS} days of operational telemetry by default`,
+    title: "Provider cost telemetry",
+  },
+  {
     id: "foreground-location",
     legalBasis: "LGPD Art. 7, I — specific consent for optional foreground CurrentPositionContext",
     purpose: "Optionally enrich Today and Road Journey while the app is in the foreground.",

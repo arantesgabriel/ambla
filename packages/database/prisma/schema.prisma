@@ -794,6 +794,29 @@ model AmblaUsageEvent {
   @@map("ambla_usage_events")
 }
 
+/// Operational cost attribution. Never store prompts, tokens of private content, or precise location.
+model ProviderSpendEvent {
+  id               String   @id
+  environment      String
+  provider         String
+  capability       String
+  estimatedCostUsd Decimal  @db.Decimal(12, 8)
+  tripId           String?
+  userId           String?
+  model            String?
+  inputTokens      Int?
+  outputTokens     Int?
+  latencyMs        Int?
+  success          Boolean
+  cacheOutcome     String?
+  errorCategory    String?
+  createdAt        DateTime @db.Timestamptz(6)
+
+  @@index([environment, createdAt])
+  @@index([provider, capability, createdAt])
+  @@map("provider_spend_events")
+}
+
 enum AmblaProposalStatus {
   DRAFT
   PRESENTED

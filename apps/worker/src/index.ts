@@ -33,7 +33,10 @@ async function start(): Promise<void> {
   try {
     await database.check();
     const trips = createTripCommands({
-      enableAmblaComplex: true,
+      enableAmblaComplex: config.enableAmblaComplex,
+      enableFuelPriceEnrichment: config.enableFuelPriceEnrichment,
+      enableSmartStopEnrichment: config.enableSmartStopEnrichment,
+      enableWeatherEnrichment: config.enableWeatherEnrichment,
       workspace: createPrismaTripWorkspace(database.client),
     });
     const boss = await startAmblaJobBoss(config.databaseUrl);

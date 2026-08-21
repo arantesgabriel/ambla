@@ -29,9 +29,18 @@ export interface JourneyViewProps {
   readonly mapOpen?: boolean;
   readonly onReplan?: () => void;
   readonly onToggleMap?: () => void;
+  readonly weather?: { readonly summary: string; readonly source: string } | undefined;
+  readonly fuel?: { readonly available: boolean; readonly label: string } | undefined;
 }
 
-export function JourneyView({ journey, mapOpen, onReplan, onToggleMap }: JourneyViewProps) {
+export function JourneyView({
+  fuel,
+  journey,
+  mapOpen,
+  onReplan,
+  onToggleMap,
+  weather,
+}: JourneyViewProps) {
   return (
     <div className={styles.journey}>
       <section aria-labelledby="journey-next" className={styles.block}>
@@ -77,6 +86,12 @@ export function JourneyView({ journey, mapOpen, onReplan, onToggleMap }: Journey
           The map is optional. Next stop and timing stay readable without it.
         </p>
       ) : null}
+      {weather ? (
+        <p className={styles.meta}>
+          {weather.summary} · {weather.source}
+        </p>
+      ) : null}
+      {fuel ? <StatusLabel>{fuel.label}</StatusLabel> : null}
       {journey.degraded ? (
         <StatusLabel>Live routing is unavailable. Your current plan is still readable.</StatusLabel>
       ) : null}

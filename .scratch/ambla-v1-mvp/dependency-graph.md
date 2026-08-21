@@ -28,9 +28,9 @@
 
 ## Current ready frontier
 
-1. `31-provider-budget-degradation.md`
+1. `32-accessibility-browser-performance.md`
 
-Tickets 01–30 are Done. M0–M7 are closed. M8 is in progress. Ticket 31 is the next blockers-first slice. Ticket 32 is also unblocked and may run in parallel when file overlap is low.
+Tickets 01–31 are Done. M0–M7 are closed. M8 is in progress. Ticket 32 is the next blockers-first slice. Tickets 33 and 34 are also unblocked when file overlap is low.
 
 ## Critical spine
 

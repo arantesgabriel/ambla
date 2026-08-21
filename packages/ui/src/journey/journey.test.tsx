@@ -11,6 +11,7 @@ describe("JourneyView", () => {
   it("shows next stop before map and keeps driving, journey and arrival distinct", async () => {
     const { container } = render(
       <JourneyView
+        fuel={{ available: false, label: "Price unavailable" }}
         journey={{
           arrivalLabel: "Arrive ~15:00",
           anchor: { protected: true, timeLabel: "13:00", title: "Pick up Ana" },
@@ -33,6 +34,8 @@ describe("JourneyView", () => {
       />,
     );
     expect(screen.getByText("~7h30 driving")).toBeVisible();
+    expect(screen.getByText("Price unavailable")).toBeVisible();
+    expect(screen.queryByText(/weather/i)).not.toBeInTheDocument();
     expect(screen.getByText("~9h journey")).toBeVisible();
     expect(screen.getByText("Arrive ~15:00")).toBeVisible();
     expect(screen.getByRole("heading", { name: "Pick up Ana" })).toBeVisible();

@@ -131,6 +131,11 @@ export default function TripTodayPage() {
         }}
         onRunningLate={() => setDelayOpen(true)}
         today={today}
+        weather={
+          today.weather
+            ? { source: today.weather.source, summary: today.weather.summary }
+            : undefined
+        }
       />
       {showPrompt ? (
         <section aria-labelledby="location-title">

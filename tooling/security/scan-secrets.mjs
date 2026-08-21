@@ -7,6 +7,7 @@ import process from "node:process";
 const ignoredDirectories = new Set([
   ".git",
   ".next",
+  ".pnpm-store",
   ".turbo",
   "coverage",
   "dist",

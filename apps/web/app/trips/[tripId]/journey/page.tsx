@@ -157,10 +157,20 @@ export default function TripJourneyPage() {
         </select>
       </label>
       <JourneyView
+        fuel={
+          journey.fuel
+            ? { available: journey.fuel.available, label: journey.fuel.label }
+            : { available: false, label: "Price unavailable" }
+        }
         journey={journey}
         mapOpen={mapOpen}
         onReplan={replan}
         onToggleMap={() => setMapOpen((open) => !open)}
+        weather={
+          journey.weather
+            ? { source: journey.weather.source, summary: journey.weather.summary }
+            : undefined
+        }
       />
       <Button onPress={findStops} size="large" variant="secondary">
         Find stop ahead

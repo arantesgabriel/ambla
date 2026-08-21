@@ -39,6 +39,7 @@ describe("API health boundary", () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ checks: { database: "ok" }, status: "ok" });
+    expect(JSON.stringify(response.json())).not.toMatch(/openrouter|google|places|weather|fuel/i);
     expect(readiness.check).toHaveBeenCalledOnce();
   });
 

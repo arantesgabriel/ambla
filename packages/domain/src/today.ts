@@ -2,6 +2,7 @@ import type { AmblaProposal } from "./ambla.js";
 import type { Booking } from "./booking.js";
 import { civilDateInTimeZone, clockTimeInTimeZone } from "./civil-date.js";
 import type { Place } from "./place.js";
+import type { EvidenceLevel } from "./provenance.js";
 import type { TripDay } from "./trip-day.js";
 import { isActivePlanItem, type TripItem, type TripItemStatus } from "./trip-item.js";
 import type { TravelLeg } from "./travel-leg.js";
@@ -58,6 +59,20 @@ export interface TodayRestEntry {
   readonly type: TripItem["type"];
 }
 
+export interface WeatherContext {
+  readonly confidence: EvidenceLevel;
+  readonly observedAt: Date;
+  readonly source: string;
+  readonly summary: string;
+}
+
+export interface FuelContext {
+  readonly available: boolean;
+  readonly label: string;
+  readonly observedAt?: Date;
+  readonly source?: string;
+}
+
 export interface TodayProjection {
   readonly civilDate: string;
   readonly clockTime: string;
@@ -75,6 +90,7 @@ export interface TodayProjection {
   readonly timeZone: string;
   readonly tripId: string;
   readonly tripName: string;
+  readonly weather?: WeatherContext;
 }
 
 export interface TodayImportantChangeInput {

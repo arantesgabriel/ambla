@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ProviderUnavailableError } from "./errors.js";
 import {
   PLACES_DETAILS_FIELD_MASK,
+  PLACES_ENRICHMENT_FIELD_MASK,
   PLACES_SEARCH_FIELD_MASK,
   createFixturePlacesAdapter,
   createGooglePlacesAdapter,
@@ -36,6 +37,7 @@ describe("Google Places adapter", () => {
     );
     expect(PLACES_SEARCH_FIELD_MASK).not.toMatch(/openingHours|priceLevel|rating|restroom/);
     expect(PLACES_DETAILS_FIELD_MASK).not.toMatch(/openingHours|priceLevel|rating/);
+    expect(PLACES_ENRICHMENT_FIELD_MASK).toMatch(/priceLevel|rating/);
     expect(results[0]).toMatchObject({
       externalId: "ChIJcolosseum",
       name: "Colosseum",

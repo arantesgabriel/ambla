@@ -1,6 +1,6 @@
 import { InvalidRoutePlanError } from "./errors.js";
 import { createFlexibilityProfile, type FlexibilityProfile } from "./flexibility.js";
-import { addClockMinutes } from "./today.js";
+import { addClockMinutes, type FuelContext, type WeatherContext } from "./today.js";
 import type { TravelLeg } from "./travel-leg.js";
 
 export const STOP_PREFERENCES = ["FEW", "BALANCED", "FREQUENT"] as const;
@@ -118,6 +118,8 @@ export interface JourneyProjection {
   readonly stops: readonly RouteStop[];
   readonly travelLegId: string;
   readonly tripId: string;
+  readonly weather?: WeatherContext;
+  readonly fuel?: FuelContext;
 }
 
 export function createVehicleContext(input: Partial<VehicleContext> = {}): VehicleContext {

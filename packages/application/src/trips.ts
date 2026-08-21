@@ -79,6 +79,9 @@ import {
   transitionTravelLegState,
   updateInboxCandidate,
   updateTripItemDetails,
+  FEATURE_GATES,
+  PROVIDER_FALLBACKS,
+  allowProviderCall,
   type AmblaJobKind,
   type AmblaProposal,
   type Booking,
@@ -111,6 +114,7 @@ import {
   type TripProfile,
   type TripShareLink,
   type User,
+  type ProviderCapability,
 } from "@ambla/domain";
 
 import {
@@ -146,15 +150,18 @@ import {
   normalizeShareCode,
 } from "./secrets.js";
 import type { TripMutation, TripWorkspace } from "./trip-workspace.js";
+import { createFeatureGates, type ProviderBudgetGate } from "./provider-budget.js";
 import type {
   AmblaModelProvider,
+  FuelPriceProvider,
   FxProvider,
   InboxUrlFetcher,
   PlaceDetailsProvider,
   PlaceSearchProvider,
   RoutingProvider,
+  WeatherProvider,
 } from "@ambla/integrations";
-import { convertAmount } from "@ambla/integrations";
+import { convertAmount, unavailableFuelPrice } from "@ambla/integrations";
 
 export const JOIN_IP_LIMIT = JOIN_SHARE_LIMIT;
 export const JOIN_IP_WINDOW_MS = JOIN_SHARE_WINDOW_MS;
@@ -179,8 +186,13 @@ export interface AmblaJobQueue {
 
 export interface CreateTripCommandsOptions {
   readonly ambla?: AmblaModelProvider;
+  readonly budget?: ProviderBudgetGate;
   readonly clock?: Clock;
   readonly enableAmblaComplex?: boolean;
+  readonly enableFuelPriceEnrichment?: boolean;
+  readonly enableSmartStopEnrichment?: boolean;
+  readonly enableWeatherEnrichment?: boolean;
+  readonly fuel?: FuelPriceProvider;
   readonly fx?: FxProvider;
   readonly inbox?: InboxUrlFetcher;
   readonly jobs?: AmblaJobQueue;
@@ -197,6 +209,7 @@ export interface CreateTripCommandsOptions {
   readonly onCommitted?: (signal: { revision: number; tripId: string }) => Promise<void> | void;
   readonly places?: PlaceSearchProvider & Partial<PlaceDetailsProvider>;
   readonly routes?: RoutingProvider;
+  readonly weather?: WeatherProvider;
   readonly workspace: TripWorkspace;
 }
 
@@ -250,6 +263,94 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
     limit: LOCATION_LIMIT,
     windowMs: LOCATION_WINDOW_MS,
   });
+  const featureGates = createFeatureGates({
+    [FEATURE_GATES.amblaComplex]: options.enableAmblaComplex ?? false,
+    [FEATURE_GATES.fuelPriceEnrichment]: options.enableFuelPriceEnrichment ?? false,
+    [FEATURE_GATES.smartStopEnrichment]: options.enableSmartStopEnrichment ?? false,
+    [FEATURE_GATES.weatherEnrichment]: options.enableWeatherEnrichment ?? false,
+  });
+
+  async function providerAllowed(capability: ProviderCapability): Promise<boolean> {
+    if (options.budget) {
+      return (await options.budget.authorize(capability)).allowed;
+    }
+    return allowProviderCall({ action: "none", capability, gates: featureGates }).allowed;
+  }
+
+  async function recordProviderSpend(input: {
+    capability: ProviderCapability;
+    estimatedCostUsd?: string;
+    provider: string;
+    success: boolean;
+    tripId?: string;
+  }): Promise<void> {
+    await options.budget?.record({
+      capability: input.capability,
+      estimatedCostUsd: input.estimatedCostUsd ?? "0.00",
+      provider: input.provider,
+      success: input.success,
+      ...(input.tripId === undefined ? {} : { tripId: input.tripId }),
+    });
+  }
+
+  async function observeWeather(places: readonly Place[]) {
+    if (!(await providerAllowed("weather")) || !options.weather) {
+      return undefined;
+    }
+    const located = places.find(
+      (place) => place.latitude !== undefined && place.longitude !== undefined,
+    );
+    if (!located || located.latitude === undefined || located.longitude === undefined) {
+      return undefined;
+    }
+    try {
+      const observation = await options.weather.observe({
+        latitude: located.latitude,
+        longitude: located.longitude,
+      });
+      await recordProviderSpend({
+        capability: "weather",
+        provider: observation.source.provider,
+        success: true,
+      });
+      return {
+        confidence: observation.confidence,
+        observedAt: observation.observedAt,
+        source: observation.source.provider,
+        summary: observation.summary,
+      };
+    } catch {
+      return undefined;
+    }
+  }
+
+  async function observeFuel(places: readonly Place[]) {
+    if (!(await providerAllowed("fuel")) || !options.fuel) {
+      return unavailableFuelPrice();
+    }
+    const located = places.find(
+      (place) => place.latitude !== undefined && place.longitude !== undefined,
+    );
+    if (!located || located.latitude === undefined || located.longitude === undefined) {
+      return unavailableFuelPrice();
+    }
+    try {
+      const observation = await options.fuel.observe({
+        latitude: located.latitude,
+        longitude: located.longitude,
+      });
+      if (observation.available) {
+        await recordProviderSpend({
+          capability: "fuel",
+          provider: observation.source?.provider ?? "FUEL",
+          success: true,
+        });
+      }
+      return observation;
+    } catch {
+      return unavailableFuelPrice();
+    }
+  }
 
   function actorLimitKey(actor: Actor): string {
     return actor.kind === "user" ? `user:${actor.user.id}` : `guest:${actor.guestIdentityId}`;
@@ -480,15 +581,30 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
     const planStops = stops.filter((stop) => stop.routePlanId === plan.id);
     const origin = items.find((item) => item.id === travelLeg.originItemId);
     const destination = items.find((item) => item.id === travelLeg.destinationItemId);
-    return projectJourney({
-      destinationTitle: destination?.title ?? "Destination",
-      originTitle: origin?.title ?? "Origin",
-      plan,
-      profile,
-      providersAvailable: { routes: Boolean(options.routes) },
-      stops: planStops,
-      travelLeg,
-    });
+    const placeIds = [
+      ...new Set(
+        [...planStops, origin, destination]
+          .map((entry) => entry?.placeId)
+          .filter((placeId): placeId is string => Boolean(placeId)),
+      ),
+    ];
+    const places = (
+      await Promise.all(placeIds.map((placeId) => workspace.findPlace(placeId)))
+    ).filter((place): place is Place => Boolean(place));
+    const [weather, fuel] = await Promise.all([observeWeather(places), observeFuel(places)]);
+    return {
+      ...projectJourney({
+        destinationTitle: destination?.title ?? "Destination",
+        originTitle: origin?.title ?? "Origin",
+        plan,
+        profile,
+        providersAvailable: { routes: Boolean(options.routes) },
+        stops: planStops,
+        travelLeg,
+      }),
+      fuel,
+      ...(weather === undefined ? {} : { weather }),
+    };
   }
 
   return {
@@ -966,21 +1082,25 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
     async getToday(input: { actor?: Actor; tripId: string; user?: User }) {
       const loaded = await this.getTrip(input);
       const presented = loaded.proposals.filter((proposal) => proposal.status === "PRESENTED");
-      return projectToday({
-        bookings: loaded.bookings,
-        days: loaded.days,
-        items: loaded.items.filter((item) => item.deletedAt === undefined),
-        now: clock.now(),
-        places: loaded.places,
-        presentedProposals: presented,
-        providersAvailable: {
-          ambla: Boolean(options.ambla),
-          location: false,
-          maps: Boolean(options.places),
-        },
-        travelLegs: loaded.travelLegs,
-        trip: loaded.trip,
-      });
+      const weather = await observeWeather(loaded.places);
+      return {
+        ...projectToday({
+          bookings: loaded.bookings,
+          days: loaded.days,
+          items: loaded.items.filter((item) => item.deletedAt === undefined),
+          now: clock.now(),
+          places: loaded.places,
+          presentedProposals: presented,
+          providersAvailable: {
+            ambla: Boolean(options.ambla) && (await providerAllowed("ambla_quick")),
+            location: false,
+            maps: Boolean(options.places),
+          },
+          travelLegs: loaded.travelLegs,
+          trip: loaded.trip,
+        }),
+        ...(weather === undefined ? {} : { weather }),
+      };
     },
 
     async assessForegroundLocation(input: {
@@ -1184,6 +1304,7 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
       let next = current;
       const canRoute =
         Boolean(options.routes) &&
+        (await providerAllowed("routes")) &&
         originPlace?.latitude !== undefined &&
         originPlace.longitude !== undefined &&
         destinationPlace?.latitude !== undefined &&
@@ -1203,7 +1324,7 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
             },
           });
           next = applyRouteEstimate(current, estimate);
-          if (next.originalCost && options.fx) {
+          if (next.originalCost && options.fx && (await providerAllowed("fx"))) {
             try {
               const quote = await options.fx.quote(
                 next.originalCost.currency,
@@ -1320,6 +1441,7 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
       let source = "MANUAL";
       const canRoute =
         Boolean(options.routes) &&
+        (await providerAllowed("routes")) &&
         originPlace?.latitude !== undefined &&
         originPlace.longitude !== undefined &&
         destinationPlace?.latitude !== undefined &&
@@ -1521,6 +1643,7 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         : undefined;
       const canRoute =
         Boolean(options.routes) &&
+        (await providerAllowed("routes")) &&
         originPlace?.latitude !== undefined &&
         originPlace.longitude !== undefined &&
         destinationPlace?.latitude !== undefined &&
@@ -1575,7 +1698,7 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
       await requireAccess({ ...input, action: "read" });
       const journey = await loadJourney(input.tripId, input.travelLegId);
       const searchAlongRoute = options.places?.searchAlongRoute;
-      if (!searchAlongRoute) {
+      if (!searchAlongRoute || !(await providerAllowed("smart_stop_search"))) {
         return {
           candidates: [],
           degraded: true,
@@ -1624,6 +1747,27 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
           detourTolerance: journey.profile.detourTolerance,
           ...(input.needs === undefined ? {} : { combineNeeds: input.needs }),
         });
+        if (
+          (await providerAllowed("smart_stop_enrichment")) &&
+          options.places?.enrich &&
+          candidates.length > 0
+        ) {
+          const enriched = await Promise.all(
+            candidates.slice(0, 3).map(async (candidate) => {
+              const extra = await options.places?.enrich?.(candidate.id);
+              if (!extra) {
+                return candidate;
+              }
+              return {
+                ...candidate,
+                ...(extra.closed === undefined ? {} : { closed: extra.closed }),
+                ...(extra.priceLevel === undefined ? {} : { priceLevel: extra.priceLevel }),
+                ...(extra.rating === undefined ? {} : { rating: extra.rating }),
+              };
+            }),
+          );
+          return { candidates: [...enriched, ...candidates.slice(3)], degraded: false, journey };
+        }
         return { candidates, degraded: false, journey };
       } catch (error) {
         if (!isProviderUnavailable(error)) {
@@ -1683,6 +1827,7 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         : undefined;
       const canRoute =
         Boolean(options.routes) &&
+        (await providerAllowed("routes")) &&
         originPlace?.latitude !== undefined &&
         originPlace.longitude !== undefined &&
         destinationPlace?.latitude !== undefined &&
@@ -1774,24 +1919,28 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
 
     async searchPlaces(input: { actor?: Actor; query: string; tripId: string; user?: User }) {
       await requireAccess({ ...input, action: "read" });
-      if (!options.places) {
+      if (!options.places || !(await providerAllowed("places_search"))) {
         return {
           candidates: [],
           degraded: true,
-          detail: "Places search is unavailable. Add the stop by name.",
+          detail: PROVIDER_FALLBACKS.places,
         };
       }
       try {
-        return { candidates: await options.places.searchText(input.query), degraded: false };
+        const candidates = await options.places.searchText(input.query);
+        await recordProviderSpend({
+          capability: "places_search",
+          provider: "GOOGLE_PLACES",
+          success: true,
+          tripId: input.tripId,
+        });
+        return { candidates, degraded: false };
       } catch (error) {
         if (isProviderUnavailable(error)) {
           return {
             candidates: [],
             degraded: true,
-            detail:
-              error instanceof Error
-                ? error.message
-                : "Places search is unavailable. Add the stop by name.",
+            detail: error instanceof Error ? error.message : PROVIDER_FALLBACKS.places,
           };
         }
         throw error;
@@ -2314,14 +2463,22 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         throw new NotFoundError();
       }
       const insight = /\b(why|insight|conflict|risk|notice)\b/i.test(input.question);
+      const amblaAllowed = await providerAllowed("ambla_quick");
       const asked = await completeStructuredAmbla({
         capability: insight ? "insight" : "answer",
         instructions: contextInstructions(facts.context, input.question),
         schemaName: insight ? "INSIGHT" : "ANSWER",
-        ...(options.ambla ? { model: options.ambla } : {}),
+        ...(options.ambla && amblaAllowed ? { model: options.ambla } : {}),
       });
       if (asked.telemetry) {
         options.onAmblaUsage?.(asked.telemetry);
+        await recordProviderSpend({
+          capability: "ambla_quick",
+          estimatedCostUsd: "0.00",
+          provider: asked.telemetry.provider,
+          success: asked.status === "ready",
+          tripId: access.trip.id,
+        });
       }
       return {
         ...asked,
@@ -2673,7 +2830,7 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         ...(access.actor.kind === "user" ? { actorUserId: access.actor.user.id } : {}),
         ...(input.correlationId === undefined ? {} : { correlationId: input.correlationId }),
       });
-      if (!options.enableAmblaComplex) {
+      if (!options.enableAmblaComplex || !(await providerAllowed("ambla_complex"))) {
         const failed = failJob(
           job,
           clock.now(),

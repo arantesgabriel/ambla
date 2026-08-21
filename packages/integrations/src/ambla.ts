@@ -126,6 +126,10 @@ export function createOpenRouterAmblaAdapter(options: {
         url: OPENROUTER_CHAT_URL,
       });
       const latencyMs = Math.max(0, clock.now().getTime() - started.getTime());
+      const provider = payload.provider ?? approvedProviders[0];
+      if (!provider || !(approvedProviders as readonly string[]).includes(provider)) {
+        throw new PrivacyPolicyError();
+      }
       const content = payload.choices?.[0]?.message?.content;
       let output: unknown;
       try {
@@ -139,7 +143,7 @@ export function createOpenRouterAmblaAdapter(options: {
           capability: request.capability,
           latencyMs,
           model: payload.model ?? model,
-          provider: payload.provider ?? approvedProviders[0] ?? "DeepSeek",
+          provider,
           ...(payload.usage?.prompt_tokens === undefined
             ? {}
             : { inputTokens: payload.usage.prompt_tokens }),

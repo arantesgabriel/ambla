@@ -6,6 +6,7 @@ export * from "./errors.js";
 export * from "./identity.js";
 export * from "./magic-link.js";
 export * from "./privacy.js";
+export * from "./provider-budget.js";
 export * from "./memory-trip-workspace.js";
 export * from "./rate-limit.js";
 export * from "./secrets.js";

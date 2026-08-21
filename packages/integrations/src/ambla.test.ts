@@ -87,6 +87,25 @@ describe("OpenRouter Ambla adapter", () => {
     expect(result.output).toMatchObject({ kind: "ANSWER" });
   });
 
+  it("never selects a noncompliant provider endpoint even if OpenRouter returns one", async () => {
+    const adapter = createOpenRouterAmblaAdapter({
+      apiKey: "or-test-key-not-for-production",
+      fetchJson: vi.fn().mockResolvedValue({
+        choices: [{ message: { content: JSON.stringify({ kind: "ANSWER", summary: "no" }) } }],
+        model: DEFAULT_AMBLA_MODEL,
+        provider: "UnapprovedHost",
+      }),
+    });
+
+    await expect(
+      adapter.complete({
+        capability: "answer",
+        instructions: "Explain Thursday.",
+        schemaName: "ANSWER",
+      }),
+    ).rejects.toBeInstanceOf(PrivacyPolicyError);
+  });
+
   it("lets fixtures stand in for live OpenRouter during ordinary tests", async () => {
     const fixture = createFixtureAmblaAdapter({
       kind: "INSIGHT",

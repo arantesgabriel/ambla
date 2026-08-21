@@ -1,20 +1,30 @@
-import { createTripCommands, createFixedWindowRateLimiter } from "@ambla/application";
+import {
+  createFixedWindowRateLimiter,
+  createProviderBudgetGate,
+  createTripCommands,
+} from "@ambla/application";
 import { ConfigValidationError, parseApiConfig } from "@ambla/config";
 import { getRuntimeTracer } from "@ambla/config/observability";
 import {
   AMBLA_COMPLEX_QUEUE,
   createDatabase,
+  createPrismaProviderSpendStore,
   createTripChangeListener,
   startAmblaJobBoss,
   type DatabaseTracer,
 } from "@ambla/database";
-import { createOpaqueId } from "@ambla/domain";
+import { FEATURE_GATES, createOpaqueId } from "@ambla/domain";
 import {
+  APPROVED_OPENROUTER_PROVIDERS,
   createEcbFxAdapter,
+  createFuelPriceAdapter,
   createGooglePlacesAdapter,
   createGoogleRoutesAdapter,
+  createGoogleWeatherAdapter,
   createInboxUrlFetcher,
   createOpenRouterAmblaAdapter,
+  createProviderCircuit,
+  fetchProviderJson,
 } from "@ambla/integrations";
 
 import { buildApi } from "./app.js";
@@ -57,6 +67,42 @@ async function start(): Promise<void> {
   const jobBoss = config.enableAmblaComplex
     ? await startAmblaJobBoss(config.databaseUrl)
     : undefined;
+  const providerCircuit = createProviderCircuit();
+  const fetchJson: typeof fetchProviderJson = (input) =>
+    fetchProviderJson({ ...input, circuit: providerCircuit });
+  const approvedProviders = config.openRouterApprovedProviders.filter((provider) =>
+    (APPROVED_OPENROUTER_PROVIDERS as readonly string[]).includes(provider),
+  );
+  const budget = createProviderBudgetGate({
+    environment: config.deploymentEnvironment,
+    gates: {
+      [FEATURE_GATES.amblaComplex]: config.enableAmblaComplex,
+      [FEATURE_GATES.fuelPriceEnrichment]: config.enableFuelPriceEnrichment,
+      [FEATURE_GATES.smartStopEnrichment]: config.enableSmartStopEnrichment,
+      [FEATURE_GATES.weatherEnrichment]: config.enableWeatherEnrichment,
+    },
+    onAction: (event) => {
+      logger.warn(
+        {
+          environment: event.environment,
+          event: `provider_budget_${event.action}`,
+          percent: event.percent,
+          spentUsd: event.spentUsd,
+        },
+        "Provider budget threshold reached",
+      );
+    },
+    store: createPrismaProviderSpendStore(database.client),
+    thresholds: {
+      alert: config.providerAlertPercent,
+      block: config.providerBlockPercent,
+      degrade: config.providerDegradePercent,
+      review: config.providerReviewPercent,
+    },
+    ...(config.monthlyProviderBudgetUsd === undefined
+      ? {}
+      : { limitUsd: config.monthlyProviderBudgetUsd }),
+  });
   const api = buildApi({
     auth,
     authenticatedRateLimiter: createFixedWindowRateLimiter({
@@ -77,7 +123,12 @@ async function start(): Promise<void> {
     subscribeTripChanges: async (onChange) => listener.listen(onChange),
     tracer,
     trips: createTripCommands({
+      budget,
       enableAmblaComplex: config.enableAmblaComplex,
+      enableFuelPriceEnrichment: config.enableFuelPriceEnrichment,
+      enableSmartStopEnrichment: config.enableSmartStopEnrichment,
+      enableWeatherEnrichment: config.enableWeatherEnrichment,
+      fuel: createFuelPriceAdapter({ enabled: config.enableFuelPriceEnrichment }),
       fx: createEcbFxAdapter(),
       inbox: createInboxUrlFetcher(),
       onAmblaUsage: (telemetry) => {
@@ -98,14 +149,26 @@ async function start(): Promise<void> {
           .catch(() => undefined);
       },
       places: createGooglePlacesAdapter({
+        fetchJson,
         ...(config.googleMapsServerKey ? { apiKey: config.googleMapsServerKey } : {}),
       }),
       routes: createGoogleRoutesAdapter({
+        fetchJson,
+        ...(config.googleMapsServerKey ? { apiKey: config.googleMapsServerKey } : {}),
+      }),
+      weather: createGoogleWeatherAdapter({
+        fetchJson,
         ...(config.googleMapsServerKey ? { apiKey: config.googleMapsServerKey } : {}),
       }),
       workspace: createPrismaTripWorkspace(database.client),
-      ...(config.openRouterApiKey
-        ? { ambla: createOpenRouterAmblaAdapter({ apiKey: config.openRouterApiKey }) }
+      ...(config.openRouterApiKey && approvedProviders.length > 0
+        ? {
+            ambla: createOpenRouterAmblaAdapter({
+              apiKey: config.openRouterApiKey,
+              approvedProviders,
+              fetchJson,
+            }),
+          }
         : {}),
       ...(jobBoss
         ? {

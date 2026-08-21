@@ -1,6 +1,6 @@
 # AMBLA V1 MVP — Guia de handoff da missão One-Shot
 
-**Snapshot:** 2026-08-20  
+**Snapshot:** 2026-08-21  
 **Repositório:** `/Users/aidcrusadergabrielarantes/Documents/Fontes/ambla`  
 **Branch de trabalho:** `feat/mvp-one-shot`  
 **Objetivo:** permitir que outro agente retome a implementação completa M0–M8 sem repetir trabalho, perder decisões ou declarar entregas prematuramente.
@@ -13,14 +13,15 @@ A missão One-Shot foi preparada, especificada e decomposta em 35 tickets. M0, M
 
 Estado real:
 
-- Tickets 01–30 estão `done`. M0–M7 estão fechados. M8 começou pelo ticket 30.
+- Tickets 01–31 estão `done`. M0–M7 estão fechados. M8 avançou pelos tickets 30 e 31.
 - M1 está no commit `cc1893d`. M2 está no commit `a954f2e`. M3 está no commit `f63d1fd`. M4 está no commit `d1a34f6`. M5 está no commit `e57c117`. M6 está no commit `05fcd67`. M7 está no commit `5ad1bbb`.
 - Ideas são TripItems `IDEA` sem day. InboxEntry vira candidato revisável; accept cria item/booking; dismiss preserva a origem. SSRF falha fechado.
 - Overview é projeção. Free Time não gera aviso de incompletude. Os cinco destinos principais têm função real.
 - Today é projeção Now/Next/Important Change/Rest of Day. Offline read é cache por usuário, sem fila de mutação. CurrentPositionContext é efêmero.
 - Road Journey faz parte da Trip: TravelLeg ≠ RoutePlan, versões append-only, anchors protegidos, SmartStopCandidate ≠ RouteStop.
 - CSRF, headers, rate limits configuráveis e direitos LGPD (acesso/correção/exportação/exclusão com purge em 30 dias) estão operacionais.
-- A próxima feature é o ticket 31: orçamentos de provider, falhas e degradação.
+- Spend mensal de providers é atribuído por ambiente (70/85/95/100). Kill switches e falhas de adapter preservam o Trip manual, Timeline e colaboração. Sem créditos de IA visíveis.
+- A próxima feature é o ticket 32: acessibilidade, browsers, responsive e performance. Tickets 33 e 34 também estão desbloqueados.
 
 ## Estado Git e checkpoints
 
@@ -43,7 +44,7 @@ cc1893d feat: add magic-link auth, private trips, and itinerary timeline workspa
 a954f2e feat: add guest collaboration, bookings, revision history, and realtime invalidation
 ```
 
-O branch ainda é local. Não há push ou PR registrado. A autenticação do GitHub CLI estava inválida; por isso o tracker oficial desta missão é Markdown local. M7 fecha no commit `5ad1bbb`. M8 ticket 30 está neste worktree, ainda sem commit de milestone.
+O branch ainda é local. Não há push ou PR registrado. A autenticação do GitHub CLI estava inválida; por isso o tracker oficial desta missão é Markdown local. M7 fecha no commit `5ad1bbb`. M8 tickets 30 e 31 estão neste worktree, ainda sem commit de milestone.
 
 ## Artefatos de planejamento já produzidos
 
@@ -54,7 +55,7 @@ O branch ainda é local. Não há push ou PR registrado. A autenticação do Git
 - Convenção de domínio: `docs/agents/domain.md`
 - Contrato persistente dos agentes: `AGENTS.md`
 
-O grafo foi validado como acíclico. A ready frontier aponta para o ticket 24.
+O grafo foi validado como acíclico. A ready frontier aponta para o ticket 32.
 
 ## Workflow e skills já configurados
 
@@ -230,6 +231,12 @@ Resultado:
 
 O teste PostgreSQL real exige Docker. No sandbox, o socket Docker precisou de execução escalada.
 
+Última rodada integrada após o ticket 31 (worktree uncommitted):
+
+- lint, typecheck, unit, API/web integration, Playwright Chromium 17/17 (inclui `e2e/degradation.spec.ts` e `e2e/privacy.spec.ts`), PostgreSQL 18 N−1, build e architecture: verdes.
+- `pnpm format:check`: verde.
+- `pnpm scan:secrets`: verde. O scanner ignora `.pnpm-store`; uma falha anterior veio de varrer o store pnpm, não de secret de produto.
+
 Use `CI=true` em comandos pnpm não interativos. Sem isso, o pnpm pode abortar ao reconciliar `node_modules` por falta de TTY.
 
 ## M0 fechado
@@ -367,7 +374,7 @@ Tickets 24–26 estão `done`.
 
 ## M7 fechado
 
-Tickets 27–29 estão `done`. A ready frontier aponta para o ticket 30.
+Tickets 27–29 estão `done`.
 
 Um viajante consegue:
 
@@ -393,7 +400,30 @@ Residual não bloqueante:
 - O shell renderiza antes de `/v1/me`. Leituras de cache crítico esperam a identidade da sessão para não vazar snapshot entre usuários.
 - Undo de Smart Stop usa versões anteriores do RoutePlan; ADD_ROUTE_STOP genérico em ChangeSet de Ambla ainda não aplica paradas.
 
-## Escopo que ainda falta: M8
+## M8 em andamento
+
+Tickets 30–31 estão `done`. A ready frontier aponta para o ticket 32. Tickets 33 e 34 também estão desbloqueados quando o overlap de arquivos for baixo.
+
+Operadores e viajantes conseguem:
+
+```text
+controlar spend mensal por ambiente (alerta 70 / revisão 85 / degrade 95 / block 100)
+→ matar Ambla complexo, Smart Stop deep enrich, Weather e fuel sem perder Timeline
+→ continuar o Trip salvo se OpenRouter, Places, Routes, Maps, location, Weather, fuel, FX ou a rede falharem
+→ nunca ver créditos de IA
+→ /health/ready depende só do PostgreSQL
+```
+
+Weather é omitido. Fuel mostra `Price unavailable`. OpenRouter rejeita provider fora da allowlist mesmo se o gateway devolver um. Retry limitado só em queries idempotentes; circuito in-process falha rápido. Migrations `20260821000000_privacy_requests` e `20260821010000_provider_spend_events`.
+
+Residual não bloqueante:
+
+- Hydration warning em `/trips/new` quando sessionStorage já tem rascunho.
+- Smoke live Google/OpenRouter e budgets de billing de produção continuam checkpoint humano.
+- Spend estimado é atribuição operacional, não fatura.
+- Sem fonte live de Weather/fuel, os adapters falham fechados com o fallback documentado.
+
+## Escopo já entregue em M6 (contexto)
 
 Um viajante consegue:
 
@@ -417,7 +447,7 @@ Residual não bloqueante:
 - Distância ao próximo stop só aparece com precisão/freshness úteis; atraso urbano proativo continua fora de V1.
 - O shell renderiza antes de `/v1/me`. Leituras de cache crítico esperam a identidade da sessão para não vazar snapshot entre usuários.
 
-## Escopo que ainda falta: M7–M8
+## Escopo restante: M8 tickets 32–35
 
 ### M1 — Private manual Trip, auth e Timeline — feito
 
@@ -469,7 +499,7 @@ Residual não bloqueante:
 ### M8 — Closed Alpha hardening
 
 - 30 — Segurança e caminhos operacionais LGPD. **feito**
-- 31 — Provider budgets, falhas e degradação.
+- 31 — Provider budgets, falhas e degradação. **feito**
 - 32 — Acessibilidade, browsers, responsive e performance.
 - 33 — Observabilidade, deploy, SLO e release smoke.
 - 34 — Backup/restore/recovery.
@@ -490,21 +520,22 @@ M0 closed
 → M7 closed
 → M8 in progress
 → 30 security/LGPD done
-→ 31 provider budgets/degradation
+→ 31 provider budgets/degradation done
+→ 32 accessibility/browsers/perf
 → recalculate frontier
 ```
 
-O ticket 31 é o próximo blockers-first. O ticket 32 também está desbloqueado.
+O ticket 32 é o próximo blockers-first. Os tickets 33 e 34 também estão desbloqueados.
 
-Para o ticket 31, releia integralmente:
+Para o ticket 32, releia integralmente:
 
 1. `CONTEXT.md`;
-2. `PRODUCT.md`, `DOMAIN.md`, `ARCHITECTURE.md`, `INTEGRATIONS.md`, `NFR.md` e `IMPLEMENTATION.md`;
-3. canônicos detalhados de providers, budgets, kill switches e degradação;
-4. ticket 31 e blockers;
-5. adapters, feature gates e testes próximos.
+2. `PRODUCT.md`, `DESIGN.md`, `ARCHITECTURE.md`, `NFR.md` e `IMPLEMENTATION.md`;
+3. canônicos detalhados de a11y, browsers, responsive e performance;
+4. ticket 32 e blockers;
+5. shells, Playwright e budgets próximos.
 
-Use TDD. Provider fact is never truth. Privacy fail-closed. Core saved Trip does not depend on external providers.
+Use TDD. Cor não carrega semântica sozinha. Today/Journey permanecem low-attention. Não declare Done sem a matriz de browsers e axe.
 
 ## Comandos de retomada
 
@@ -546,14 +577,15 @@ Especializações úteis nas próximas fases:
 
 - Domain/Application + Persistence/API para Road Journey e Smart Stops.
 - Frontend/Design System para JourneyShell e low-attention UI.
-- QA/A11y/NFR independente nos tickets HIGH e no M8.
+- QA/A11y/NFR independente no ticket 32 e no restante do M8.
 
 ## Riscos e checkpoints conhecidos
 
 - GitHub Actions foi validado por gates locais, mas ainda não rodou em infraestrutura GitHub real.
 - Railway, Sentry, OAuth Google, email transacional, Google Maps, OpenRouter, DNS e restore environment exigirão provisioning humano; nenhum deles deve receber credencial fabricada.
-- As migrations de produto já cobrem auth/users, trips, items, destinations, colaboração, Places/Routes, Ambla e Inbox (`inbox_entries`).
-- O harness N−1 já executa predecessor → full; o timeout do teste N−1 foi elevado para 30s após a migration Ambla. Confirme-o de novo ao adicionar a próxima migration.
+- As migrations de produto já cobrem auth/users, trips, items, destinations, colaboração, Places/Routes, Ambla, Inbox (`inbox_entries`), privacy requests e provider spend.
+- O harness N−1 já executa predecessor → full. Após as migrations de privacy e provider spend, o teste N−1 passou de novo; reconfirme-o ao adicionar a próxima migration.
+- `tooling/security/scan-secrets.mjs` ignora `.pnpm-store` além de `node_modules`/`dist`.
 - Remova o override `deepmerge-ts@8.0.1` quando o Prisma adotar versão corrigida compatível e revalide audit/generate/migrations.
 - O Sentry client é lazy. Erros ocorridos antes do chunk carregar podem não ser capturados; observabilidade não pode tornar o core Trip indisponível.
 - Não há axe/Playwright multi-browser instalado neste ponto. O ticket 32 exige a matriz final completa, mesmo que o ticket 03 seja aceito com evidência atual.
@@ -570,9 +602,9 @@ branch feat/mvp-one-shot.
 Leia integralmente AGENTS.md, CONTEXT.md e
 docs/agents/ONE_SHOT_HANDOFF.md. Não confunda gates verdes com ticket Done.
 
-M0–M7 (tickets 01–29) estão done. Confirme o worktree e só então avance.
-A ready frontier é o ticket 30 (segurança/LGPD). Não comece M8 sem
-autorização explícita.
+M0–M7 (tickets 01–29) estão done. Tickets 30 e 31 também estão done.
+Confirme o worktree e só então avance. A ready frontier é o ticket 32
+(a11y/browsers/perf). Tickets 33 e 34 também estão desbloqueados.
 
 LLM nunca escreve direto na
 persistência. Preserve provider fact ≠ domain truth, TripProposal ≠ Trip

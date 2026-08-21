@@ -203,12 +203,21 @@ const featureEnvironment = {
   ENABLE_FUEL_PRICE_ENRICHMENT: booleanFromEnvironment,
 } as const;
 
+const percentThreshold = z.coerce.number().int().min(1).max(100);
+const deploymentEnvironment = z.enum(["development", "test", "staging", "production"]);
+
 const providerEnvironment = {
   GOOGLE_CLIENT_ID: optionalString,
   GOOGLE_CLIENT_SECRET: optionalString,
   GOOGLE_MAPS_SERVER_KEY: optionalString,
   OPENROUTER_API_KEY: optionalString,
+  OPENROUTER_APPROVED_PROVIDERS: optionalString,
   MONTHLY_PROVIDER_BUDGET_USD: optionalMoney,
+  AMBLA_DEPLOYMENT_ENVIRONMENT: deploymentEnvironment.optional(),
+  PROVIDER_ALERT_PERCENT: percentThreshold.default(70),
+  PROVIDER_REVIEW_PERCENT: percentThreshold.default(85),
+  PROVIDER_DEGRADE_PERCENT: percentThreshold.default(95),
+  PROVIDER_BLOCK_PERCENT: percentThreshold.default(100),
 } as const;
 
 const apiEnvironmentSchema = z
@@ -317,6 +326,20 @@ function parseEnvironment<T>(schema: z.ZodType<T>, environment: RuntimeEnvironme
   throw new ConfigValidationError(variables);
 }
 
+function parseApprovedProviders(value: string | undefined): readonly string[] {
+  const providers = (value?.split(",") ?? ["DeepSeek"])
+    .map((provider) => provider.trim())
+    .filter(Boolean);
+  return providers.length > 0 ? providers : ["DeepSeek"];
+}
+
+function resolveDeploymentEnvironment(
+  explicit: "development" | "production" | "staging" | "test" | undefined,
+  nodeEnv: "development" | "production" | "test",
+): "development" | "production" | "staging" | "test" {
+  return explicit ?? nodeEnv;
+}
+
 const DEVELOPMENT_AUTH_SECRET = "ambla-development-auth-secret-not-for-production";
 
 export interface ApiConfig {
@@ -340,7 +363,13 @@ export interface ApiConfig {
   readonly maxWebSocketsPerUser: number;
   readonly monthlyProviderBudgetUsd: string | undefined;
   readonly nodeEnv: "development" | "test" | "production";
+  readonly deploymentEnvironment: "development" | "test" | "staging" | "production";
   readonly openRouterApiKey: string | undefined;
+  readonly openRouterApprovedProviders: readonly string[];
+  readonly providerAlertPercent: number;
+  readonly providerBlockPercent: number;
+  readonly providerDegradePercent: number;
+  readonly providerReviewPercent: number;
   readonly port: number;
   readonly publicApiRateLimitPerMinute: number;
   readonly authenticatedApiRateLimitPerMinute: number;
@@ -377,7 +406,16 @@ export function parseApiConfig(environment: RuntimeEnvironment): ApiConfig {
     maxWebSocketsPerUser: parsed.MAX_WEBSOCKETS_PER_USER,
     monthlyProviderBudgetUsd: parsed.MONTHLY_PROVIDER_BUDGET_USD,
     nodeEnv: parsed.NODE_ENV,
+    deploymentEnvironment: resolveDeploymentEnvironment(
+      parsed.AMBLA_DEPLOYMENT_ENVIRONMENT,
+      parsed.NODE_ENV,
+    ),
     openRouterApiKey: parsed.OPENROUTER_API_KEY,
+    openRouterApprovedProviders: parseApprovedProviders(parsed.OPENROUTER_APPROVED_PROVIDERS),
+    providerAlertPercent: parsed.PROVIDER_ALERT_PERCENT,
+    providerBlockPercent: parsed.PROVIDER_BLOCK_PERCENT,
+    providerDegradePercent: parsed.PROVIDER_DEGRADE_PERCENT,
+    providerReviewPercent: parsed.PROVIDER_REVIEW_PERCENT,
     port: parsed.PORT,
     publicApiRateLimitPerMinute: parsed.RATE_LIMIT_PUBLIC_PER_MINUTE,
     authenticatedApiRateLimitPerMinute: parsed.RATE_LIMIT_AUTHENTICATED_PER_MINUTE,
@@ -398,7 +436,13 @@ export interface WorkerConfig {
   readonly logLevel: z.infer<typeof logLevel>;
   readonly monthlyProviderBudgetUsd: string | undefined;
   readonly nodeEnv: "development" | "test" | "production";
+  readonly deploymentEnvironment: "development" | "test" | "staging" | "production";
   readonly openRouterApiKey: string | undefined;
+  readonly openRouterApprovedProviders: readonly string[];
+  readonly providerAlertPercent: number;
+  readonly providerBlockPercent: number;
+  readonly providerDegradePercent: number;
+  readonly providerReviewPercent: number;
   readonly sentryDsn: string | undefined;
   readonly sentryEnvironment: string | undefined;
   readonly workerConcurrency: number;
@@ -417,7 +461,16 @@ export function parseWorkerConfig(environment: RuntimeEnvironment): WorkerConfig
     logLevel: parsed.LOG_LEVEL,
     monthlyProviderBudgetUsd: parsed.MONTHLY_PROVIDER_BUDGET_USD,
     nodeEnv: parsed.NODE_ENV,
+    deploymentEnvironment: resolveDeploymentEnvironment(
+      parsed.AMBLA_DEPLOYMENT_ENVIRONMENT,
+      parsed.NODE_ENV,
+    ),
     openRouterApiKey: parsed.OPENROUTER_API_KEY,
+    openRouterApprovedProviders: parseApprovedProviders(parsed.OPENROUTER_APPROVED_PROVIDERS),
+    providerAlertPercent: parsed.PROVIDER_ALERT_PERCENT,
+    providerBlockPercent: parsed.PROVIDER_BLOCK_PERCENT,
+    providerDegradePercent: parsed.PROVIDER_DEGRADE_PERCENT,
+    providerReviewPercent: parsed.PROVIDER_REVIEW_PERCENT,
     sentryDsn: parsed.SENTRY_DSN,
     sentryEnvironment: parsed.SENTRY_ENVIRONMENT,
     workerConcurrency: parsed.WORKER_CONCURRENCY,

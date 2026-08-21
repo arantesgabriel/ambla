@@ -53,6 +53,11 @@ names and a `.env.example` pointer; validation errors never echo secret values.
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` must be configured together.
 - Feature gates, provider budget, worker concurrency, ports, and log levels are parsed into typed
   values rather than read ad hoc from `process.env`.
+- `MONTHLY_PROVIDER_BUDGET_USD` is per deployment environment (`AMBLA_DEPLOYMENT_ENVIRONMENT` or
+  `NODE_ENV`). Thresholds 70/85/95/100 emit internal alerts, then degrade and block expensive
+  non-critical calls. Kill switches `ENABLE_AMBLA_COMPLEX`, `ENABLE_SMART_STOP_ENRICHMENT`,
+  `ENABLE_WEATHER_ENRICHMENT`, and `ENABLE_FUEL_PRICE_ENRICHMENT` default off. Core saved Trip,
+  Timeline, and collaboration stay available.
 
 ## PostgreSQL and migrations
 

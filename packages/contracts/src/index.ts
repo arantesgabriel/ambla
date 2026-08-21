@@ -338,6 +338,14 @@ export const todaySchema = z.object({
     location: z.boolean(),
     maps: z.boolean(),
   }),
+  weather: z
+    .object({
+      confidence: z.string(),
+      observedAt: z.string().or(z.date()),
+      source: z.string(),
+      summary: z.string(),
+    })
+    .optional(),
   restOfDay: z.array(
     z.object({
       bookingConfirmed: z.boolean(),
@@ -578,6 +586,22 @@ export const journeySchema = z.object({
     }),
   }),
   providersAvailable: z.object({ routes: z.boolean() }),
+  weather: z
+    .object({
+      confidence: z.string(),
+      observedAt: z.string().or(z.date()),
+      source: z.string(),
+      summary: z.string(),
+    })
+    .optional(),
+  fuel: z
+    .object({
+      available: z.boolean(),
+      label: z.string(),
+      observedAt: z.string().or(z.date()).optional(),
+      source: z.string().optional(),
+    })
+    .optional(),
   state: z.enum(["PLANNING", "READY", "ACTIVE", "ARRIVED", "CANCELLED"]),
   stops: z.array(
     z.object({

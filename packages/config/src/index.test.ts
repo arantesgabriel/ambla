@@ -82,6 +82,22 @@ describe("runtime configuration", () => {
     expect(config).not.toHaveProperty("databaseUrl");
   });
 
+  it("parses independent environment quotas and budget thresholds", () => {
+    const config = parseApiConfig({
+      AMBLA_DEPLOYMENT_ENVIRONMENT: "staging",
+      DATABASE_URL: databaseUrl,
+      MONTHLY_PROVIDER_BUDGET_USD: "250.00",
+      OPENROUTER_APPROVED_PROVIDERS: "DeepSeek",
+      PROVIDER_DEGRADE_PERCENT: "95",
+    });
+    expect(config.deploymentEnvironment).toBe("staging");
+    expect(config.monthlyProviderBudgetUsd).toBe("250.00");
+    expect(config.openRouterApprovedProviders).toEqual(["DeepSeek"]);
+    expect(config.providerAlertPercent).toBe(70);
+    expect(config.providerDegradePercent).toBe(95);
+    expect(config.providerBlockPercent).toBe(100);
+  });
+
   it("fails required API configuration with variable names but never values", () => {
     const secretValue = "mysql://admin:do-not-leak@localhost/not-valid";
 

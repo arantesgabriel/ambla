@@ -60,9 +60,10 @@ export interface TodayViewProps {
   };
   readonly onRunningLate?: () => void;
   readonly today: TodayViewModel;
+  readonly weather?: { readonly summary: string; readonly source: string } | undefined;
 }
 
-export function TodayView({ ambla, onRunningLate, today }: TodayViewProps) {
+export function TodayView({ ambla, onRunningLate, today, weather }: TodayViewProps) {
   return (
     <div className={styles.today}>
       <section aria-labelledby="today-now" className={styles.block}>
@@ -155,6 +156,12 @@ export function TodayView({ ambla, onRunningLate, today }: TodayViewProps) {
             I’m running late
           </Button>
         </div>
+      ) : null}
+
+      {weather ? (
+        <p className={styles.meta}>
+          {weather.summary} · {weather.source}
+        </p>
       ) : null}
 
       {ambla ? (

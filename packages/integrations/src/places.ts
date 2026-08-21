@@ -9,6 +9,8 @@ export const PLACES_SEARCH_FIELD_MASK =
 export const PLACES_DETAILS_FIELD_MASK =
   "id,displayName,formattedAddress,location,primaryType,timeZone";
 
+export const PLACES_ENRICHMENT_FIELD_MASK = "id,rating,priceLevel,currentOpeningHours.openNow";
+
 export interface PlaceSearchProvider {
   searchAlongRoute?(query: AlongRouteQuery): Promise<AlongRouteCandidate[]>;
   searchText(query: string): Promise<PlaceCandidate[]>;
@@ -27,7 +29,14 @@ export interface AlongRouteCandidate extends PlaceCandidate {
 }
 
 export interface PlaceDetailsProvider {
+  enrich?(externalId: string): Promise<PlaceEnrichment | undefined>;
   lookup(externalId: string): Promise<{ timezone?: string } | undefined>;
+}
+
+export interface PlaceEnrichment {
+  readonly closed?: boolean;
+  readonly priceLevel?: number;
+  readonly rating?: number;
 }
 
 interface GooglePlacesSearchResponse {
@@ -63,10 +72,38 @@ export function createGooglePlacesAdapter(options: {
           "X-Goog-Api-Key": options.apiKey,
           "X-Goog-FieldMask": PLACES_DETAILS_FIELD_MASK,
         },
+        idempotent: true,
         method: "GET",
         url: `https://places.googleapis.com/v1/places/${encodeURIComponent(externalId)}`,
       });
       return payload.timeZone?.id ? { timezone: payload.timeZone.id } : undefined;
+    },
+
+    async enrich(externalId) {
+      if (!options.apiKey) {
+        return undefined;
+      }
+      const payload = await fetchJson<{
+        currentOpeningHours?: { openNow?: boolean };
+        priceLevel?: string;
+        rating?: number;
+      }>({
+        capability: "Places",
+        headers: {
+          "X-Goog-Api-Key": options.apiKey,
+          "X-Goog-FieldMask": PLACES_ENRICHMENT_FIELD_MASK,
+        },
+        idempotent: true,
+        method: "GET",
+        url: `https://places.googleapis.com/v1/places/${encodeURIComponent(externalId)}`,
+      });
+      return {
+        ...(payload.currentOpeningHours?.openNow === false ? { closed: true } : {}),
+        ...(payload.rating === undefined ? {} : { rating: payload.rating }),
+        ...(payload.priceLevel === undefined
+          ? {}
+          : { priceLevel: priceLevelRank(payload.priceLevel) }),
+      };
     },
 
     async searchText(query) {
@@ -87,6 +124,7 @@ export function createGooglePlacesAdapter(options: {
           "X-Goog-Api-Key": options.apiKey,
           "X-Goog-FieldMask": PLACES_SEARCH_FIELD_MASK,
         },
+        idempotent: true,
         url: "https://places.googleapis.com/v1/places:searchText",
       });
       return (payload.places ?? []).flatMap((place) => {
@@ -113,10 +151,29 @@ export function createGooglePlacesAdapter(options: {
   };
 }
 
+function priceLevelRank(value: string): number {
+  if (value.includes("FREE")) {
+    return 0;
+  }
+  if (value.includes("INEXPENSIVE")) {
+    return 1;
+  }
+  if (value.includes("MODERATE")) {
+    return 2;
+  }
+  if (value.includes("EXPENSIVE") && !value.includes("VERY")) {
+    return 3;
+  }
+  return 4;
+}
+
 export function createFixturePlacesAdapter(
   candidates: PlaceCandidate[] = [],
 ): PlaceSearchProvider & PlaceDetailsProvider {
   return {
+    async enrich() {
+      return undefined;
+    },
     async lookup() {
       return undefined;
     },
