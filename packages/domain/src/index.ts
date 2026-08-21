@@ -14,6 +14,7 @@ export * from "./money.js";
 export * from "./overview.js";
 export * from "./participant.js";
 export * from "./place.js";
+export * from "./privacy.js";
 export * from "./position.js";
 export * from "./policy.js";
 export * from "./priority.js";

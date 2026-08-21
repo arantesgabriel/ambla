@@ -7,6 +7,7 @@ const stylesheets = [
   "foundations/foundations.css",
   "layout/layout.module.css",
   "primitives/primitives.module.css",
+  "privacy/privacy.module.css",
   "shells/shells.module.css",
   "timeline/timeline.module.css",
   "today/today.module.css",

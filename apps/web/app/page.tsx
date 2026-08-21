@@ -75,6 +75,7 @@ export default function HomePage() {
                 Plan a trip
               </Link>
               <Link href="/trips">Your trips</Link>
+              <Link href="/privacy">Privacy</Link>
             </div>
           </section>
         )}

@@ -13,11 +13,14 @@ describe("runtime configuration", () => {
   it("parses API defaults and optional provider credentials without requiring them", () => {
     expect(parseApiConfig({ DATABASE_URL: databaseUrl })).toEqual(
       expect.objectContaining({
+        authenticatedApiRateLimitPerMinute: 300,
         databaseUrl,
         databaseReadinessTimeoutMs: 1_000,
         host: "0.0.0.0",
+        logRetentionDays: 30,
         nodeEnv: "development",
         port: 3001,
+        publicApiRateLimitPerMinute: 60,
         sentryDsn: undefined,
       }),
     );

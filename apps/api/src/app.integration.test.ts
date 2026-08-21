@@ -132,4 +132,62 @@ describe("API health boundary", () => {
 
     expect(response.headers["x-request-id"]).toMatch(/^[0-9a-f-]{36}$/);
   });
+
+  it("sets CSRF, CORS companion security headers on every response", async () => {
+    const api = buildWithProbe({ check: vi.fn(async () => undefined) });
+
+    const response = await api.inject({ method: "GET", url: "/health/live" });
+
+    expect(response.headers["strict-transport-security"]).toContain("max-age=");
+    expect(response.headers["content-security-policy"]).toContain("default-src");
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+    expect(response.headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+    expect(response.headers["permissions-policy"]).toContain("geolocation=(self)");
+  });
+
+  it("rejects cookie-authenticated unsafe requests from unlisted origins", async () => {
+    const api = buildWithProbe({ check: vi.fn(async () => undefined) });
+
+    const blocked = await api.inject({
+      headers: {
+        cookie: "ambla.session_token=opaque",
+        origin: "https://attacker.example",
+      },
+      method: "POST",
+      url: "/",
+    });
+    const allowed = await api.inject({
+      headers: {
+        cookie: "ambla.session_token=opaque",
+        origin: "https://allowed.example",
+      },
+      method: "POST",
+      url: "/",
+    });
+
+    expect(blocked.statusCode).toBe(403);
+    expect(blocked.json().type).toBe("https://ambla.app/problems/csrf");
+    expect(allowed.statusCode).toBe(404);
+  });
+
+  it("returns 429 with retry-after when the public API budget is exhausted", async () => {
+    const { createFixedWindowRateLimiter } = await import("@ambla/application");
+    const api = buildApi({
+      corsOrigins: ["https://allowed.example"],
+      logger: false,
+      publicRateLimiter: createFixedWindowRateLimiter({ limit: 2, windowMs: 60_000 }),
+      readiness: { check: async () => undefined },
+    });
+    openApis.push(api);
+
+    expect((await api.inject({ method: "GET", url: "/" })).statusCode).toBe(200);
+    expect((await api.inject({ method: "GET", url: "/" })).statusCode).toBe(200);
+    const limited = await api.inject({ method: "GET", url: "/" });
+    const live = await api.inject({ method: "GET", url: "/health/live" });
+
+    expect(limited.statusCode).toBe(429);
+    expect(limited.headers["retry-after"]).toBeDefined();
+    expect(limited.json().type).toBe("https://ambla.app/problems/rate-limited");
+    expect(live.statusCode).toBe(200);
+  });
 });

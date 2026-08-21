@@ -27,6 +27,22 @@ describe("Next startup configuration", () => {
   it("allows startup with canonical web configuration", async () => {
     vi.stubEnv("NEXT_PUBLIC_API_URL", "http://localhost:3001");
 
-    await expect(import("./next.config.js")).resolves.toHaveProperty("default");
+    const loaded = await import("./next.config.js");
+    expect(loaded.default).toEqual(
+      expect.objectContaining({
+        poweredByHeader: false,
+      }),
+    );
+    const headers = loaded.default.headers;
+    expect(headers).toEqual(expect.any(Function));
+    await expect(headers?.()).resolves.toEqual([
+      expect.objectContaining({
+        headers: expect.arrayContaining([
+          expect.objectContaining({ key: "Content-Security-Policy" }),
+          expect.objectContaining({ key: "Strict-Transport-Security" }),
+          expect.objectContaining({ key: "Permissions-Policy" }),
+        ]),
+      }),
+    ]);
   });
 });

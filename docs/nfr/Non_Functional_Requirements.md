@@ -707,6 +707,8 @@ Each processing category must have documented:
 - legal basis;
 - retention rationale.
 
+The operational inventory lives in `docs/privacy/Data_Inventory.md`.
+
 Do not rely on generic consent for everything.
 
 ---

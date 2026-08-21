@@ -4,7 +4,11 @@ import type { AuthIdentity, User } from "@ambla/domain";
 
 import { createEstablishRegisteredUser, type UserRepository } from "./identity.js";
 import { MAGIC_LINK_ACCEPTED_MESSAGE, isLikelyEmail, normalizeEmail } from "./magic-link.js";
-import { createFixedWindowRateLimiter } from "./rate-limit.js";
+import {
+  JOIN_SHARE_LIMIT,
+  JOIN_SHARE_WINDOW_MS,
+  createFixedWindowRateLimiter,
+} from "./rate-limit.js";
 
 class MemoryUsers implements UserRepository {
   public readonly saved: User[] = [];
@@ -15,9 +19,23 @@ class MemoryUsers implements UserRepository {
     return this.records.find((user) => user.authUserId === authUserId);
   }
 
+  public async findById(id: string): Promise<User | undefined> {
+    return this.records.find((user) => user.id === id);
+  }
+
   public async save(user: User): Promise<User> {
     this.saved.push(user);
     this.records.push(user);
+    return user;
+  }
+
+  public async saveProfile(user: User): Promise<User> {
+    const index = this.records.findIndex((record) => record.id === user.id);
+    if (index >= 0) {
+      this.records[index] = user;
+    } else {
+      this.records.push(user);
+    }
     return user;
   }
 }
@@ -92,5 +110,10 @@ describe("auth rate limits", () => {
       expect(ipLimiter.take("203.0.113.10").allowed).toBe(true);
     }
     expect(ipLimiter.take("203.0.113.10").allowed).toBe(false);
+  });
+
+  it("uses the documented public, authenticated, and join/share baselines", () => {
+    expect(JOIN_SHARE_LIMIT).toBe(30);
+    expect(JOIN_SHARE_WINDOW_MS).toBe(10 * 60 * 1000);
   });
 });

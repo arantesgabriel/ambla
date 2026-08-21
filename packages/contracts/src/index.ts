@@ -748,3 +748,49 @@ export const delayRequestSchema = z.object({
     .positive()
     .max(12 * 60),
 });
+
+export const processingCategorySchema = z.object({
+  id: z.string(),
+  legalBasis: z.string(),
+  purpose: z.string(),
+  retention: z.string(),
+  title: z.string(),
+});
+
+export const privacyInventorySchema = z.object({
+  categories: z.array(processingCategorySchema),
+});
+
+export type PrivacyInventory = z.infer<typeof privacyInventorySchema>;
+export type ProcessingCategoryContract = z.infer<typeof processingCategorySchema>;
+
+export const personalDataExportSchema = z.object({
+  exportedAt: z.string().datetime(),
+  inventory: z.array(processingCategorySchema),
+  trips: z.array(
+    z.object({
+      destinationName: z.string().optional(),
+      id: z.string(),
+      name: z.string(),
+    }),
+  ),
+  user: z.object({
+    createdAt: z.string().datetime(),
+    displayName: z.string(),
+    id: z.string(),
+    locale: z.string().optional(),
+  }),
+});
+
+export type PersonalDataExport = z.infer<typeof personalDataExportSchema>;
+
+export const correctProfileRequestSchema = z.object({
+  displayName: z.string().min(1).max(120),
+});
+
+export const deletionRequestSchema = z.object({
+  kind: z.literal("DELETION"),
+  purgeDueAt: z.string().datetime(),
+  requestedAt: z.string().datetime(),
+  status: z.enum(["ACCEPTED", "COMPLETED"]),
+});

@@ -2,7 +2,9 @@ import { createOpaqueId, establishUser, type AuthIdentity, type User } from "@am
 
 export interface UserRepository {
   findByAuthUserId(authUserId: string): Promise<User | undefined>;
+  findById(id: string): Promise<User | undefined>;
   save(user: User): Promise<User>;
+  saveProfile(user: User): Promise<User>;
 }
 
 export interface Clock {

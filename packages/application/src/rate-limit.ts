@@ -42,3 +42,5 @@ export const PUBLIC_API_LIMIT = 60;
 export const PUBLIC_API_WINDOW_MS = 60 * 1000;
 export const AUTHENTICATED_API_LIMIT = 300;
 export const AUTHENTICATED_API_WINDOW_MS = 60 * 1000;
+export const JOIN_SHARE_LIMIT = 30;
+export const JOIN_SHARE_WINDOW_MS = 10 * 60 * 1000;

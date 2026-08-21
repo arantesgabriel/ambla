@@ -10,6 +10,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { buildApi } from "./app.js";
 import { createAuthRuntime, DevelopmentMailbox } from "./auth.js";
 import { createPrismaTripWorkspace } from "./trip-repository.js";
+import { createApiPrivacyCommands } from "./privacy-runtime.js";
 import { createPrismaUserRepository } from "./user-repository.js";
 
 const execFileAsync = promisify(execFile);
@@ -79,11 +80,12 @@ async function buildTripApi() {
     auth,
     corsOrigins: ["http://127.0.0.1:3000"],
     logger: false,
+    privacy: createApiPrivacyCommands(database.client),
     readiness: database,
     trips: createTripCommands({ workspace: createPrismaTripWorkspace(database.client) }),
   });
   openApis.push(api);
-  return { api, mailbox };
+  return { api, database, mailbox };
 }
 
 async function signIn(
@@ -693,5 +695,102 @@ describe("road journey", () => {
     expect(replanned.json().planVersion).toBe(1);
     expect(replanned.json().degraded).toBe(true);
     expect(replanned.json().anchor.title).toBe("Pick up Ana");
+  });
+});
+
+describe("LGPD operational paths", () => {
+  it("exports, corrects, and records a 30-day deletion purge", async () => {
+    const { api, database, mailbox } = await buildTripApi();
+    const cookie = await signIn(api, mailbox, "privacy@example.com");
+    await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { name: "Lisbon together", destination: "Lisbon" },
+      url: "/v1/trips",
+    });
+
+    const inventory = await api.inject({ method: "GET", url: "/v1/privacy/inventory" });
+    const corrected = await api.inject({
+      headers: { cookie },
+      method: "PATCH",
+      payload: { displayName: "Ana C." },
+      url: "/v1/me",
+    });
+    const exported = await api.inject({
+      headers: { cookie },
+      method: "GET",
+      url: "/v1/me/export",
+    });
+    const deletion = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      url: "/v1/me/deletion-requests",
+    });
+
+    expect(inventory.statusCode).toBe(200);
+    expect(inventory.json().categories.length).toBeGreaterThanOrEqual(6);
+    expect(exported.statusCode).toBe(200);
+    expect(exported.json().user.displayName).toBe("Ana C.");
+    expect(exported.json().trips[0]?.name).toBe("Lisbon together");
+    expect(JSON.stringify(exported.json())).not.toMatch(/session_token|shareToken|password/i);
+    expect(corrected.json().displayName).toBe("Ana C.");
+    expect(deletion.statusCode).toBe(200);
+    expect(deletion.json().status).toBe("ACCEPTED");
+    const due = new Date(deletion.json().purgeDueAt as string).getTime() - Date.now();
+    expect(due).toBeGreaterThan(29 * 24 * 60 * 60 * 1000);
+    expect(due).toBeLessThan(31 * 24 * 60 * 60 * 1000);
+
+    const tooEarly = await createApiPrivacyCommands(database.client).completeDuePurges(new Date());
+    expect(tooEarly).toEqual([]);
+    const purged = await createApiPrivacyCommands(database.client).completeDuePurges(
+      new Date(Date.now() + 31 * 24 * 60 * 60 * 1000),
+    );
+    expect(purged[0]?.displayName).toBe("Deleted traveler");
+    const after = await api.inject({ headers: { cookie }, method: "GET", url: "/v1/me" });
+    expect(after.statusCode).toBe(401);
+  });
+});
+
+describe("cross-Trip object authorization", () => {
+  it("forbids an outsider from every private trip object", async () => {
+    const { api, mailbox } = await buildTripApi();
+    const owner = await signIn(api, mailbox, "owner-objects@example.com");
+    const outsider = await signIn(api, mailbox, "outsider-objects@example.com");
+    const created = await api.inject({
+      headers: { cookie: owner },
+      method: "POST",
+      payload: { name: "Private Rome" },
+      url: "/v1/trips",
+    });
+    const tripId = created.json().id as string;
+    const paths: Array<{ method: "GET" | "POST" | "PATCH"; url: string }> = [
+      { method: "GET", url: `/v1/trips/${tripId}` },
+      { method: "GET", url: `/v1/trips/${tripId}/timeline` },
+      { method: "GET", url: `/v1/trips/${tripId}/travelers` },
+      { method: "GET", url: `/v1/trips/${tripId}/bookings` },
+      { method: "GET", url: `/v1/trips/${tripId}/history` },
+      { method: "GET", url: `/v1/trips/${tripId}/overview` },
+      { method: "GET", url: `/v1/trips/${tripId}/today` },
+      { method: "GET", url: `/v1/trips/${tripId}/ideas` },
+      { method: "GET", url: `/v1/trips/${tripId}/inbox` },
+      { method: "GET", url: `/v1/trips/${tripId}/proposals` },
+      { method: "GET", url: `/v1/trips/${tripId}/journey` },
+      { method: "GET", url: `/v1/trips/${tripId}/share-links` },
+      { method: "POST", url: `/v1/trips/${tripId}/archive` },
+    ];
+
+    const statuses = await Promise.all(
+      paths.map(async (path) => {
+        const response = await api.inject({
+          headers: { cookie: outsider },
+          method: path.method,
+          payload: {},
+          url: path.url,
+        });
+        return { status: response.statusCode, url: path.url };
+      }),
+    );
+
+    expect(statuses.filter((entry) => entry.status !== 403)).toEqual([]);
   });
 });

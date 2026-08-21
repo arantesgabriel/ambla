@@ -94,6 +94,8 @@ model User {
   updatedAt    DateTime          @db.Timestamptz(6)
   participants TripParticipant[]
   guestIdentities GuestIdentity[]
+  privacyRequests PrivacyRequest[]
+  purgedAt     DateTime?         @db.Timestamptz(6)
 
   @@index([authUserId])
   @@map("users")
@@ -846,4 +848,34 @@ model InboxEntry {
 
   @@index([tripId, status])
   @@map("inbox_entries")
+}
+
+enum PrivacyRequestKind {
+  ACCESS
+  CORRECTION
+  EXPORT
+  DELETION
+}
+
+enum PrivacyRequestStatus {
+  ACCEPTED
+  COMPLETED
+}
+
+/// Operational evidence of a data-subject rights request. Not Trip content.
+model PrivacyRequest {
+  id          String                @id
+  userId      String
+  user        User                  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  kind        PrivacyRequestKind
+  status      PrivacyRequestStatus
+  requestedAt DateTime              @db.Timestamptz(6)
+  purgeDueAt  DateTime?             @db.Timestamptz(6)
+  completedAt DateTime?             @db.Timestamptz(6)
+  createdAt   DateTime              @db.Timestamptz(6)
+  updatedAt   DateTime              @db.Timestamptz(6)
+
+  @@index([userId, kind, status])
+  @@index([status, purgeDueAt])
+  @@map("privacy_requests")
 }

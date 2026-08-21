@@ -134,7 +134,11 @@ import {
 import { resolveActor, type Actor } from "./actor.js";
 import { ConflictError, ForbiddenError, NotFoundError, RateLimitedError } from "./errors.js";
 import type { Clock } from "./identity.js";
-import { createFixedWindowRateLimiter } from "./rate-limit.js";
+import {
+  JOIN_SHARE_LIMIT,
+  JOIN_SHARE_WINDOW_MS,
+  createFixedWindowRateLimiter,
+} from "./rate-limit.js";
 import {
   generateSecretToken,
   generateShareCode,
@@ -152,8 +156,8 @@ import type {
 } from "@ambla/integrations";
 import { convertAmount } from "@ambla/integrations";
 
-export const JOIN_IP_LIMIT = 10;
-export const JOIN_IP_WINDOW_MS = 15 * 60 * 1000;
+export const JOIN_IP_LIMIT = JOIN_SHARE_LIMIT;
+export const JOIN_IP_WINDOW_MS = JOIN_SHARE_WINDOW_MS;
 export const GUEST_SESSION_COOKIE = "ambla.guest_session";
 export const AMBLA_QUICK_LIMIT = 20;
 export const AMBLA_QUICK_WINDOW_MS = 60 * 1000;

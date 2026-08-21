@@ -28,9 +28,9 @@
 
 ## Current ready frontier
 
-1. `30-security-lgpd-hardening.md`
+1. `31-provider-budget-degradation.md`
 
-Tickets 01–29 are Done. M0–M7 are closed. Ticket 30 is the next blockers-first slice.
+Tickets 01–30 are Done. M0–M7 are closed. M8 is in progress. Ticket 31 is the next blockers-first slice. Ticket 32 is also unblocked and may run in parallel when file overlap is low.
 
 ## Critical spine
 

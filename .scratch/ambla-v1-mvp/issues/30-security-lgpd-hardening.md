@@ -1,6 +1,6 @@
 # 30 — Enforce Closed Alpha security and LGPD operational paths
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ ASVS 5 L2 applicable baseline; log 30d default; negative role/cross-Trip suite; 
 
 ## Acceptance criteria
 
-- [ ] All role/outsider/cross-Trip negative tests pass across every object.
-- [ ] CSRF/CORS/headers/rate limit/SSRF/token redaction tests pass.
-- [ ] Export/access/correction/delete flows are operable and purge timing recorded.
-- [ ] No prohibited token/code/location/prompt data appears in persistent logs.
+- [x] All role/outsider/cross-Trip negative tests pass across every object.
+- [x] CSRF/CORS/headers/rate limit/SSRF/token redaction tests pass.
+- [x] Export/access/correction/delete flows are operable and purge timing recorded.
+- [x] No prohibited token/code/location/prompt data appears in persistent logs.
 
 ## Tests
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-21 — CSRF Origin allowlist on cookie-authenticated unsafe requests; HSTS/CSP/nosniff/Referrer-Policy/Permissions-Policy on API and Next; configurable public 60/min/IP and authenticated 300/min/user with `Retry-After`; join/share baseline 30/10min. Privacy inventory, `GET /v1/me/export`, `PATCH /v1/me`, `POST /v1/me/deletion-requests` with 30-day purge. Outsider 403 suite covers trip objects. Residual: some mutation routes still validate the body before trip access (400 instead of 403) when the payload is empty — not a privilege escalation. CAPTCHA remains out of scope.
 

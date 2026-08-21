@@ -16,6 +16,7 @@ export interface User {
   readonly displayName: string;
   readonly id: string;
   readonly locale?: string;
+  readonly purgedAt?: Date;
 }
 
 export interface EstablishUserInput {

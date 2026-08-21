@@ -2,18 +2,35 @@ import { randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 
 import {
+  AUTHENTICATED_API_LIMIT,
+  AUTHENTICATED_API_WINDOW_MS,
+  PUBLIC_API_LIMIT,
+  PUBLIC_API_WINDOW_MS,
+  createFixedWindowRateLimiter,
+  type PrivacyCommands,
+  type RateLimiter,
+  type TripCommands,
+} from "@ambla/application";
+import {
   SpanStatusCode,
   getRuntimeTracer,
   type RuntimeSpan,
   type RuntimeTracer,
 } from "@ambla/config/observability";
+import { problemDetails } from "@ambla/contracts";
 import cors from "@fastify/cors";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from "fastify";
 
 import { registerAuthRoutes, type AuthRuntime } from "./auth.js";
+import { registerPrivacyRoutes } from "./privacy.js";
 import { registerRealtime } from "./realtime.js";
+import {
+  SECURITY_HEADERS,
+  isCsrfBlocked,
+  isRateLimitExemptPath,
+  requestOrigin,
+} from "./security.js";
 import { registerTripRoutes } from "./trips.js";
-import type { TripCommands } from "@ambla/application";
 
 const safeCorrelationId = /^[A-Za-z0-9._:-]{1,128}$/;
 
@@ -28,10 +45,13 @@ export interface ReadinessProbe {
 
 export interface BuildApiOptions {
   readonly auth?: AuthRuntime;
+  readonly authenticatedRateLimiter?: RateLimiter;
   readonly corsOrigins?: readonly string[];
   readonly enableRealtime?: boolean;
   readonly logger?: false | FastifyBaseLogger;
   readonly maxWebSocketsPerUser?: number;
+  readonly privacy?: PrivacyCommands;
+  readonly publicRateLimiter?: RateLimiter;
   readonly readiness: ReadinessProbe;
   readonly readinessTimeoutMs?: number;
   readonly subscribeTripChanges?: (
@@ -44,6 +64,19 @@ export interface BuildApiOptions {
 export function buildApi(options: BuildApiOptions): FastifyInstance {
   const tracer = options.tracer ?? getRuntimeTracer("ambla-api");
   const spans = new WeakMap<object, { ended: boolean; operationId: string; span: RuntimeSpan }>();
+  const corsOrigins = options.corsOrigins ?? [];
+  const publicRateLimiter =
+    options.publicRateLimiter ??
+    createFixedWindowRateLimiter({
+      limit: PUBLIC_API_LIMIT,
+      windowMs: PUBLIC_API_WINDOW_MS,
+    });
+  const authenticatedRateLimiter =
+    options.authenticatedRateLimiter ??
+    createFixedWindowRateLimiter({
+      limit: AUTHENTICATED_API_LIMIT,
+      windowMs: AUTHENTICATED_API_WINDOW_MS,
+    });
   const commonOptions = {
     genReqId(request: IncomingMessage) {
       const suppliedId = request.headers["x-request-id"];
@@ -60,10 +93,52 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
   void api.register(cors, {
     credentials: true,
     methods: ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST"],
-    origin: [...(options.corsOrigins ?? [])],
+    origin: [...corsOrigins],
   });
 
   api.addHook("onRequest", async (request, reply) => {
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+      void reply.header(name, value);
+    }
+    if (
+      isCsrfBlocked({
+        allowlist: corsOrigins,
+        cookie: typeof request.headers.cookie === "string" ? request.headers.cookie : undefined,
+        method: request.method,
+        origin: requestOrigin({
+          origin: request.headers.origin,
+          referer: request.headers.referer,
+        }),
+      })
+    ) {
+      return reply.status(403).send(
+        problemDetails({
+          detail: "This request could not be verified.",
+          status: 403,
+          title: "Forbidden",
+          type: "https://ambla.app/problems/csrf",
+        }),
+      );
+    }
+    const path = requestPathname(request.url);
+    if (!isRateLimitExemptPath(path) && request.method !== "OPTIONS") {
+      const cookie =
+        typeof request.headers.cookie === "string" ? request.headers.cookie : undefined;
+      const limiter = cookie ? authenticatedRateLimiter : publicRateLimiter;
+      const key = cookie ? cookie.slice(0, 80) : request.ip;
+      const decision = limiter.take(key);
+      if (!decision.allowed) {
+        void reply.header("retry-after", String(decision.retryAfterSeconds));
+        return reply.status(429).send(
+          problemDetails({
+            detail: "Too many requests. Try again shortly.",
+            status: 429,
+            title: "Too Many Requests",
+            type: "https://ambla.app/problems/rate-limited",
+          }),
+        );
+      }
+    }
     const suppliedOperationId = request.headers["x-operation-id"];
     const operationId =
       typeof suppliedOperationId === "string" && safeCorrelationId.test(suppliedOperationId)
@@ -74,7 +149,7 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
         "ambla.operation.id": operationId,
         "ambla.request.id": request.id,
         "http.request.method": request.method,
-        "url.path": requestPathname(request.url),
+        "url.path": path,
       },
     });
     spans.set(request, { ended: false, operationId, span });
@@ -137,6 +212,9 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
 
   if (options.auth) {
     registerAuthRoutes(api, options.auth);
+    if (options.privacy) {
+      registerPrivacyRoutes(api, { auth: options.auth, privacy: options.privacy });
+    }
     if (options.trips) {
       registerTripRoutes(api, { auth: options.auth, trips: options.trips });
       if (options.enableRealtime && options.subscribeTripChanges) {

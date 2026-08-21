@@ -229,6 +229,9 @@ const apiEnvironmentSchema = z
       .default("true")
       .transform((value) => value === "true"),
     MAX_WEBSOCKETS_PER_USER: positiveInteger.max(20).default(5),
+    RATE_LIMIT_PUBLIC_PER_MINUTE: positiveInteger.max(10_000).default(60),
+    RATE_LIMIT_AUTHENTICATED_PER_MINUTE: positiveInteger.max(10_000).default(300),
+    LOG_RETENTION_DAYS: positiveInteger.max(365).default(30),
   })
   .superRefine((environment, context) => {
     const hasGoogleClientId = Boolean(environment.GOOGLE_CLIENT_ID);
@@ -333,11 +336,14 @@ export interface ApiConfig {
   readonly googleMapsServerKey: string | undefined;
   readonly host: string;
   readonly logLevel: z.infer<typeof logLevel>;
+  readonly logRetentionDays: number;
   readonly maxWebSocketsPerUser: number;
   readonly monthlyProviderBudgetUsd: string | undefined;
   readonly nodeEnv: "development" | "test" | "production";
   readonly openRouterApiKey: string | undefined;
   readonly port: number;
+  readonly publicApiRateLimitPerMinute: number;
+  readonly authenticatedApiRateLimitPerMinute: number;
   readonly sentryDsn: string | undefined;
   readonly sentryEnvironment: string | undefined;
   readonly webAppUrl: string | undefined;
@@ -367,11 +373,14 @@ export function parseApiConfig(environment: RuntimeEnvironment): ApiConfig {
     googleMapsServerKey: parsed.GOOGLE_MAPS_SERVER_KEY,
     host: parsed.HOST,
     logLevel: parsed.LOG_LEVEL,
+    logRetentionDays: parsed.LOG_RETENTION_DAYS,
     maxWebSocketsPerUser: parsed.MAX_WEBSOCKETS_PER_USER,
     monthlyProviderBudgetUsd: parsed.MONTHLY_PROVIDER_BUDGET_USD,
     nodeEnv: parsed.NODE_ENV,
     openRouterApiKey: parsed.OPENROUTER_API_KEY,
     port: parsed.PORT,
+    publicApiRateLimitPerMinute: parsed.RATE_LIMIT_PUBLIC_PER_MINUTE,
+    authenticatedApiRateLimitPerMinute: parsed.RATE_LIMIT_AUTHENTICATED_PER_MINUTE,
     sentryDsn: parsed.SENTRY_DSN,
     sentryEnvironment: parsed.SENTRY_ENVIRONMENT,
     webAppUrl: parsed.WEB_APP_URL ?? corsOrigins[0],

@@ -9,17 +9,18 @@ Este arquivo é um guia operacional de retomada. Ele não substitui os documento
 
 ## Resumo executivo
 
-A missão One-Shot foi preparada, especificada e decomposta em 35 tickets. M0, M1, M2, M3, M4, M5, M6 e M7 estão implementados no branch `feat/mvp-one-shot`.
+A missão One-Shot foi preparada, especificada e decomposta em 35 tickets. M0, M1, M2, M3, M4, M5, M6 e M7 estão implementados no branch `feat/mvp-one-shot`. M8 está em andamento.
 
 Estado real:
 
-- Tickets 01–29 estão `done`. M0–M7 estão fechados.
-- M1 está no commit `cc1893d`. M2 está no commit `a954f2e`. M3 está no commit `f63d1fd`. M4 está no commit `d1a34f6`. M5 está no commit `e57c117`. M6 está no commit `05fcd67`. M7 está neste commit.
+- Tickets 01–30 estão `done`. M0–M7 estão fechados. M8 começou pelo ticket 30.
+- M1 está no commit `cc1893d`. M2 está no commit `a954f2e`. M3 está no commit `f63d1fd`. M4 está no commit `d1a34f6`. M5 está no commit `e57c117`. M6 está no commit `05fcd67`. M7 está no commit `5ad1bbb`.
 - Ideas são TripItems `IDEA` sem day. InboxEntry vira candidato revisável; accept cria item/booking; dismiss preserva a origem. SSRF falha fechado.
 - Overview é projeção. Free Time não gera aviso de incompletude. Os cinco destinos principais têm função real.
 - Today é projeção Now/Next/Important Change/Rest of Day. Offline read é cache por usuário, sem fila de mutação. CurrentPositionContext é efêmero.
 - Road Journey faz parte da Trip: TravelLeg ≠ RoutePlan, versões append-only, anchors protegidos, SmartStopCandidate ≠ RouteStop.
-- A próxima feature é o ticket 30: segurança e caminhos operacionais LGPD. Não iniciar M8 sem orientação explícita.
+- CSRF, headers, rate limits configuráveis e direitos LGPD (acesso/correção/exportação/exclusão com purge em 30 dias) estão operacionais.
+- A próxima feature é o ticket 31: orçamentos de provider, falhas e degradação.
 
 ## Estado Git e checkpoints
 
@@ -42,7 +43,7 @@ cc1893d feat: add magic-link auth, private trips, and itinerary timeline workspa
 a954f2e feat: add guest collaboration, bookings, revision history, and realtime invalidation
 ```
 
-O branch ainda é local. Não há push ou PR registrado. A autenticação do GitHub CLI estava inválida; por isso o tracker oficial desta missão é Markdown local.
+O branch ainda é local. Não há push ou PR registrado. A autenticação do GitHub CLI estava inválida; por isso o tracker oficial desta missão é Markdown local. M7 fecha no commit `5ad1bbb`. M8 ticket 30 está neste worktree, ainda sem commit de milestone.
 
 ## Artefatos de planejamento já produzidos
 
@@ -467,7 +468,7 @@ Residual não bloqueante:
 
 ### M8 — Closed Alpha hardening
 
-- 30 — Segurança e caminhos operacionais LGPD.
+- 30 — Segurança e caminhos operacionais LGPD. **feito**
 - 31 — Provider budgets, falhas e degradação.
 - 32 — Acessibilidade, browsers, responsive e performance.
 - 33 — Observabilidade, deploy, SLO e release smoke.
@@ -487,22 +488,23 @@ M0 closed
 → M5 closed
 → M6 closed
 → M7 closed
-→ wait for human go-ahead on M8
-→ 30 security/LGPD
+→ M8 in progress
+→ 30 security/LGPD done
+→ 31 provider budgets/degradation
 → recalculate frontier
 ```
 
-O ticket 30 é o próximo blockers-first. Não começar M8 até haver autorização explícita.
+O ticket 31 é o próximo blockers-first. O ticket 32 também está desbloqueado.
 
-Para o ticket 30, releia integralmente:
+Para o ticket 31, releia integralmente:
 
 1. `CONTEXT.md`;
-2. `PRODUCT.md`, `DOMAIN.md`, `ARCHITECTURE.md`, `DESIGN.md`, `NFR.md` e `IMPLEMENTATION.md`;
-3. canônicos detalhados de segurança, privacidade e LGPD;
-4. ticket 30 e blockers;
-5. schema/config/API/Web existentes e testes próximos.
+2. `PRODUCT.md`, `DOMAIN.md`, `ARCHITECTURE.md`, `INTEGRATIONS.md`, `NFR.md` e `IMPLEMENTATION.md`;
+3. canônicos detalhados de providers, budgets, kill switches e degradação;
+4. ticket 31 e blockers;
+5. adapters, feature gates e testes próximos.
 
-Use TDD. Authorization is server-side. Do not log tokens, share codes, precise location, or private prompts.
+Use TDD. Provider fact is never truth. Privacy fail-closed. Core saved Trip does not depend on external providers.
 
 ## Comandos de retomada
 

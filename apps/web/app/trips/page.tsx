@@ -36,6 +36,7 @@ export default function TripsPage() {
             <Link href="/trips/new" variant="button">
               New trip
             </Link>
+            <Link href="/privacy">Privacy</Link>
           </div>
         </section>
         {trips.length === 0 ? (

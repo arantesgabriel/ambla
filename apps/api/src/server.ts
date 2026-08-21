@@ -1,4 +1,4 @@
-import { createTripCommands } from "@ambla/application";
+import { createTripCommands, createFixedWindowRateLimiter } from "@ambla/application";
 import { ConfigValidationError, parseApiConfig } from "@ambla/config";
 import { getRuntimeTracer } from "@ambla/config/observability";
 import {
@@ -19,6 +19,7 @@ import {
 
 import { buildApi } from "./app.js";
 import { createAuthRuntime, DevelopmentMailbox } from "./auth.js";
+import { createApiPrivacyCommands } from "./privacy-runtime.js";
 import { createServiceLogger, initializeTelemetry } from "./observability.js";
 import { createPrismaTripWorkspace } from "./trip-repository.js";
 import { createPrismaUserRepository } from "./user-repository.js";
@@ -58,10 +59,19 @@ async function start(): Promise<void> {
     : undefined;
   const api = buildApi({
     auth,
+    authenticatedRateLimiter: createFixedWindowRateLimiter({
+      limit: config.authenticatedApiRateLimitPerMinute,
+      windowMs: 60_000,
+    }),
     corsOrigins: config.corsOrigins,
     enableRealtime: config.enableRealtime,
     logger,
     maxWebSocketsPerUser: config.maxWebSocketsPerUser,
+    privacy: createApiPrivacyCommands(database.client),
+    publicRateLimiter: createFixedWindowRateLimiter({
+      limit: config.publicApiRateLimitPerMinute,
+      windowMs: 60_000,
+    }),
     readiness: database,
     readinessTimeoutMs: config.databaseReadinessTimeoutMs,
     subscribeTripChanges: async (onChange) => listener.listen(onChange),

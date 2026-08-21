@@ -192,6 +192,9 @@ export function createAuthRuntime(options: CreateAuthRuntimeOptions): AuthRuntim
         email: session.user.email,
         provider: "magic-link",
       });
+      if (user.purgedAt) {
+        return { ok: false };
+      }
       return { ok: true, user };
     },
     async requestMagicLink({ callbackURL, email, ip }) {
