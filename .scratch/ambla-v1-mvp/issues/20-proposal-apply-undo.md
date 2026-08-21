@@ -1,6 +1,6 @@
 # 20 — Apply and reliably undo an approved Ambla proposal
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ Idempotent Apply, atomic transaction, cross-Trip negatives, mutation latency/cor
 
 ## Acceptance criteria
 
-- [ ] Apply changes official state only after explicit authorized confirmation.
-- [ ] Concurrent revision causes safe conflict and no partial operations.
-- [ ] Retry cannot duplicate ChangeRecord or revision.
-- [ ] Undo restores validated prior structured state and records history.
+- [x] Apply changes official state only after explicit authorized confirmation.
+- [x] Concurrent revision causes safe conflict and no partial operations.
+- [x] Retry cannot duplicate ChangeRecord or revision.
+- [x] Undo restores validated prior structured state and records history.
 
 ## Tests
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-20 — Apply is explicit (dialog), uses `executionSource: AMBLA`, traveler remains actor. Idempotency is checked before stale-revision refusal. Undo restores prior item state through inverse ChangeSet.
 

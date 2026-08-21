@@ -1,4 +1,6 @@
 import type {
+  AmblaJob,
+  AmblaProposal,
   Booking,
   ChangeRecord,
   GuestIdentity,
@@ -29,11 +31,13 @@ export class MemoryTripWorkspace implements TripWorkspace {
   public readonly guestSessions: GuestSession[] = [];
   public readonly idempotency: IdempotencyRecord[] = [];
   public readonly items: TripItem[] = [];
+  public readonly jobs: AmblaJob[] = [];
   public readonly notifications: Array<{ revision: number; tripId: string }> = [];
   public readonly participantProfiles: ParticipantTripProfile[] = [];
   public readonly participants: TripParticipant[] = [];
   public readonly places: Place[] = [];
   public readonly priorities: ParticipantItemPriority[] = [];
+  public readonly proposals: AmblaProposal[] = [];
   public readonly shareLinks: TripShareLink[] = [];
   public readonly travelLegs: TravelLeg[] = [];
   public readonly tripProfiles: TripProfile[] = [];
@@ -53,6 +57,7 @@ export class MemoryTripWorkspace implements TripWorkspace {
     mutation.constraints?.forEach((constraint) => this.replace(this.constraints, constraint));
     mutation.bookings?.forEach((booking) => this.replace(this.bookings, booking));
     mutation.places?.forEach((place) => this.replace(this.places, place));
+    mutation.proposals?.forEach((proposal) => this.replace(this.proposals, proposal));
     mutation.travelLegs?.forEach((leg) => this.replace(this.travelLegs, leg));
     mutation.participantProfiles?.forEach((profile) => this.replaceProfile(profile));
     if (mutation.tripProfile) {
@@ -91,6 +96,10 @@ export class MemoryTripWorkspace implements TripWorkspace {
     return this.items.find((item) => item.tripId === tripId && item.id === itemId);
   }
 
+  public async findJob(jobId: string): Promise<AmblaJob | undefined> {
+    return this.jobs.find((job) => job.id === jobId);
+  }
+
   public async findParticipantByGuest(
     tripId: string,
     guestIdentityId: string,
@@ -122,6 +131,15 @@ export class MemoryTripWorkspace implements TripWorkspace {
       place.externalReferences.some(
         (reference) => reference.provider === provider && reference.externalId === externalId,
       ),
+    );
+  }
+
+  public async findProposal(
+    tripId: string,
+    proposalId: string,
+  ): Promise<AmblaProposal | undefined> {
+    return this.proposals.find(
+      (proposal) => proposal.tripId === tripId && proposal.id === proposalId,
     );
   }
 
@@ -178,6 +196,10 @@ export class MemoryTripWorkspace implements TripWorkspace {
     return this.items.filter((item) => item.tripId === tripId);
   }
 
+  public async listJobs(tripId: string): Promise<AmblaJob[]> {
+    return this.jobs.filter((job) => job.tripId === tripId);
+  }
+
   public async listParticipantProfiles(tripId: string): Promise<ParticipantTripProfile[]> {
     const ids = new Set(
       this.participants
@@ -198,6 +220,10 @@ export class MemoryTripWorkspace implements TripWorkspace {
     return this.priorities.filter((priority) => itemIds.has(priority.tripItemId));
   }
 
+  public async listProposals(tripId: string): Promise<AmblaProposal[]> {
+    return this.proposals.filter((proposal) => proposal.tripId === tripId);
+  }
+
   public async listShareLinks(tripId: string): Promise<TripShareLink[]> {
     return this.shareLinks.filter((link) => link.tripId === tripId);
   }
@@ -214,6 +240,10 @@ export class MemoryTripWorkspace implements TripWorkspace {
     return this.tripsFor((participant) => participant.userId === userId);
   }
 
+  public async saveJob(job: AmblaJob): Promise<void> {
+    this.replace(this.jobs, job);
+  }
+
   public async savePrivateTrip(input: { owner: TripParticipant; trip: Trip }): Promise<void> {
     this.replace(this.trips, input.trip);
     this.replace(this.participants, input.owner);
@@ -222,6 +252,10 @@ export class MemoryTripWorkspace implements TripWorkspace {
       transportPreferences: [],
       tripId: input.trip.id,
     });
+  }
+
+  public async saveProposal(proposal: AmblaProposal): Promise<void> {
+    this.replace(this.proposals, proposal);
   }
 
   private tripsFor(match: (participant: TripParticipant) => boolean): Trip[] {

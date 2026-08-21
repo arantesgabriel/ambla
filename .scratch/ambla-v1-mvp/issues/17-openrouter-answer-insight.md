@@ -1,6 +1,6 @@
 # 17 — Answer and explain with privacy-safe Ambla context
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ No prompt/output logs, quick state ≤2s p95 and ~20s deadline, 20/min/user, pri
 
 ## Acceptance criteria
 
-- [ ] Answer references only assembled relevant context and produces no repository command.
-- [ ] Unavailable/noncompliant endpoint fails closed while manual Trip remains usable.
-- [ ] Raw prompt/response absent from logs and cost telemetry stores safe metadata.
-- [ ] Structured invalid output is rejected.
+- [x] Answer references only assembled relevant context and produces no repository command.
+- [x] Unavailable/noncompliant endpoint fails closed while manual Trip remains usable.
+- [x] Raw prompt/response absent from logs and cost telemetry stores safe metadata.
+- [x] Structured invalid output is rejected.
 
 ## Tests
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-20 — Ask Ambla uses assembled context only (no confirmation codes/coords). OpenRouter adapter fails closed without key/ZDR/allowlist. HTTP omits telemetry; `ambla_usage_events` stores metadata only. Invalid structured output is rejected. Manual plan remains usable.
 

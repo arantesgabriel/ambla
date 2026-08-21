@@ -40,6 +40,13 @@ export default function NewTripPage() {
     password: false,
   });
   const [currentUser, setCurrentUser] = useState<CurrentUser | undefined>();
+  const [intent, setIntent] = useState("");
+  const [understanding, setUnderstanding] = useState<{
+    destination?: string;
+    questions?: string[];
+    startDate?: string;
+    understanding?: string;
+  }>();
 
   const draft = useMemo(() => {
     try {
@@ -187,6 +194,57 @@ export default function NewTripPage() {
             </div>
             {error ? <p className={styles.error}>{error}</p> : null}
           </form>
+
+          <form
+            className={styles.form}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void requestJson<{
+                understanding?: {
+                  destination?: string;
+                  questions?: string[];
+                  startDate?: string;
+                  understanding?: string;
+                };
+              }>("/v1/ambla/plan", {
+                body: JSON.stringify({ intent }),
+                method: "POST",
+              }).then((result) => {
+                if (result.ok) {
+                  setUnderstanding(result.data.understanding);
+                }
+              });
+            }}
+          >
+            <TextField
+              label="Describe the trip"
+              name="intent"
+              onChange={setIntent}
+              value={intent}
+            />
+            <Button type="submit" variant="secondary">
+              Plan with Ambla
+            </Button>
+          </form>
+          {understanding ? (
+            <section aria-labelledby="ambla-intent" className={styles.preview}>
+              <h2 className={styles.previewTitle} id="ambla-intent">
+                {understanding.destination ?? "Trip intent"}
+              </h2>
+              <p className={styles.previewCopy}>
+                {understanding.understanding ??
+                  "Ambla understood this trip before you save an account."}
+                {understanding.startDate ? ` · ${understanding.startDate}` : ""}
+              </p>
+              {understanding.questions && understanding.questions.length > 0 ? (
+                <ul>
+                  {understanding.questions.map((entry) => (
+                    <li key={entry}>{entry}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+          ) : null}
 
           {draft ? (
             <section aria-labelledby="draft-value" className={styles.preview}>

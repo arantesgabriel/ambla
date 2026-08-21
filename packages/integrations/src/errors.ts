@@ -14,3 +14,12 @@ export class ProviderTimeoutError extends ProviderUnavailableError {
     this.name = "ProviderTimeoutError";
   }
 }
+
+export class PrivacyPolicyError extends Error {
+  public constructor(
+    message = "Ambla is unavailable because the privacy policy cannot be enforced.",
+  ) {
+    super(message);
+    this.name = "PrivacyPolicyError";
+  }
+}

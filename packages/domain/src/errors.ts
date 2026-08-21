@@ -53,3 +53,17 @@ export class InvalidTravelLegError extends DomainError {
     this.name = "InvalidTravelLegError";
   }
 }
+
+export class InvalidAmblaOutputError extends DomainError {
+  public constructor(message = "Ambla returned a result that cannot be used.") {
+    super(message);
+    this.name = "InvalidAmblaOutputError";
+  }
+}
+
+export class InvalidProposalError extends DomainError {
+  public constructor(message: string) {
+    super(message);
+    this.name = "InvalidProposalError";
+  }
+}

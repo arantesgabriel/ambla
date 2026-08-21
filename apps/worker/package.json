@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@ambla/application": "workspace:*",
     "@ambla/config": "workspace:*",
     "@ambla/database": "workspace:*"
   },

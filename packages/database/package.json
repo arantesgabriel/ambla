@@ -18,9 +18,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@ambla/application": "workspace:*",
+    "@ambla/domain": "workspace:*",
     "@prisma/adapter-pg": "^7.9.1",
     "@prisma/client": "^7.9.1",
-    "pg": "^8.23.0"
+    "pg": "^8.23.0",
+    "pg-boss": "^12.5.4"
   },
   "devDependencies": {
     "@testcontainers/postgresql": "^12.1.0",

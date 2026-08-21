@@ -9,6 +9,7 @@ const stylesheets = [
   "primitives/primitives.module.css",
   "shells/shells.module.css",
   "timeline/timeline.module.css",
+  "change-diff/change-diff.module.css",
 ];
 
 await Promise.all(

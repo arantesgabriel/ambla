@@ -11,6 +11,7 @@ import {
   createBooking,
   createBookingComponent,
   createChangeRecord,
+  createAmblaProposal,
   createGuestIdentity,
   createGuestSession,
   createOpaqueId,
@@ -55,8 +56,12 @@ import {
   attachFxQuote,
   attachOriginalCost,
   updateTripItemDetails,
+  type AmblaJobKind,
+  type AmblaProposal,
   type Booking,
   type BookingComponent,
+  type ChangeSet,
+  type ExecutionSource,
   type FlexibilityProfile,
   type GuestSession,
   type ItemPriorityLevel,
@@ -79,6 +84,24 @@ import {
   type User,
 } from "@ambla/domain";
 
+import {
+  applyProposalItems,
+  beginJob,
+  completeStructuredAmbla,
+  contextInstructions,
+  createDraftProposalFromOutput,
+  dismissLoadedProposal,
+  enqueueComplexJob,
+  failJob,
+  finishJob,
+  loadAmblaTripFacts,
+  markAppliedProposal,
+  markUndoneProposal,
+  planIntentFromText,
+  presentLoadedProposal,
+  previewProposal,
+  reviewLoadedTrip,
+} from "./ambla.js";
 import { resolveActor, type Actor } from "./actor.js";
 import { ConflictError, ForbiddenError, NotFoundError, RateLimitedError } from "./errors.js";
 import type { Clock } from "./identity.js";
@@ -91,6 +114,7 @@ import {
 } from "./secrets.js";
 import type { TripMutation, TripWorkspace } from "./trip-workspace.js";
 import type {
+  AmblaModelProvider,
   FxProvider,
   PlaceDetailsProvider,
   PlaceSearchProvider,
@@ -101,6 +125,11 @@ import { convertAmount } from "@ambla/integrations";
 export const JOIN_IP_LIMIT = 10;
 export const JOIN_IP_WINDOW_MS = 15 * 60 * 1000;
 export const GUEST_SESSION_COOKIE = "ambla.guest_session";
+export const AMBLA_QUICK_LIMIT = 20;
+export const AMBLA_QUICK_WINDOW_MS = 60 * 1000;
+export const AMBLA_PREAUTH_LIMIT = 20;
+export const AMBLA_PREAUTH_WINDOW_MS = 60 * 1000;
+export const AMBLA_COMPLEX_CONCURRENT_LIMIT = 3;
 
 export interface TripAccess {
   readonly actor: Actor;
@@ -108,9 +137,26 @@ export interface TripAccess {
   readonly trip: Trip;
 }
 
+export interface AmblaJobQueue {
+  publish(jobId: string): Promise<void>;
+}
+
 export interface CreateTripCommandsOptions {
+  readonly ambla?: AmblaModelProvider;
   readonly clock?: Clock;
+  readonly enableAmblaComplex?: boolean;
   readonly fx?: FxProvider;
+  readonly jobs?: AmblaJobQueue;
+  readonly onAmblaUsage?: (telemetry: {
+    capability: string;
+    errorCategory?: string;
+    inputTokens?: number;
+    latencyMs: number;
+    model: string;
+    outputTokens?: number;
+    provider: string;
+    structuredOutputValid: boolean;
+  }) => void;
   readonly onCommitted?: (signal: { revision: number; tripId: string }) => Promise<void> | void;
   readonly places?: PlaceSearchProvider & Partial<PlaceDetailsProvider>;
   readonly routes?: RoutingProvider;
@@ -138,6 +184,28 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
     limit: JOIN_IP_LIMIT,
     windowMs: JOIN_IP_WINDOW_MS,
   });
+  const amblaLimiter = createFixedWindowRateLimiter({
+    limit: AMBLA_QUICK_LIMIT,
+    windowMs: AMBLA_QUICK_WINDOW_MS,
+  });
+  const preauthLimiter = createFixedWindowRateLimiter({
+    limit: AMBLA_PREAUTH_LIMIT,
+    windowMs: AMBLA_PREAUTH_WINDOW_MS,
+  });
+
+  function actorLimitKey(actor: Actor): string {
+    return actor.kind === "user" ? `user:${actor.user.id}` : `guest:${actor.guestIdentityId}`;
+  }
+
+  function takeAmblaLimit(key: string): void {
+    const decision = amblaLimiter.take(key);
+    if (!decision.allowed) {
+      throw new RateLimitedError(
+        "Too many Ambla requests. Try again shortly.",
+        decision.retryAfterSeconds,
+      );
+    }
+  }
 
   async function requireAccess(input: {
     action: TripAction;
@@ -169,6 +237,14 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
     return { actor, participant, trip };
   }
 
+  async function replayIdempotent<T>(participantId: string, key?: string): Promise<T | undefined> {
+    if (!key) {
+      return undefined;
+    }
+    const replay = await workspace.findIdempotency(participantId, key);
+    return replay ? (JSON.parse(replay.responseJson) as T) : undefined;
+  }
+
   async function mutate<T>(
     access: TripAccess,
     summary: string,
@@ -178,12 +254,11 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
       trip?: Trip;
     }>,
     idempotencyKey?: string,
+    extras?: { executionSource?: ExecutionSource },
   ): Promise<T> {
-    if (idempotencyKey) {
-      const replay = await workspace.findIdempotency(access.participant.id, idempotencyKey);
-      if (replay) {
-        return JSON.parse(replay.responseJson) as T;
-      }
+    const replayed = await replayIdempotent<T>(access.participant.id, idempotencyKey);
+    if (replayed !== undefined) {
+      return replayed;
     }
     const nextTrip = bumpTripRevision(access.trip, clock.now());
     const built = await build(nextTrip);
@@ -191,6 +266,7 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
     const change = createChangeRecord({
       actorParticipantId: access.participant.id,
       createdAt: clock.now(),
+      executionSource: extras?.executionSource ?? "MANUAL",
       id: createOpaqueId(clock.now().getTime()),
       revision: savedTrip.revision,
       summary,
@@ -1265,6 +1341,436 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         payload: { tripProfile: profile },
         result: profile,
       }));
+    },
+
+    async askAmbla(input: { actor?: Actor; question: string; tripId: string; user?: User }) {
+      const access = await requireAccess({ ...input, action: "read" });
+      takeAmblaLimit(actorLimitKey(access.actor));
+      const facts = await loadAmblaTripFacts(workspace, access.trip.id);
+      if (!facts) {
+        throw new NotFoundError();
+      }
+      const insight = /\b(why|insight|conflict|risk|notice)\b/i.test(input.question);
+      const asked = await completeStructuredAmbla({
+        capability: insight ? "insight" : "answer",
+        instructions: contextInstructions(facts.context, input.question),
+        schemaName: insight ? "INSIGHT" : "ANSWER",
+        ...(options.ambla ? { model: options.ambla } : {}),
+      });
+      if (asked.telemetry) {
+        options.onAmblaUsage?.(asked.telemetry);
+      }
+      return {
+        ...asked,
+        revision: access.trip.revision,
+      };
+    },
+
+    async planWithAmbla(input: { intent: string; ip?: string }) {
+      const decision = preauthLimiter.take(input.ip ?? "anonymous");
+      if (!decision.allowed) {
+        throw new RateLimitedError(
+          "Too many Ambla planning requests. Try again shortly.",
+          decision.retryAfterSeconds,
+        );
+      }
+      const understood = planIntentFromText(input.intent);
+      if (!options.ambla) {
+        return { understanding: understood };
+      }
+      const asked = await completeStructuredAmbla({
+        capability: "build",
+        instructions: `Turn this trip intent into JSON kind INTENT: ${input.intent}`,
+        model: options.ambla,
+        schemaName: "INTENT",
+      });
+      if (asked.telemetry) {
+        options.onAmblaUsage?.(asked.telemetry);
+      }
+      if (asked.status === "ready" && asked.output?.kind === "INTENT") {
+        return { understanding: asked.output };
+      }
+      return { understanding: understood };
+    },
+
+    async reviewWithAmbla(input: { actor?: Actor; tripId: string; user?: User }) {
+      const access = await requireAccess({ ...input, action: "read" });
+      takeAmblaLimit(actorLimitKey(access.actor));
+      const facts = await loadAmblaTripFacts(workspace, access.trip.id);
+      if (!facts) {
+        throw new NotFoundError();
+      }
+      return {
+        revision: access.trip.revision,
+        review: reviewLoadedTrip(facts),
+      };
+    },
+
+    async suggestWithAmbla(input: {
+      actor?: Actor;
+      question?: string;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "read" });
+      takeAmblaLimit(actorLimitKey(access.actor));
+      const facts = await loadAmblaTripFacts(workspace, access.trip.id);
+      if (!facts) {
+        throw new NotFoundError();
+      }
+      const asked = await completeStructuredAmbla({
+        capability: "proposal",
+        instructions: contextInstructions(
+          facts.context,
+          input.question ??
+            "Propose one small itinerary improvement that keeps fixed times and confirmed bookings.",
+        ),
+        schemaName: "PROPOSED_CHANGE",
+        ...(options.ambla ? { model: options.ambla } : {}),
+      });
+      if (asked.telemetry) {
+        options.onAmblaUsage?.(asked.telemetry);
+      }
+      if (asked.status !== "ready" || asked.output?.kind !== "PROPOSED_CHANGE") {
+        return {
+          ...asked,
+          revision: access.trip.revision,
+        };
+      }
+      const presented = presentLoadedProposal(
+        createAmblaProposal({
+          baseRevision: facts.trip.revision,
+          changeSet: asked.output.changeSet,
+          createdAt: clock.now(),
+          createdByParticipantId: access.participant.id,
+          evidence: asked.output.evidence,
+          id: createOpaqueId(clock.now().getTime()),
+          reasons: asked.output.reasons,
+          tripId: access.trip.id,
+        }),
+        clock.now(),
+      );
+      await workspace.saveProposal(presented);
+      return {
+        ...asked,
+        diff: previewProposal({ items: facts.items, proposal: presented }),
+        proposal: presented,
+        revision: facts.trip.revision,
+        validation: applyProposalItems({
+          actorParticipantId: access.participant.id,
+          at: clock.now(),
+          items: facts.items,
+          proposal: presented,
+        }).validation,
+      };
+    },
+
+    async listProposals(input: { actor?: Actor; tripId: string; user?: User }) {
+      const access = await requireAccess({ ...input, action: "read" });
+      const facts = await loadAmblaTripFacts(workspace, access.trip.id);
+      const proposals = await workspace.listProposals(access.trip.id);
+      return {
+        proposals: proposals.map((proposal) => ({
+          diff: previewProposal({ items: facts?.items ?? [], proposal }),
+          proposal,
+          stale: proposal.baseRevision !== access.trip.revision,
+        })),
+        revision: access.trip.revision,
+      };
+    },
+
+    async createProposal(input: {
+      actor?: Actor;
+      changeSet: ChangeSet;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "read" });
+      const facts = await loadAmblaTripFacts(workspace, access.trip.id);
+      if (!facts) {
+        throw new NotFoundError();
+      }
+      const proposal = createAmblaProposal({
+        baseRevision: facts.trip.revision,
+        changeSet: input.changeSet,
+        createdAt: clock.now(),
+        createdByParticipantId: access.participant.id,
+        id: createOpaqueId(clock.now().getTime()),
+        tripId: access.trip.id,
+      });
+      const presented = presentLoadedProposal(proposal, clock.now());
+      await workspace.saveProposal(presented);
+      return {
+        diff: previewProposal({ items: facts.items, proposal: presented }),
+        proposal: presented,
+        revision: facts.trip.revision,
+        validation: applyProposalItems({
+          actorParticipantId: access.participant.id,
+          at: clock.now(),
+          items: facts.items,
+          proposal: presented,
+        }).validation,
+      };
+    },
+
+    async getProposal(input: { actor?: Actor; proposalId: string; tripId: string; user?: User }) {
+      const access = await requireAccess({ ...input, action: "read" });
+      const proposal = await workspace.findProposal(access.trip.id, input.proposalId);
+      if (!proposal) {
+        throw new NotFoundError("The proposal was not found.");
+      }
+      const facts = await loadAmblaTripFacts(workspace, access.trip.id);
+      return {
+        diff: previewProposal({ items: facts?.items ?? [], proposal }),
+        proposal,
+        revision: access.trip.revision,
+        stale: proposal.baseRevision !== access.trip.revision,
+      };
+    },
+
+    async dismissProposal(input: {
+      actor?: Actor;
+      proposalId: string;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "read" });
+      const proposal = await workspace.findProposal(access.trip.id, input.proposalId);
+      if (!proposal) {
+        throw new NotFoundError("The proposal was not found.");
+      }
+      const dismissed = dismissLoadedProposal(proposal, clock.now());
+      await workspace.saveProposal(dismissed);
+      return { proposal: dismissed, revision: access.trip.revision };
+    },
+
+    async adjustProposal(input: {
+      actor?: Actor;
+      changeSet: ChangeSet;
+      proposalId: string;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "read" });
+      const previous = await workspace.findProposal(access.trip.id, input.proposalId);
+      if (!previous) {
+        throw new NotFoundError("The proposal was not found.");
+      }
+      const next = createDraftProposalFromOutput({
+        at: clock.now(),
+        baseRevision: access.trip.revision,
+        createdByParticipantId: access.participant.id,
+        output: {
+          changeSet: input.changeSet,
+          evidence: [],
+          kind: "PROPOSED_CHANGE",
+          reasons: [],
+        },
+        tripId: access.trip.id,
+      });
+      const superseded = {
+        ...previous,
+        status: "SUPERSEDED" as const,
+        supersededAt: clock.now(),
+      };
+      await workspace.saveProposal(superseded);
+      const presented = presentLoadedProposal(next, clock.now());
+      await workspace.saveProposal(presented);
+      return { previous: superseded, proposal: presented, revision: access.trip.revision };
+    },
+
+    async applyProposal(input: {
+      actor?: Actor;
+      expectedRevision?: number;
+      idempotencyKey?: string;
+      proposalId: string;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({
+        ...input,
+        action: "editOfficialPlan",
+        ...(input.expectedRevision === undefined
+          ? {}
+          : { expectedRevision: input.expectedRevision }),
+      });
+      const replayed = await replayIdempotent<{ proposal: AmblaProposal; trip: Trip }>(
+        access.participant.id,
+        input.idempotencyKey,
+      );
+      if (replayed) {
+        return replayed;
+      }
+      const proposal = await workspace.findProposal(access.trip.id, input.proposalId);
+      if (!proposal) {
+        throw new NotFoundError("The proposal was not found.");
+      }
+      if (proposal.status === "APPLIED") {
+        return { proposal, trip: access.trip };
+      }
+      if (proposal.baseRevision !== access.trip.revision) {
+        throw new ConflictError(
+          "The trip changed since this suggestion. Review it before applying.",
+        );
+      }
+      const items = await workspace.listItems(access.trip.id);
+      const bookings = await workspace.listBookings(access.trip.id);
+      const applied = applyProposalItems({
+        actorParticipantId: access.participant.id,
+        at: clock.now(),
+        bookings,
+        items,
+        proposal,
+      });
+      if (!applied.validation.applicable) {
+        throw new ConflictError(applied.validation.issues[0] ?? "This proposal cannot be applied.");
+      }
+      const nextProposal = markAppliedProposal(proposal, applied.inverse, clock.now());
+      return mutate(
+        access,
+        proposal.changeSet.summary,
+        async (trip) => ({
+          payload: { items: applied.items, proposals: [nextProposal] },
+          result: { proposal: nextProposal, trip },
+        }),
+        input.idempotencyKey,
+        { executionSource: "AMBLA" },
+      );
+    },
+
+    async undoProposal(input: {
+      actor?: Actor;
+      expectedRevision?: number;
+      idempotencyKey?: string;
+      proposalId: string;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({
+        ...input,
+        action: "editOfficialPlan",
+        ...(input.expectedRevision === undefined
+          ? {}
+          : { expectedRevision: input.expectedRevision }),
+      });
+      const replayed = await replayIdempotent<{ proposal: AmblaProposal; trip: Trip }>(
+        access.participant.id,
+        input.idempotencyKey,
+      );
+      if (replayed) {
+        return replayed;
+      }
+      const proposal = await workspace.findProposal(access.trip.id, input.proposalId);
+      if (!proposal?.inverseChangeSet) {
+        throw new NotFoundError("The proposal was not found.");
+      }
+      const items = await workspace.listItems(access.trip.id);
+      const restored = applyProposalItems({
+        actorParticipantId: access.participant.id,
+        at: clock.now(),
+        items,
+        proposal: { ...proposal, changeSet: proposal.inverseChangeSet },
+      });
+      const undone = markUndoneProposal(proposal, clock.now());
+      return mutate(
+        access,
+        `Undo: ${proposal.changeSet.summary}`,
+        async (trip) => ({
+          payload: { items: restored.items, proposals: [undone] },
+          result: { proposal: undone, trip },
+        }),
+        input.idempotencyKey,
+        { executionSource: "AMBLA" },
+      );
+    },
+
+    async enqueueAmblaJob(input: {
+      actor?: Actor;
+      correlationId?: string;
+      kind: AmblaJobKind;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "read" });
+      const existing = (await workspace.listJobs(access.trip.id)).filter(
+        (job) =>
+          (job.actorParticipantId === access.participant.id ||
+            (access.actor.kind === "user" && job.actorUserId === access.actor.user.id)) &&
+          (job.status === "QUEUED" || job.status === "RUNNING"),
+      );
+      if (existing.length >= AMBLA_COMPLEX_CONCURRENT_LIMIT) {
+        throw new RateLimitedError("Too many Ambla jobs are already running.");
+      }
+      const job = enqueueComplexJob({
+        actorParticipantId: access.participant.id,
+        at: clock.now(),
+        kind: input.kind,
+        payload: { tripId: access.trip.id },
+        tripId: access.trip.id,
+        ...(access.actor.kind === "user" ? { actorUserId: access.actor.user.id } : {}),
+        ...(input.correlationId === undefined ? {} : { correlationId: input.correlationId }),
+      });
+      if (!options.enableAmblaComplex) {
+        const failed = failJob(
+          job,
+          clock.now(),
+          "Complex Ambla is turned off. Retry when it is enabled.",
+        );
+        await workspace.saveJob(failed);
+        return failed;
+      }
+      await workspace.saveJob(job);
+      await options.jobs?.publish(job.id);
+      return job;
+    },
+
+    async getAmblaJob(input: { actor?: Actor; jobId: string; tripId: string; user?: User }) {
+      await requireAccess({ ...input, action: "read" });
+      const job = await workspace.findJob(input.jobId);
+      if (!job || (job.tripId && job.tripId !== input.tripId)) {
+        throw new NotFoundError("The Ambla job was not found.");
+      }
+      return job;
+    },
+
+    async processAmblaJob(jobId: string) {
+      const job = await workspace.findJob(jobId);
+      if (!job) {
+        throw new NotFoundError("The Ambla job was not found.");
+      }
+      if (job.status === "SUCCEEDED") {
+        return job;
+      }
+      const running = beginJob(job, clock.now());
+      await workspace.saveJob(running);
+      try {
+        if (!job.tripId) {
+          throw new Error("missing-trip");
+        }
+        const facts = await loadAmblaTripFacts(workspace, job.tripId);
+        if (!facts) {
+          throw new Error("missing-trip");
+        }
+        const result =
+          job.kind === "REVIEW"
+            ? reviewLoadedTrip(facts)
+            : job.kind === "BUILD"
+              ? planIntentFromText(facts.trip.name)
+              : {
+                  changeSet: {
+                    impact: "Keeps the official plan readable after a delay.",
+                    operations: [],
+                    summary: "No official change is ready.",
+                  },
+                };
+        const succeeded = finishJob(running, clock.now(), JSON.stringify(result));
+        await workspace.saveJob(succeeded);
+        return succeeded;
+      } catch {
+        const failed = failJob(running, clock.now(), "Retry this Ambla job from the trip.");
+        await workspace.saveJob(failed);
+        return failed;
+      }
     },
   };
 }

@@ -1,6 +1,6 @@
 # 21 — Run complex Ambla work as idempotent jobs with quality evals
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ Explicit processing/progress/failure/retry states; no fake streaming completion.
 
 ## Acceptance criteria
 
-- [ ] Duplicate delivery produces one logical result.
-- [ ] Failed job reaches known recoverable state with safe retry guidance.
-- [ ] Eval suite covers bookings/fixed, constraints, group trade-offs, relaxed plan, tools, ChangeSet, facts, road replan.
-- [ ] Ordinary CI uses fixtures, not live provider uptime.
+- [x] Duplicate delivery produces one logical result.
+- [x] Failed job reaches known recoverable state with safe retry guidance.
+- [x] Eval suite covers bookings/fixed, constraints, group trade-offs, relaxed plan, tools, ChangeSet, facts, road replan.
+- [x] Ordinary CI uses fixtures, not live provider uptime.
 
 ## Tests
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-20 — pg-boss queue `ambla.complex` carries `{ jobId }` only. Kill switch `ENABLE_AMBLA_COMPLEX=false` fails closed with retry guidance. `processAmblaJob` is idempotent. Nine fixture evals run in ordinary CI.
 

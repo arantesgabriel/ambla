@@ -1,6 +1,14 @@
 "use client";
 
-import { Button, FormField, StatusLabel, TextField, Timeline, TripShell } from "@ambla/ui";
+import {
+  Button,
+  ChangeDiff,
+  FormField,
+  StatusLabel,
+  TextField,
+  Timeline,
+  TripShell,
+} from "@ambla/ui";
 import type { TripDetail, TripItemType } from "@ambla/contracts";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
@@ -53,6 +61,23 @@ function ItineraryPage() {
   >();
   const [placeDegraded, setPlaceDegraded] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
+  const [question, setQuestion] = useState("");
+  const [amblaMessage, setAmblaMessage] = useState<string | undefined>();
+  const [reviewIssues, setReviewIssues] = useState<Array<{ code: string; detail: string }>>([]);
+  const [proposals, setProposals] = useState<
+    Array<{
+      diff: {
+        changed: string[];
+        impact: string;
+        kept: string[];
+        why: string[];
+        uncertainty?: string[];
+      };
+      proposal: { changeSet: { summary: string }; id: string; status: string };
+      stale: boolean;
+    }>
+  >([]);
+  const [jobNotice, setJobNotice] = useState<string | undefined>();
 
   useEffect(() => {
     if (window.matchMedia("(min-width: 64rem)").matches) {
@@ -65,6 +90,22 @@ function ItineraryPage() {
     if (result.ok) {
       setDetail(result.data);
       setError(undefined);
+    }
+    const listed = await requestJson<{
+      proposals: Array<{
+        diff: {
+          changed: string[];
+          impact: string;
+          kept: string[];
+          why: string[];
+          uncertainty?: string[];
+        };
+        proposal: { changeSet: { summary: string }; id: string; status: string };
+        stale: boolean;
+      }>;
+    }>(`/v1/trips/${tripId}/proposals`);
+    if (listed.ok) {
+      setProposals(listed.data.proposals ?? []);
     }
   }, [tripId]);
 
@@ -201,6 +242,154 @@ function ItineraryPage() {
           open={mapOpen}
         />
         <section className={styles.editor} aria-labelledby="editor-title">
+          <section aria-labelledby="ambla-title" className={styles.ambla}>
+            <h2 className={styles.heading} id="ambla-title">
+              Ask Ambla
+            </h2>
+            <p className={styles.copy}>
+              Ambla reads this trip and answers. It does not change the official plan until you
+              apply a suggestion.
+            </p>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void requestJson<{
+                  detail?: string;
+                  output?: { summary?: string };
+                  status?: string;
+                }>(`/v1/trips/${tripId}/ambla/ask`, {
+                  body: JSON.stringify({ question }),
+                  method: "POST",
+                }).then((result) => {
+                  if (result.data.status === "unavailable" || result.data.status === "invalid") {
+                    setAmblaMessage(
+                      result.data.detail ?? "Ambla is unavailable. Continue planning manually.",
+                    );
+                    return;
+                  }
+                  setAmblaMessage(result.data.output?.summary ?? "Ambla returned an answer.");
+                });
+              }}
+            >
+              <TextField
+                label="Question about this trip"
+                name="amblaQuestion"
+                onChange={setQuestion}
+                value={question}
+              />
+              <Button type="submit" variant="secondary">
+                Ask Ambla
+              </Button>
+            </form>
+            <div className={styles.actions}>
+              <Button
+                onPress={() =>
+                  void requestJson<{
+                    review?: { issues: Array<{ code: string; detail: string }> };
+                  }>(`/v1/trips/${tripId}/ambla/review`, { method: "POST" }).then((result) => {
+                    setReviewIssues(result.data.review?.issues ?? []);
+                  })
+                }
+                type="button"
+                variant="tertiary"
+              >
+                Review with Ambla
+              </Button>
+              <Button
+                onPress={() =>
+                  void requestJson<{
+                    detail?: string;
+                    status?: string;
+                  }>(`/v1/trips/${tripId}/ambla/suggest`, {
+                    body: JSON.stringify({
+                      question: "Propose one small schedule improvement.",
+                    }),
+                    method: "POST",
+                  }).then((result) => {
+                    if (result.data.status === "unavailable") {
+                      setAmblaMessage(
+                        result.data.detail ?? "Ambla is unavailable. Continue planning manually.",
+                      );
+                      return;
+                    }
+                    void load();
+                  })
+                }
+                type="button"
+                variant="tertiary"
+              >
+                Fit with Ambla
+              </Button>
+              <Button
+                onPress={() =>
+                  void requestJson<{
+                    id?: string;
+                    retryGuidance?: string;
+                    status?: string;
+                  }>(`/v1/trips/${tripId}/ambla/jobs`, {
+                    body: JSON.stringify({ kind: "REVIEW" }),
+                    method: "POST",
+                  }).then((result) => {
+                    if (result.data.status === "FAILED") {
+                      setJobNotice(
+                        result.data.retryGuidance ??
+                          "Complex Ambla is turned off. Retry when it is enabled.",
+                      );
+                      return;
+                    }
+                    setJobNotice(
+                      result.data.status === "QUEUED"
+                        ? "Ambla is working on a longer review."
+                        : result.data.status,
+                    );
+                  })
+                }
+                type="button"
+                variant="tertiary"
+              >
+                Longer review
+              </Button>
+            </div>
+            {amblaMessage ? (
+              <p className={styles.copy} role="status">
+                {amblaMessage}
+              </p>
+            ) : null}
+            {jobNotice ? (
+              <p className={styles.copy} role="status">
+                {jobNotice}
+              </p>
+            ) : null}
+            {reviewIssues.length > 0 ? (
+              <ul className={styles.issues} aria-label="Review issues">
+                {reviewIssues.map((issue) => (
+                  <li key={`${issue.code}-${issue.detail}`}>
+                    {issue.code}: {issue.detail}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {proposals
+              .filter((entry) => entry.proposal.status === "PRESENTED")
+              .map((entry) => (
+                <ChangeDiff
+                  key={entry.proposal.id}
+                  diff={entry.diff}
+                  onApply={() =>
+                    void command(`/v1/trips/${tripId}/proposals/${entry.proposal.id}/apply`, {
+                      method: "POST",
+                    })
+                  }
+                  onDismiss={() =>
+                    void requestJson(`/v1/trips/${tripId}/proposals/${entry.proposal.id}/dismiss`, {
+                      method: "POST",
+                    }).then(() => void load())
+                  }
+                  stale={entry.stale}
+                  summary={entry.proposal.changeSet.summary}
+                />
+              ))}
+          </section>
           <h2 className={styles.heading} id="editor-title">
             Plan manually
           </h2>

@@ -4,6 +4,8 @@ import { Pool } from "pg";
 import { PrismaClient } from "./generated/prisma/client.js";
 
 export { PrismaClient } from "./generated/prisma/client.js";
+export { AMBLA_COMPLEX_QUEUE, startAmblaJobBoss } from "./ambla-jobs.js";
+export { createPrismaTripWorkspace } from "./trip-workspace.js";
 
 export interface DatabaseCorrelation {
   readonly operationId?: string;

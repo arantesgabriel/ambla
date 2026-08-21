@@ -8,8 +8,10 @@ import {
   createItemRequestSchema,
   createShareLinkRequestSchema,
   createTravelLegRequestSchema,
+  enqueueAmblaJobRequestSchema,
   joinTripRequestSchema,
   moveItemRequestSchema,
+  planWithAmblaRequestSchema,
   problemDetails,
   searchPlacesRequestSchema,
   setPriorityRequestSchema,
@@ -17,6 +19,9 @@ import {
   updateFlexibilityRequestSchema,
   updateItemRequestSchema,
   updateProfileRequestSchema,
+  adjustProposalRequestSchema,
+  askAmblaRequestSchema,
+  createProposalRequestSchema,
 } from "@ambla/contracts";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
@@ -37,13 +42,48 @@ import {
   toItemContract,
   toShareLinkContract,
 } from "@ambla/application";
-import { civilDateUtc, deriveTripPhase, type TripItemDetailsPatch } from "@ambla/domain";
+import {
+  civilDateUtc,
+  deriveTripPhase,
+  type ChangeSet,
+  type TripItemDetailsPatch,
+} from "@ambla/domain";
 
 function revisionFields(
   request: FastifyRequest,
 ): { expectedRevision: number } | Record<string, never> {
   const revision = expectedRevision(request);
   return revision === undefined ? {} : { expectedRevision: revision };
+}
+
+function mutationHeaders(request: FastifyRequest) {
+  const key = idempotencyKey(request);
+  return {
+    ...revisionFields(request),
+    ...(key === undefined ? {} : { idempotencyKey: key }),
+  };
+}
+
+function toChangeSet(input: {
+  impact: string;
+  operations: ReadonlyArray<{
+    itemId?: string | undefined;
+    payload?: Record<string, unknown> | undefined;
+    summary: string;
+    type: ChangeSet["operations"][number]["type"];
+  }>;
+  summary: string;
+}): ChangeSet {
+  return {
+    impact: input.impact,
+    operations: input.operations.map((operation) => ({
+      summary: operation.summary,
+      type: operation.type,
+      ...(operation.itemId === undefined ? {} : { itemId: operation.itemId }),
+      ...(operation.payload === undefined ? {} : { payload: operation.payload }),
+    })),
+    summary: input.summary,
+  };
 }
 
 export function registerTripRoutes(
@@ -914,5 +954,216 @@ export function registerTripRoutes(
       });
       return { revision: estimated.trip.revision, travelLeg: estimated.travelLeg };
     }),
+  );
+
+  api.post("/v1/ambla/plan", async (request, reply) => {
+    try {
+      const parsed = planWithAmblaRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "Describe the trip before Ambla can plan.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      return await trips.planWithAmbla({ intent: parsed.data.intent, ip: request.ip });
+    } catch (error) {
+      return sendApplicationError(reply, error);
+    }
+  });
+
+  api.post("/v1/trips/:tripId/ambla/ask", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = askAmblaRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "Ask a question about this trip.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      const asked = await trips.askAmbla({
+        actor,
+        question: parsed.data.question,
+        tripId: String((request.params as { tripId: string }).tripId),
+      });
+      return {
+        revision: asked.revision,
+        status: asked.status,
+        ...(asked.detail === undefined ? {} : { detail: asked.detail }),
+        ...(asked.output === undefined ? {} : { output: asked.output }),
+      };
+    }),
+  );
+
+  api.post("/v1/trips/:tripId/ambla/review", async (request, reply) =>
+    withActor(request, reply, async (actor) =>
+      trips.reviewWithAmbla({
+        actor,
+        tripId: String((request.params as { tripId: string }).tripId),
+      }),
+    ),
+  );
+
+  api.post("/v1/trips/:tripId/ambla/suggest", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = askAmblaRequestSchema.safeParse(
+        request.body ?? { question: "Improve this day." },
+      );
+      const suggested = await trips.suggestWithAmbla({
+        actor,
+        tripId: String((request.params as { tripId: string }).tripId),
+        ...(parsed.success ? { question: parsed.data.question } : {}),
+      });
+      return {
+        revision: suggested.revision,
+        status: suggested.status,
+        ...(suggested.detail === undefined ? {} : { detail: suggested.detail }),
+        ...(suggested.output === undefined ? {} : { output: suggested.output }),
+        ...("proposal" in suggested && suggested.proposal
+          ? { diff: suggested.diff, proposal: suggested.proposal, validation: suggested.validation }
+          : {}),
+      };
+    }),
+  );
+
+  api.get("/v1/trips/:tripId/proposals", async (request, reply) =>
+    withActor(request, reply, async (actor) =>
+      trips.listProposals({
+        actor,
+        tripId: String((request.params as { tripId: string }).tripId),
+      }),
+    ),
+  );
+
+  api.post("/v1/trips/:tripId/proposals", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = createProposalRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "A structured change set is required.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      const created = await trips.createProposal({
+        actor,
+        changeSet: toChangeSet(parsed.data.changeSet),
+        tripId: String((request.params as { tripId: string }).tripId),
+      });
+      void reply.status(201);
+      return created;
+    }),
+  );
+
+  api.get("/v1/trips/:tripId/proposals/:proposalId", async (request, reply) =>
+    withActor(request, reply, async (actor) =>
+      trips.getProposal({
+        actor,
+        proposalId: String((request.params as { proposalId: string }).proposalId),
+        tripId: String((request.params as { tripId: string }).tripId),
+      }),
+    ),
+  );
+
+  api.post("/v1/trips/:tripId/proposals/:proposalId/dismiss", async (request, reply) =>
+    withActor(request, reply, async (actor) =>
+      trips.dismissProposal({
+        actor,
+        proposalId: String((request.params as { proposalId: string }).proposalId),
+        tripId: String((request.params as { tripId: string }).tripId),
+      }),
+    ),
+  );
+
+  api.post("/v1/trips/:tripId/proposals/:proposalId/adjust", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = adjustProposalRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "A structured change set is required.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      return trips.adjustProposal({
+        actor,
+        changeSet: toChangeSet(parsed.data.changeSet),
+        proposalId: String((request.params as { proposalId: string }).proposalId),
+        tripId: String((request.params as { tripId: string }).tripId),
+      });
+    }),
+  );
+
+  api.post("/v1/trips/:tripId/proposals/:proposalId/apply", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const applied = await trips.applyProposal({
+        actor,
+        proposalId: String((request.params as { proposalId: string }).proposalId),
+        tripId: String((request.params as { tripId: string }).tripId),
+        ...mutationHeaders(request),
+      });
+      return { proposal: applied.proposal, revision: applied.trip.revision };
+    }),
+  );
+
+  api.post("/v1/trips/:tripId/proposals/:proposalId/undo", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const undone = await trips.undoProposal({
+        actor,
+        proposalId: String((request.params as { proposalId: string }).proposalId),
+        tripId: String((request.params as { tripId: string }).tripId),
+        ...mutationHeaders(request),
+      });
+      return { proposal: undone.proposal, revision: undone.trip.revision };
+    }),
+  );
+
+  api.post("/v1/trips/:tripId/ambla/jobs", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = enqueueAmblaJobRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "A job kind is required.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      const job = await trips.enqueueAmblaJob({
+        actor,
+        kind: parsed.data.kind,
+        tripId: String((request.params as { tripId: string }).tripId),
+        ...(parsed.data.correlationId === undefined
+          ? {}
+          : { correlationId: parsed.data.correlationId }),
+      });
+      void reply.status(202);
+      return job;
+    }),
+  );
+
+  api.get("/v1/trips/:tripId/ambla/jobs/:jobId", async (request, reply) =>
+    withActor(request, reply, async (actor) =>
+      trips.getAmblaJob({
+        actor,
+        jobId: String((request.params as { jobId: string }).jobId),
+        tripId: String((request.params as { tripId: string }).tripId),
+      }),
+    ),
   );
 }

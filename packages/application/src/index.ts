@@ -1,4 +1,7 @@
 export * from "./actor.js";
+export * from "./ambla.js";
+export * from "./ambla-context.js";
+export * from "./ambla-evals.js";
 export * from "./errors.js";
 export * from "./identity.js";
 export * from "./magic-link.js";

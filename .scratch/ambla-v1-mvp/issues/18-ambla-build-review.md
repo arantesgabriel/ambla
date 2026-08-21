@@ -1,6 +1,6 @@
 # 18 — Build and review a realistic Trip through structured Ambla outputs
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ Pre-auth abuse limits, unsupported-fact rejection, provider degradation, accessi
 
 ## Acceptance criteria
 
-- [ ] Natural-language intent becomes reviewable structured understanding before account persistence.
-- [ ] Build preserves protected commitments and explains unused candidates/free space.
-- [ ] Review detects fixture overlaps, infeasible travel, intervals, zig-zag/load, and supported closures.
-- [ ] Manual plan remains unchanged.
+- [x] Natural-language intent becomes reviewable structured understanding before account persistence.
+- [x] Build preserves protected commitments and explains unused candidates/free space.
+- [x] Review detects fixture overlaps, infeasible travel, intervals, zig-zag/load, and supported closures.
+- [x] Manual plan remains unchanged.
 
 ## Tests
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-20 — `POST /v1/ambla/plan` is pre-auth. Review is deterministic against bookings/fixed/constraints. Eval fixtures cover unused candidates and protected commitments. Review does not bump Trip revision.
 

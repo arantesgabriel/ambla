@@ -1,4 +1,6 @@
 import type {
+  AmblaJob,
+  AmblaProposal,
   Booking,
   ChangeRecord,
   GuestIdentity,
@@ -39,6 +41,7 @@ export interface TripMutation {
   readonly participants?: readonly TripParticipant[];
   readonly places?: readonly Place[];
   readonly priorities?: readonly ParticipantItemPriority[];
+  readonly proposals?: readonly AmblaProposal[];
   readonly shareLinks?: readonly TripShareLink[];
   readonly travelLegs?: readonly TravelLeg[];
   readonly trip: Trip;
@@ -57,6 +60,7 @@ export interface TripWorkspace {
   findGuestSessionByTokenHash(tokenHash: string): Promise<GuestSession | undefined>;
   findIdempotency(participantId: string, key: string): Promise<IdempotencyRecord | undefined>;
   findItem(tripId: string, itemId: string): Promise<TripItem | undefined>;
+  findJob(jobId: string): Promise<AmblaJob | undefined>;
   findParticipantByGuest(
     tripId: string,
     guestIdentityId: string,
@@ -64,6 +68,7 @@ export interface TripWorkspace {
   findParticipantByUser(tripId: string, userId: string): Promise<TripParticipant | undefined>;
   findPlace(id: string): Promise<Place | undefined>;
   findPlaceByExternalId(provider: string, externalId: string): Promise<Place | undefined>;
+  findProposal(tripId: string, proposalId: string): Promise<AmblaProposal | undefined>;
   findShareByCodeHash(codeHash: string): Promise<TripShareLink | undefined>;
   findShareByTokenHash(tokenHash: string): Promise<TripShareLink | undefined>;
   findShareLink(tripId: string, shareLinkId: string): Promise<TripShareLink | undefined>;
@@ -76,12 +81,16 @@ export interface TripWorkspace {
   listDestinations(tripId: string): Promise<TripDestination[]>;
   listGuestSessionsByGuest(guestIdentityId: string): Promise<GuestSession[]>;
   listItems(tripId: string): Promise<TripItem[]>;
+  listJobs(tripId: string): Promise<AmblaJob[]>;
   listParticipantProfiles(tripId: string): Promise<ParticipantTripProfile[]>;
   listParticipants(tripId: string): Promise<TripParticipant[]>;
   listPriorities(tripId: string): Promise<ParticipantItemPriority[]>;
+  listProposals(tripId: string): Promise<AmblaProposal[]>;
   listShareLinks(tripId: string): Promise<TripShareLink[]>;
   listTravelLegs(tripId: string): Promise<TravelLeg[]>;
   listTripsForGuest(guestIdentityId: string): Promise<Trip[]>;
   listTripsForUser(userId: string): Promise<Trip[]>;
+  saveJob(job: AmblaJob): Promise<void>;
   savePrivateTrip(input: { owner: TripParticipant; trip: Trip }): Promise<void>;
+  saveProposal(proposal: AmblaProposal): Promise<void>;
 }

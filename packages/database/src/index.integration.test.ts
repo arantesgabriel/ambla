@@ -116,5 +116,5 @@ describe("PostgreSQL migration and readiness", () => {
       await rm(stagingRoot, { force: true, recursive: true });
       await upgradeContainer.stop();
     }
-  });
+  }, 30_000);
 });

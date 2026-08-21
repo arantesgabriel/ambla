@@ -9,18 +9,19 @@ Este arquivo é um guia operacional de retomada. Ele não substitui os documento
 
 ## Resumo executivo
 
-A missão One-Shot foi preparada, especificada e decomposta em 35 tickets. M0, M1, M2 e M3 estão implementados no branch `feat/mvp-one-shot`.
+A missão One-Shot foi preparada, especificada e decomposta em 35 tickets. M0, M1, M2, M3 e M4 estão implementados no branch `feat/mvp-one-shot`.
 
 Estado real:
 
-- Tickets 01–16 estão `done`. M0–M3 estão fechados.
-- M1 está no commit `cc1893d`. M2 está no commit `a954f2e`. M3 ainda está uncommitted no worktree.
+- Tickets 01–21 estão `done`. M0–M4 estão fechados.
+- M1 está no commit `cc1893d`. M2 está no commit `a954f2e`. M3 e M4 ainda estão uncommitted no worktree.
 - Places Search normaliza provider facts sem virar Domain types. Map + Timeline sincronizam seleção; o Timeline permanece usável sem Maps. TravelLegs carregam estimates com proveniência; FX nunca substitui o valor original.
-- A próxima feature é o ticket 17: OpenRouter Answer/Insight privacy-safe. Não iniciar M4 sem orientação explícita.
+- Ambla responde, revisa e propõe ChangeSets sem escrever persistência. Present/Dismiss não bumpam revision. Apply/Undo passam por `applyMutation`. Jobs pg-boss e evals de fixture estão no CI.
+- A próxima feature é o ticket 22: Ideas, Inbox e URL candidates. Não iniciar M5 sem orientação explícita.
 
 ## Estado Git e checkpoints
 
-Antes da criação deste guia, o worktree estava limpo em `58f0dbb`. M0 review findings fecharam em `fb56879`. M1 fechou em `cc1893d`. M2 fechou em `a954f2e`. M3 está no worktree, ainda sem commit.
+Antes da criação deste guia, o worktree estava limpo em `58f0dbb`. M0 review findings fecharam em `fb56879`. M1 fechou em `cc1893d`. M2 fechou em `a954f2e`. M3 e M4 estão no worktree, ainda sem commit.
 
 Commits relevantes, em ordem:
 
@@ -50,7 +51,7 @@ O branch ainda é local. Não há push ou PR registrado. A autenticação do Git
 - Convenção de domínio: `docs/agents/domain.md`
 - Contrato persistente dos agentes: `AGENTS.md`
 
-O grafo foi validado como acíclico. A ready frontier aponta para o ticket 17.
+O grafo foi validado como acíclico. A ready frontier aponta para o ticket 22.
 
 ## Workflow e skills já configurados
 
@@ -194,7 +195,7 @@ Entregas:
 
 ## Evidência de qualidade atual
 
-Última rodada integrada após M3 (worktree uncommitted, HEAD `a954f2e`):
+Última rodada integrada após M4 (worktree uncommitted, HEAD `a954f2e`):
 
 ```bash
 CI=true \
@@ -209,14 +210,15 @@ Resultado:
 - strict typecheck: 17/17 tasks.
 - unit/tooling smoke: 12 smoke tests; todos os packages verdes.
 - config: 7/7.
-- domain: 32/32, incluindo Place ≠ TripItem, TravelLeg lifecycle e provenance.
-- application: 14/14, incluindo place attach, search degradation e travel without live FX.
+- domain: 38, incluindo Place ≠ TripItem, TravelLeg lifecycle, provenance e Ambla ChangeSet/proposal.
+- application: 22, incluindo 8 Ambla (Ask/Review/Apply/Undo/jobs/evals).
+- integrations: 7, incluindo OpenRouter fail-closed e Places/Routes.
 - database unit: 7/7.
 - API unit + observability/tracing: verdes.
-- API integration: 17/17, incluindo Places search degradation e persistência de Place no item.
-- Web unit: verdes, incluindo Map fallback.
-- Playwright Chromium: 8/8, incluindo `e2e/geography.spec.ts`.
-- PostgreSQL 18 real via Testcontainers: 2/2.
+- API integration: 22, incluindo Places e `ambla.integration.test.ts`.
+- Web unit: verdes, incluindo Map fallback e ChangeDiff.
+- Playwright Chromium: 9/9, incluindo `e2e/geography.spec.ts` e `e2e/ambla.spec.ts`.
+- PostgreSQL 18 real via Testcontainers: 2/2 (timeout N−1 elevado para 30s após a migration Ambla).
 - build: 11/11 workspaces.
 - architecture: 3/3.
 - secret scan: verde.
@@ -283,7 +285,7 @@ Residual não bloqueante:
 
 ## M3 fechado
 
-Tickets 14–16 estão `done`. A ready frontier aponta para o ticket 17.
+Tickets 14–16 estão `done`. A ready frontier apontava para o ticket 17; M4 fechou essa fronteira.
 
 Um viajante consegue:
 
@@ -304,7 +306,33 @@ Residual não bloqueante:
 - FX ECB live continua omitido (original currency primary).
 - Hydration warning em `/trips/new` quando sessionStorage já tem rascunho.
 
-## Escopo que ainda falta: M4–M8
+## M4 fechado
+
+Tickets 17–21 estão `done`. A ready frontier aponta para o ticket 22.
+
+Um viajante consegue:
+
+```text
+perguntar sobre o Trip (Ask) sem mutação
+→ revisar o plano (Review) sem bump de revision
+→ Plan with Ambla pré-auth (intent estruturado)
+→ Fit with Ambla → preview Current × Suggested
+→ Dismiss sem mutação oficial
+→ Apply explícito (confirmação) → TripRevision + ChangeRecord
+→ Undo restaura o estado validado
+→ job complexo QUEUED/FAILED com retry guidance
+```
+
+LLM nunca escreve persistência. OpenRouter só liga com `OPENROUTER_API_KEY`; ZDR/allowlist/no-logging falham fechados. Telemetria vai só para `ambla_usage_events` (capability, model, provider, latency, tokens, validity, errorCategory) — nunca prompt/response. Default model: DeepSeek V4 Flash. `ENABLE_AMBLA_COMPLEX` default false. Fila pg-boss `ambla.complex` carrega `{ jobId }` apenas. Migration `20260820210000_ambla_proposals_jobs`.
+
+Residual não bloqueante:
+
+- Hydration warning em `/trips/new` quando sessionStorage já tem rascunho (pré-existente).
+- UI Adjust está na API (`POST .../adjust`); o ChangeDiff do itinerário liga Apply + Dismiss, não Adjust.
+- Sem `OPENROUTER_API_KEY`, Ask/Fit degradam para `unavailable` e o plano manual permanece útil.
+- Worker REVIEW/BUILD hoje é determinístico (sem LLM live no worker).
+
+## Escopo que ainda falta: M5–M8
 
 ### M1 — Private manual Trip, auth e Timeline — feito
 
@@ -328,7 +356,7 @@ Residual não bloqueante:
 - 15 — Sincronização Map + Timeline.
 - 16 — Routes, TravelLegs, estimate/provenance e custo honesto.
 
-### M4 — Ambla seguro
+### M4 — Ambla seguro — feito
 
 - 17 — Answer/Insight com contexto privacy-safe.
 - 18 — Build/Review com outputs estruturados.
@@ -371,26 +399,24 @@ M0 closed
 → M1 closed
 → M2 closed
 → M3 closed
-→ wait for human go-ahead on M4
-→ 17 OpenRouter Answer/Insight
-→ 18 Build/Review
-→ 19 Proposal
-→ 20 Apply/Undo
-→ 21 Jobs/evals
+→ M4 closed
+→ wait for human go-ahead on M5
+→ 22 Ideas/Inbox/URL
+→ 23 Overview/planning destinations
 → recalculate frontier
 ```
 
-O ticket 17 é o próximo blockers-first. Não começar M4 até haver autorização explícita.
+O ticket 22 é o próximo blockers-first. Não começar M5 até haver autorização explícita.
 
-Para o ticket 17, releia integralmente:
+Para o ticket 22, releia integralmente:
 
 1. `CONTEXT.md`;
-2. `PRODUCT.md`, `DOMAIN.md`, `ARCHITECTURE.md`, `INTEGRATIONS.md`, `NFR.md` e `IMPLEMENTATION.md`;
-3. canônicos detalhados vinculados, especialmente `docs/integrations/AI_Maps_Location_Integrations.md` e a política de privacidade do OpenRouter;
-4. ticket 17 e blockers (16 Routes/travel legs; 12 Revision; 10 Profiles/priorities);
+2. `PRODUCT.md`, `DOMAIN.md`, `ARCHITECTURE.md`, `DESIGN.md` e `IMPLEMENTATION.md`;
+3. canônicos detalhados vinculados, especialmente Ideas/Inbox e a distinção Idea ≠ TripItem oficial;
+4. ticket 22 e blockers (20 Apply/Undo; 09 Share; 06 Editor);
 5. schema/config/API/Web existentes e testes próximos.
 
-Use TDD. LLM nunca escreve direto na persistência. Fail closed se o endpoint não cumprir privacy. Não invente chaves OpenRouter.
+Use TDD. Preserve `TripProposal ≠ Trip oficial`. Não invente credenciais.
 
 ## Comandos de retomada
 
@@ -430,17 +456,16 @@ Nunca faça merge/commit cego do trabalho de um subagente. Separe commits por ti
 
 Especializações úteis nas próximas fases:
 
-- Places/Maps para 14–16.
-- Domain/Application + Persistence/API para providers e Ambla.
-- Frontend/Design System para Map/Timeline e features seguintes.
+- Domain/Application + Persistence/API para Ideas/Inbox.
+- Frontend/Design System para Overview e planning destinations.
 - QA/A11y/NFR independente nos tickets HIGH e no M8.
 
 ## Riscos e checkpoints conhecidos
 
 - GitHub Actions foi validado por gates locais, mas ainda não rodou em infraestrutura GitHub real.
 - Railway, Sentry, OAuth Google, email transacional, Google Maps, OpenRouter, DNS e restore environment exigirão provisioning humano; nenhum deles deve receber credencial fabricada.
-- As migrations de produto já cobrem auth/users, trips, items, destinations e colaboração (share/guest/profiles/priorities/bookings/revision/idempotency).
-- O harness N−1 já executa predecessor → full; confirme-o de novo ao adicionar a próxima migration.
+- As migrations de produto já cobrem auth/users, trips, items, destinations, colaboração, Places/Routes e Ambla (`ambla_proposals`, `ambla_jobs`, `ambla_usage_events`).
+- O harness N−1 já executa predecessor → full; o timeout do teste N−1 foi elevado para 30s após a migration Ambla. Confirme-o de novo ao adicionar a próxima migration.
 - Remova o override `deepmerge-ts@8.0.1` quando o Prisma adotar versão corrigida compatível e revalide audit/generate/migrations.
 - O Sentry client é lazy. Erros ocorridos antes do chunk carregar podem não ser capturados; observabilidade não pode tornar o core Trip indisponível.
 - Não há axe/Playwright multi-browser instalado neste ponto. O ticket 32 exige a matriz final completa, mesmo que o ticket 03 seja aceito com evidência atual.
@@ -457,13 +482,14 @@ branch feat/mvp-one-shot.
 Leia integralmente AGENTS.md, CONTEXT.md e
 docs/agents/ONE_SHOT_HANDOFF.md. Não confunda gates verdes com ticket Done.
 
-M0–M3 (tickets 01–16) estão done. M3 ainda não foi commitado; confirme o
-worktree e só então avance. A ready frontier é o ticket 17 (OpenRouter Answer/Insight).
+M0–M4 (tickets 01–21) estão done. M3 e M4 ainda não foram commitados;
+confirme o worktree e só então avance. A ready frontier é o ticket 22
+(Ideas/Inbox/URL).
 
-Não comece M4 sem autorização explícita. LLM nunca escreve direto na
-persistência. Preserve provider fact ≠ domain truth, não invente credenciais,
-e continue ticket a ticket até M8/Closed Alpha.
-Pare apenas o ticket afetado por contradição canônica, risco de
+Não comece M5 sem autorização explícita. LLM nunca escreve direto na
+persistência. Preserve provider fact ≠ domain truth e TripProposal ≠ Trip
+oficial, não invente credenciais, e continue ticket a ticket até M8/Closed
+Alpha. Pare apenas o ticket afetado por contradição canônica, risco de
 autorização/privacy ou dependência realmente humana; continue todo trabalho
 independente seguro.
 ```

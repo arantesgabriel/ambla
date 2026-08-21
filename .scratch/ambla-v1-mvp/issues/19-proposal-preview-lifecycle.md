@@ -1,6 +1,6 @@
 # 19 — Compare and decide on an Ambla Proposed Change
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ Object authorization, stale detection, structured schema validation, no private 
 
 ## Acceptance criteria
 
-- [ ] Presenting a proposal does not change Trip revision or official state.
-- [ ] Preview identifies kept/changed operations and material impact.
-- [ ] Invalid or stale proposal cannot be presented as safely applicable.
-- [ ] Dismiss/Adjust transition without mutation.
+- [x] Presenting a proposal does not change Trip revision or official state.
+- [x] Preview identifies kept/changed operations and material impact.
+- [x] Invalid or stale proposal cannot be presented as safely applicable.
+- [x] Dismiss/Adjust transition without mutation.
 
 ## Tests
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-20 — Present/Dismiss/Adjust persist AmblaProposal without `applyMutation`. ChangeDiff shows Kept/Changed/Why/Impact. Stale proposals disable Apply.
 

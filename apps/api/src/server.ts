@@ -1,11 +1,19 @@
 import { createTripCommands } from "@ambla/application";
 import { ConfigValidationError, parseApiConfig } from "@ambla/config";
 import { getRuntimeTracer } from "@ambla/config/observability";
-import { createDatabase, createTripChangeListener, type DatabaseTracer } from "@ambla/database";
+import {
+  AMBLA_COMPLEX_QUEUE,
+  createDatabase,
+  createTripChangeListener,
+  startAmblaJobBoss,
+  type DatabaseTracer,
+} from "@ambla/database";
+import { createOpaqueId } from "@ambla/domain";
 import {
   createEcbFxAdapter,
   createGooglePlacesAdapter,
   createGoogleRoutesAdapter,
+  createOpenRouterAmblaAdapter,
 } from "@ambla/integrations";
 
 import { buildApi } from "./app.js";
@@ -44,6 +52,9 @@ async function start(): Promise<void> {
     ...(config.webAppUrl ? { webAppUrl: config.webAppUrl } : {}),
   });
   const listener = createTripChangeListener(config.databaseUrl);
+  const jobBoss = config.enableAmblaComplex
+    ? await startAmblaJobBoss(config.databaseUrl)
+    : undefined;
   const api = buildApi({
     auth,
     corsOrigins: config.corsOrigins,
@@ -55,7 +66,25 @@ async function start(): Promise<void> {
     subscribeTripChanges: async (onChange) => listener.listen(onChange),
     tracer,
     trips: createTripCommands({
+      enableAmblaComplex: config.enableAmblaComplex,
       fx: createEcbFxAdapter(),
+      onAmblaUsage: (telemetry) => {
+        void database.client.amblaUsageEvent
+          .create({
+            data: {
+              capability: telemetry.capability,
+              id: createOpaqueId(),
+              latencyMs: telemetry.latencyMs,
+              model: telemetry.model,
+              provider: telemetry.provider,
+              structuredOutputValid: telemetry.structuredOutputValid,
+              errorCategory: telemetry.errorCategory ?? null,
+              inputTokens: telemetry.inputTokens ?? null,
+              outputTokens: telemetry.outputTokens ?? null,
+            },
+          })
+          .catch(() => undefined);
+      },
       places: createGooglePlacesAdapter({
         ...(config.googleMapsServerKey ? { apiKey: config.googleMapsServerKey } : {}),
       }),
@@ -63,10 +92,23 @@ async function start(): Promise<void> {
         ...(config.googleMapsServerKey ? { apiKey: config.googleMapsServerKey } : {}),
       }),
       workspace: createPrismaTripWorkspace(database.client),
+      ...(config.openRouterApiKey
+        ? { ambla: createOpenRouterAmblaAdapter({ apiKey: config.openRouterApiKey }) }
+        : {}),
+      ...(jobBoss
+        ? {
+            jobs: {
+              publish: async (jobId: string) => {
+                await jobBoss.send(AMBLA_COMPLEX_QUEUE, { jobId }, { singletonKey: jobId });
+              },
+            },
+          }
+        : {}),
     }),
   });
 
   api.addHook("onClose", async () => {
+    await jobBoss?.stop({ graceful: true, timeout: 5 });
     await database.disconnect();
   });
 

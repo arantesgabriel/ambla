@@ -450,3 +450,52 @@ export const createTravelLegRequestSchema = z.object({
   originItemId: z.string().min(1),
   originalCost: z.object({ amount: z.string(), currency: z.string() }).optional(),
 });
+
+export const askAmblaRequestSchema = z.object({
+  question: z.string().min(1),
+});
+
+export const planWithAmblaRequestSchema = z.object({
+  intent: z.string().min(1),
+});
+
+export const changeSetSchema = z.object({
+  impact: z.string().min(1),
+  operations: z.array(
+    z.object({
+      itemId: z.string().optional(),
+      payload: z.record(z.string(), z.unknown()).optional(),
+      summary: z.string().min(1),
+      type: z.enum([
+        "ADD_ITEM",
+        "MOVE_ITEM",
+        "UPDATE_ITEM",
+        "UPDATE_SCHEDULE",
+        "UPDATE_FLEXIBILITY",
+        "REMOVE_FROM_PLAN",
+        "ADD_ROUTE_STOP",
+        "REMOVE_ROUTE_STOP",
+        "REPLACE_ROUTE_STOP",
+        "UPDATE_ROUTE_PLAN",
+        "UPDATE_TRIP_PREFERENCE",
+        "ADD_CONSTRAINT",
+        "REMOVE_CONSTRAINT",
+        "OTHER",
+      ]),
+    }),
+  ),
+  summary: z.string().min(1),
+});
+
+export const createProposalRequestSchema = z.object({
+  changeSet: changeSetSchema,
+});
+
+export const adjustProposalRequestSchema = z.object({
+  changeSet: changeSetSchema,
+});
+
+export const enqueueAmblaJobRequestSchema = z.object({
+  correlationId: z.string().optional(),
+  kind: z.enum(["BUILD", "REVIEW", "REPLAN"]),
+});

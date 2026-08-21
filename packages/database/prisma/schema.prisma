@@ -233,6 +233,8 @@ model Trip {
   bookings             Booking[]
   changeRecords        ChangeRecord[]
   idempotencyKeys      CommandIdempotency[]
+  amblaProposals       AmblaProposal[]
+  amblaJobs            AmblaJob[]
 
   @@index([administrativeState, updatedAt])
   @@map("trips")
@@ -595,5 +597,91 @@ enum TravelLegState {
   READY
   ACTIVE
   ARRIVED
+  CANCELLED
+}
+
+/// Reviewable Ambla suggestion. Not official Trip state.
+model AmblaProposal {
+  id                     String              @id
+  tripId                 String
+  trip                   Trip                @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  createdByParticipantId String
+  status                 AmblaProposalStatus
+  baseRevision           Int
+  scope                  String              @default("TRIP")
+  scopeId                String?
+  changeSet              Json
+  inverseChangeSet       Json?
+  reasons                Json
+  evidence               Json
+  createdAt              DateTime            @db.Timestamptz(6)
+  presentedAt            DateTime?           @db.Timestamptz(6)
+  appliedAt              DateTime?           @db.Timestamptz(6)
+  dismissedAt            DateTime?           @db.Timestamptz(6)
+  supersededAt           DateTime?           @db.Timestamptz(6)
+  undoneAt               DateTime?           @db.Timestamptz(6)
+
+  @@index([tripId, status])
+  @@map("ambla_proposals")
+}
+
+model AmblaJob {
+  id                 String         @id
+  tripId             String?
+  trip               Trip?          @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  kind               AmblaJobKind
+  status             AmblaJobStatus
+  actorParticipantId String?
+  actorUserId        String?
+  correlationId      String?
+  payload            Json
+  resultJson         String?
+  retryGuidance      String?
+  errorCategory      String?
+  createdAt          DateTime       @db.Timestamptz(6)
+  updatedAt          DateTime       @db.Timestamptz(6)
+
+  @@index([tripId, status])
+  @@map("ambla_jobs")
+}
+
+/// Cost/latency metadata only. Never store prompts or model responses.
+model AmblaUsageEvent {
+  id                    String   @id
+  tripId                String?
+  capability            String
+  model                 String
+  provider              String
+  latencyMs             Int
+  inputTokens           Int?
+  outputTokens          Int?
+  structuredOutputValid Boolean
+  errorCategory         String?
+  createdAt             DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([createdAt])
+  @@map("ambla_usage_events")
+}
+
+enum AmblaProposalStatus {
+  DRAFT
+  PRESENTED
+  APPLIED
+  DISMISSED
+  SUPERSEDED
+  UNDONE
+}
+
+enum AmblaJobKind {
+  BUILD
+  REVIEW
+  REPLAN
+}
+
+enum AmblaJobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
   CANCELLED
 }
