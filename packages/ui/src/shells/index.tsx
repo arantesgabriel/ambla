@@ -106,6 +106,7 @@ export interface TripShellProps {
   activeTrip: TripDestination;
   children?: ReactNode;
   headerActions?: ReactNode;
+  itineraryHref?: string;
   tripContext?: ReactNode;
   tripId: string;
   tripName: ReactNode;
@@ -116,13 +117,14 @@ export function TripShell({
   activeTrip,
   children,
   headerActions,
+  itineraryHref,
   tripContext,
   tripId,
   tripName,
 }: TripShellProps) {
   const destinations: ReadonlyArray<{ href: string; id: TripDestination; label: string }> = [
     { href: `/trips/${tripId}`, id: "overview", label: "Overview" },
-    { href: `/trips/${tripId}/itinerary`, id: "itinerary", label: "Itinerary" },
+    { href: itineraryHref ?? `/trips/${tripId}/itinerary`, id: "itinerary", label: "Itinerary" },
     { href: `/trips/${tripId}/ideas`, id: "ideas", label: "Ideas" },
     { href: `/trips/${tripId}/inbox`, id: "inbox", label: "Inbox" },
     { href: `/trips/${tripId}/bookings`, id: "bookings", label: "Bookings" },

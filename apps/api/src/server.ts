@@ -13,6 +13,7 @@ import {
   createEcbFxAdapter,
   createGooglePlacesAdapter,
   createGoogleRoutesAdapter,
+  createInboxUrlFetcher,
   createOpenRouterAmblaAdapter,
 } from "@ambla/integrations";
 
@@ -68,6 +69,7 @@ async function start(): Promise<void> {
     trips: createTripCommands({
       enableAmblaComplex: config.enableAmblaComplex,
       fx: createEcbFxAdapter(),
+      inbox: createInboxUrlFetcher(),
       onAmblaUsage: (telemetry) => {
         void database.client.amblaUsageEvent
           .create({

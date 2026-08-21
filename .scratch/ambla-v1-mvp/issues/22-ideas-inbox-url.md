@@ -1,6 +1,6 @@
 # 22 — Capture Ideas, Inbox text, and URLs as reviewable candidates
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ SSRF allow/deny controls, size/time limits, object authorization, no sensitive c
 
 ## Acceptance criteria
 
-- [ ] Manual Idea remains unplaced and can move to itinerary.
-- [ ] Text/URL entry becomes a reviewable candidate and original source survives failure.
-- [ ] PARTICIPATE may contribute but not silently edit official plan.
-- [ ] Accept creates one authorized item/booking idempotently; dismiss preserves audit semantics.
+- [x] Manual Idea remains unplaced and can move to itinerary.
+- [x] Text/URL entry becomes a reviewable candidate and original source survives failure.
+- [x] PARTICIPATE may contribute but not silently edit official plan.
+- [x] Accept creates one authorized item/booking idempotently; dismiss preserves audit semantics.
 
 ## Tests
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-20 — Idea is a TripItem in `IDEA` with no day. InboxEntry is captured, recognized, accepted or dismissed without destroying `rawContent`. PARTICIPATE can capture/dismiss own entries and cannot accept. SSRF rejects localhost/private literals and DNS-rebinding targets. Accept is idempotent. Migration `20260820230000_ideas_inbox`.
 

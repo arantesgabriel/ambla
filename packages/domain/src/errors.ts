@@ -67,3 +67,17 @@ export class InvalidProposalError extends DomainError {
     this.name = "InvalidProposalError";
   }
 }
+
+export class InvalidInboxEntryError extends DomainError {
+  public constructor(message: string) {
+    super(message);
+    this.name = "InvalidInboxEntryError";
+  }
+}
+
+export class UnsafeInboxUrlError extends DomainError {
+  public constructor(message = "That link cannot be fetched safely.") {
+    super(message);
+    this.name = "UnsafeInboxUrlError";
+  }
+}

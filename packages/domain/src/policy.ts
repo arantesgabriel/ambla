@@ -4,6 +4,7 @@ import type { ParticipantAccessLevel, TripParticipant } from "./participant.js";
 export const TRIP_ACTIONS = [
   "read",
   "contributeOwnPriority",
+  "contributeInbox",
   "editOwnProfile",
   "editOfficialPlan",
   "manageBookings",
@@ -21,12 +22,13 @@ const accessActions: Record<ParticipantAccessLevel, readonly TripAction[]> = {
   EDIT: [
     "read",
     "contributeOwnPriority",
+    "contributeInbox",
     "editOwnProfile",
     "editOfficialPlan",
     "manageBookings",
     "manageTripProfile",
   ],
-  PARTICIPATE: ["read", "contributeOwnPriority", "editOwnProfile"],
+  PARTICIPATE: ["read", "contributeOwnPriority", "contributeInbox", "editOwnProfile"],
   VIEW: ["read"],
 };
 

@@ -9,6 +9,8 @@ import {
   type FlexibilityProfile,
   type GuestIdentity,
   type GuestSession,
+  type InboxCandidate,
+  type InboxEntry,
   type ParticipantItemPriority,
   type ParticipantTripProfile,
   type Place,
@@ -406,6 +408,10 @@ export function createPrismaTripWorkspace(client: PrismaClient): TripWorkspace {
       const record = await client.tripItem.findFirst({ where: { id: itemId, tripId } });
       return record ? toItem(record) : undefined;
     },
+    async findInboxEntry(tripId, entryId) {
+      const record = await client.inboxEntry.findFirst({ where: { id: entryId, tripId } });
+      return record ? toInboxEntry(record) : undefined;
+    },
     async findJob(jobId) {
       const record = await client.amblaJob.findUnique({ where: { id: jobId } });
       return record ? toJob(record) : undefined;
@@ -492,6 +498,13 @@ export function createPrismaTripWorkspace(client: PrismaClient): TripWorkspace {
       const records = await client.guestSession.findMany({ where: { guestIdentityId } });
       return records.map(toSession);
     },
+    async listInboxEntries(tripId) {
+      const records = await client.inboxEntry.findMany({
+        orderBy: { createdAt: "desc" },
+        where: { tripId },
+      });
+      return records.map(toInboxEntry);
+    },
     async listItems(tripId) {
       const records = await client.tripItem.findMany({
         orderBy: [{ position: "asc" }],
@@ -547,6 +560,9 @@ export function createPrismaTripWorkspace(client: PrismaClient): TripWorkspace {
         where: { participants: { some: { state: "ACTIVE", userId } } },
       });
       return records.map(toTrip);
+    },
+    async saveInboxEntry(entry) {
+      await persistInboxEntry(client, entry);
     },
     async saveJob(job) {
       await persistJob(client, job);
@@ -995,6 +1011,9 @@ async function persistMutation(tx: PrismaClient, mutation: TripMutation): Promis
   for (const proposal of mutation.proposals ?? []) {
     await persistProposal(tx, proposal);
   }
+  for (const entry of mutation.inboxEntries ?? []) {
+    await persistInboxEntry(tx, entry);
+  }
   if (mutation.idempotency) {
     await tx.commandIdempotency.upsert({
       create: {
@@ -1241,6 +1260,66 @@ async function persistJob(tx: PrismaClient, job: AmblaJob): Promise<void> {
     update: data,
     where: { id: job.id },
   });
+}
+
+async function persistInboxEntry(tx: PrismaClient, entry: InboxEntry): Promise<void> {
+  const data = {
+    candidate: entry.candidate ? asJson(entry.candidate) : Prisma.DbNull,
+    contentType: entry.contentType,
+    createdByParticipantId: entry.createdByParticipantId,
+    extractionFailed: entry.candidate?.extractionFailed ?? false,
+    processedAt: entry.processedAt ?? null,
+    processedIntoBookingId: entry.processedIntoBookingId ?? null,
+    processedIntoTripItemId: entry.processedIntoTripItemId ?? null,
+    rawContent: entry.rawContent,
+    sourceUrl: entry.sourceUrl ?? null,
+    status: entry.status,
+    tripId: entry.tripId,
+    updatedAt: entry.updatedAt,
+  };
+  await tx.inboxEntry.upsert({
+    create: { ...data, createdAt: entry.createdAt, id: entry.id },
+    update: data,
+    where: { id: entry.id },
+  });
+}
+
+function toInboxEntry(record: {
+  candidate: unknown;
+  contentType: InboxEntry["contentType"];
+  createdAt: Date;
+  createdByParticipantId: string;
+  extractionFailed: boolean;
+  id: string;
+  processedAt: Date | null;
+  processedIntoBookingId: string | null;
+  processedIntoTripItemId: string | null;
+  rawContent: string;
+  sourceUrl: string | null;
+  status: InboxEntry["status"];
+  tripId: string;
+  updatedAt: Date;
+}): InboxEntry {
+  const candidate = record.candidate as InboxCandidate | null;
+  return {
+    contentType: record.contentType,
+    createdAt: record.createdAt,
+    createdByParticipantId: record.createdByParticipantId,
+    id: record.id,
+    rawContent: record.rawContent,
+    status: record.status,
+    tripId: record.tripId,
+    updatedAt: record.updatedAt,
+    ...(candidate ? { candidate } : {}),
+    ...(record.processedAt ? { processedAt: record.processedAt } : {}),
+    ...(record.processedIntoBookingId
+      ? { processedIntoBookingId: record.processedIntoBookingId }
+      : {}),
+    ...(record.processedIntoTripItemId
+      ? { processedIntoTripItemId: record.processedIntoTripItemId }
+      : {}),
+    ...(record.sourceUrl ? { sourceUrl: record.sourceUrl } : {}),
+  };
 }
 
 function toProposal(record: {

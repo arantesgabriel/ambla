@@ -86,6 +86,7 @@ describe("collaboration policy", () => {
       }),
     );
     expect(canPerform(participant, "contributeOwnPriority")).toBe(true);
+    expect(canPerform(participant, "contributeInbox")).toBe(true);
     expect(canPerform(participant, "editOfficialPlan")).toBe(false);
     expect(canPerform(editor, "editOfficialPlan")).toBe(true);
     expect(canPerform(editor, "manageSharing")).toBe(false);

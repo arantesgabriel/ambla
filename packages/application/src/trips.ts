@@ -3,6 +3,7 @@ import {
   assertCanPerform,
   bookingConfirmedButFlexible,
   bumpTripRevision,
+  canPerform,
   cancelTrip,
   claimGuestIdentity,
   claimParticipant,
@@ -14,6 +15,7 @@ import {
   createAmblaProposal,
   createGuestIdentity,
   createGuestSession,
+  createInboxEntry,
   createOpaqueId,
   createOwnerParticipant,
   createParticipantTripProfile,
@@ -30,12 +32,16 @@ import {
   deleteTripItem,
   deriveTripPhase,
   detectBookingMismatch,
+  dismissInboxEntry,
   dropLivePrecision,
   ForbiddenCollaborationError,
   InactiveShareError,
   isActiveGuestSession,
+  isIdeaItem,
   isActiveShareLink,
   leaveTrip,
+  markInboxProcessed,
+  markInboxRecognized,
   moveTripItem,
   openPrivateTrip,
   permissionsFor,
@@ -44,6 +50,8 @@ import {
   projectGroupItemPriority,
   projectGroupTravelContext,
   projectTimeline,
+  projectTripOverview,
+  recognizeInboxCandidate,
   removeParticipant,
   revokeGuestSession,
   revokeShareLink,
@@ -55,6 +63,7 @@ import {
   applyRouteEstimate,
   attachFxQuote,
   attachOriginalCost,
+  updateInboxCandidate,
   updateTripItemDetails,
   type AmblaJobKind,
   type AmblaProposal,
@@ -62,6 +71,9 @@ import {
   type BookingComponent,
   type ChangeSet,
   type ExecutionSource,
+  type InboxAcceptTarget,
+  type InboxCandidate,
+  type InboxEntry,
   type FlexibilityProfile,
   type GuestSession,
   type ItemPriorityLevel,
@@ -116,6 +128,7 @@ import type { TripMutation, TripWorkspace } from "./trip-workspace.js";
 import type {
   AmblaModelProvider,
   FxProvider,
+  InboxUrlFetcher,
   PlaceDetailsProvider,
   PlaceSearchProvider,
   RoutingProvider,
@@ -146,6 +159,7 @@ export interface CreateTripCommandsOptions {
   readonly clock?: Clock;
   readonly enableAmblaComplex?: boolean;
   readonly fx?: FxProvider;
+  readonly inbox?: InboxUrlFetcher;
   readonly jobs?: AmblaJobQueue;
   readonly onAmblaUsage?: (telemetry: {
     capability: string;
@@ -204,6 +218,35 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         "Too many Ambla requests. Try again shortly.",
         decision.retryAfterSeconds,
       );
+    }
+  }
+
+  function canEditOfficial(participant: TripParticipant): boolean {
+    return canPerform(participant, "editOfficialPlan");
+  }
+
+  async function fetchInboxSource(url: string): Promise<{
+    excerpt?: string;
+    extractionFailed?: boolean;
+    title?: string;
+  }> {
+    if (!options.inbox) {
+      return { extractionFailed: true };
+    }
+    try {
+      const result = await options.inbox.fetchUrl(url);
+      if (!result) {
+        return { extractionFailed: true };
+      }
+      return result;
+    } catch (error) {
+      if (error instanceof Error && error.name === "BlockedInboxUrlError") {
+        throw new ForbiddenError(error.message);
+      }
+      if (isProviderUnavailable(error)) {
+        return { extractionFailed: true };
+      }
+      throw error;
     }
   }
 
@@ -617,6 +660,232 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
       );
     },
 
+    async createIdea(input: {
+      actor?: Actor;
+      expectedRevision?: number;
+      idempotencyKey?: string;
+      notes?: string;
+      title: string;
+      tripId: string;
+      type?: TripItemType;
+      user?: User;
+    }) {
+      return this.createItem({
+        ...input,
+        type: input.type ?? "CUSTOM",
+      });
+    },
+
+    async listIdeas(input: { actor?: Actor; tripId: string; user?: User }) {
+      const loaded = await this.getTrip(input);
+      return {
+        ideas: loaded.items.filter(isIdeaItem),
+        revision: loaded.trip.revision,
+      };
+    },
+
+    async captureInbox(input: {
+      actor?: Actor;
+      text?: string;
+      tripId: string;
+      url?: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "contributeInbox" });
+      const contentType = input.url?.trim() ? "URL" : "TEXT";
+      const rawContent = contentType === "URL" ? (input.url ?? "") : (input.text ?? "");
+      const entry = createInboxEntry({
+        contentType,
+        createdAt: clock.now(),
+        createdByParticipantId: access.participant.id,
+        id: createOpaqueId(clock.now().getTime()),
+        rawContent,
+        tripId: access.trip.id,
+        ...(contentType === "URL" ? { sourceUrl: rawContent } : {}),
+      });
+      let recognized = entry;
+      if (contentType === "URL") {
+        const fetched = await fetchInboxSource(entry.sourceUrl ?? entry.rawContent);
+        recognized = markInboxRecognized(
+          entry,
+          recognizeInboxCandidate({
+            rawContent: entry.rawContent,
+            ...(entry.sourceUrl === undefined ? {} : { sourceUrl: entry.sourceUrl }),
+            ...(fetched.title === undefined ? {} : { title: fetched.title }),
+            ...(fetched.excerpt === undefined ? {} : { excerpt: fetched.excerpt }),
+            ...(fetched.extractionFailed === undefined
+              ? {}
+              : { extractionFailed: fetched.extractionFailed }),
+          }),
+          clock.now(),
+        );
+      } else {
+        recognized = markInboxRecognized(
+          entry,
+          recognizeInboxCandidate({ rawContent: entry.rawContent }),
+          clock.now(),
+        );
+      }
+      await workspace.saveInboxEntry(recognized);
+      return recognized;
+    },
+
+    async listInbox(input: { actor?: Actor; tripId: string; user?: User }) {
+      await requireAccess({ ...input, action: "read" });
+      return workspace.listInboxEntries(input.tripId);
+    },
+
+    async updateInboxCandidate(input: {
+      actor?: Actor;
+      bookingType?: InboxCandidate["bookingType"];
+      entryId: string;
+      itemType?: InboxCandidate["itemType"];
+      kind?: InboxCandidate["kind"];
+      notes?: string;
+      title?: string;
+      tripId: string;
+      user?: User;
+    }) {
+      const access = await requireAccess({ ...input, action: "contributeInbox" });
+      const entry = await workspace.findInboxEntry(access.trip.id, input.entryId);
+      if (!entry) {
+        throw new NotFoundError("That inbox capture was not found.");
+      }
+      if (
+        entry.createdByParticipantId !== access.participant.id &&
+        !canEditOfficial(access.participant)
+      ) {
+        throw new ForbiddenError();
+      }
+      const updated = updateInboxCandidate(
+        entry,
+        {
+          ...(input.bookingType === undefined ? {} : { bookingType: input.bookingType }),
+          ...(input.itemType === undefined ? {} : { itemType: input.itemType }),
+          ...(input.kind === undefined ? {} : { kind: input.kind }),
+          ...(input.notes === undefined ? {} : { notes: input.notes }),
+          ...(input.title === undefined ? {} : { title: input.title }),
+        },
+        clock.now(),
+      );
+      await workspace.saveInboxEntry(updated);
+      return updated;
+    },
+
+    async dismissInbox(input: { actor?: Actor; entryId: string; tripId: string; user?: User }) {
+      const access = await requireAccess({ ...input, action: "contributeInbox" });
+      const entry = await workspace.findInboxEntry(access.trip.id, input.entryId);
+      if (!entry) {
+        throw new NotFoundError("That inbox capture was not found.");
+      }
+      if (
+        entry.createdByParticipantId !== access.participant.id &&
+        !canEditOfficial(access.participant)
+      ) {
+        throw new ForbiddenError();
+      }
+      const dismissed = dismissInboxEntry(entry, clock.now());
+      await workspace.saveInboxEntry(dismissed);
+      return dismissed;
+    },
+
+    async acceptInbox(input: {
+      actor?: Actor;
+      dayId?: string;
+      entryId: string;
+      expectedRevision?: number;
+      idempotencyKey?: string;
+      target: InboxAcceptTarget;
+      tripId: string;
+      user?: User;
+    }) {
+      const action = input.target === "BOOKING" ? "manageBookings" : "editOfficialPlan";
+      const access = await requireAccess({ ...input, action });
+      const entry = await workspace.findInboxEntry(access.trip.id, input.entryId);
+      if (!entry) {
+        throw new NotFoundError("That inbox capture was not found.");
+      }
+      if (entry.status === "PROCESSED") {
+        const booking = entry.processedIntoBookingId
+          ? await workspace.findBooking(access.trip.id, entry.processedIntoBookingId)
+          : undefined;
+        const item = entry.processedIntoTripItemId
+          ? await workspace.findItem(access.trip.id, entry.processedIntoTripItemId)
+          : undefined;
+        return {
+          entry,
+          revision: access.trip.revision,
+          ...(booking === undefined ? {} : { booking }),
+          ...(item === undefined ? {} : { item }),
+        };
+      }
+      const candidate =
+        entry.candidate ?? recognizeInboxCandidate({ rawContent: entry.rawContent });
+      return mutate<{
+        booking?: Booking;
+        entry: InboxEntry;
+        item?: TripItem;
+        revision: number;
+      }>(
+        access,
+        `Accepted inbox capture as ${input.target.toLowerCase()}`,
+        async (trip) => {
+          if (input.target === "BOOKING") {
+            const booking = createBooking({
+              components: [
+                createBookingComponent({
+                  id: createOpaqueId(clock.now().getTime() + 1),
+                  type: "OTHER",
+                }),
+              ],
+              createdAt: clock.now(),
+              createdByParticipantId: access.participant.id,
+              id: createOpaqueId(clock.now().getTime()),
+              sourceReferenceId: entry.id,
+              tripId: trip.id,
+              type: candidate.bookingType ?? "OTHER",
+              ...(entry.sourceUrl === undefined ? {} : { provider: entry.sourceUrl }),
+            });
+            const processed = markInboxProcessed(entry, { at: clock.now(), bookingId: booking.id });
+            return {
+              payload: { bookings: [booking], inboxEntries: [processed] },
+              result: { booking, entry: processed, revision: trip.revision },
+            };
+          }
+          const items = await workspace.listItems(trip.id);
+          const siblings = items.filter((item) => item.dayId === input.dayId);
+          const notes = [
+            candidate.notes,
+            entry.sourceUrl ? `Source: ${entry.sourceUrl}` : undefined,
+          ]
+            .filter((value): value is string => Boolean(value))
+            .join("\n");
+          const item = createTripItem({
+            createdAt: clock.now(),
+            createdByParticipantId: access.participant.id,
+            id: createOpaqueId(clock.now().getTime()),
+            position: siblings.length,
+            title: candidate.title,
+            tripId: trip.id,
+            type: candidate.itemType ?? "CUSTOM",
+            ...(input.target === "ITINERARY" && input.dayId ? { dayId: input.dayId } : {}),
+            ...(notes.length > 0 ? { notes } : {}),
+          });
+          const processed = markInboxProcessed(entry, { at: clock.now(), tripItemId: item.id });
+          return {
+            payload: { inboxEntries: [processed], items: [item] },
+            result: { entry: processed, item, revision: trip.revision },
+          };
+        },
+        input.idempotencyKey,
+      );
+    },
+
+    async getOverview(input: { actor?: Actor; tripId: string; user?: User }) {
+      const loaded = await this.getTrip(input);
+      return loaded.overview;
+    },
+
     async createPrivateTrip(input: { draft: TripDraft; user: User }) {
       const draft = createTripDraft(input.draft);
       const now = clock.now();
@@ -867,15 +1136,23 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
 
     async getTrip(input: { actor?: Actor; tripId: string; user?: User }) {
       const access = await requireAccess({ ...input, action: "read" });
-      const [days, destinations, items, bookings, collaboration, travelLegs] = await Promise.all([
-        workspace.listDays(input.tripId),
-        workspace.listDestinations(input.tripId),
-        workspace.listItems(input.tripId),
-        workspace.listBookings(input.tripId),
-        collaborationView(input.tripId),
-        workspace.listTravelLegs(input.tripId),
-      ]);
+      const [days, destinations, items, bookings, collaboration, travelLegs, inbox, proposals] =
+        await Promise.all([
+          workspace.listDays(input.tripId),
+          workspace.listDestinations(input.tripId),
+          workspace.listItems(input.tripId),
+          workspace.listBookings(input.tripId),
+          collaborationView(input.tripId),
+          workspace.listTravelLegs(input.tripId),
+          workspace.listInboxEntries(input.tripId),
+          workspace.listProposals(input.tripId),
+        ]);
       const visibleItems = items.filter((item) => item.deletedAt === undefined);
+      const mismatches = bookings.flatMap((booking) =>
+        visibleItems
+          .map((item) => detectBookingMismatch({ booking, item }))
+          .filter((mismatch): mismatch is NonNullable<typeof mismatch> => Boolean(mismatch)),
+      );
       const placeIds = [
         ...new Set(visibleItems.flatMap((item) => (item.placeId ? [item.placeId] : []))),
       ];
@@ -887,12 +1164,21 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         bookings,
         days,
         destinations,
+        inbox,
         items,
-        mismatches: bookings.flatMap((booking) =>
-          visibleItems
-            .map((item) => detectBookingMismatch({ booking, item }))
-            .filter((mismatch): mismatch is NonNullable<typeof mismatch> => Boolean(mismatch)),
-        ),
+        mismatches,
+        overview: projectTripOverview({
+          bookings,
+          days,
+          destinations,
+          inbox,
+          items: visibleItems,
+          mismatches,
+          participants: collaboration.participants,
+          presentedProposalCount: proposals.filter((proposal) => proposal.status === "PRESENTED")
+            .length,
+          trip: access.trip,
+        }),
         permissions: permissionsFor(access.participant),
         phase: deriveTripPhase(access.trip, civilDateUtc(clock.now())),
         places,

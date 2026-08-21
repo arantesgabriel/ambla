@@ -21,7 +21,12 @@ import {
   updateProfileRequestSchema,
   adjustProposalRequestSchema,
   askAmblaRequestSchema,
+  acceptInboxRequestSchema,
+  captureInboxRequestSchema,
+  createIdeaRequestSchema,
   createProposalRequestSchema,
+  pasteInboxLinkRequestSchema,
+  updateInboxCandidateRequestSchema,
 } from "@ambla/contracts";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
@@ -239,6 +244,7 @@ export function registerTripRoutes(
             .length,
           ...(loaded.destinations[0] ? { destinationName: loaded.destinations[0].name } : {}),
         }),
+        overview: loaded.overview,
       };
     }),
   );
@@ -1166,4 +1172,201 @@ export function registerTripRoutes(
       }),
     ),
   );
+
+  api.get("/v1/trips/:tripId/overview", async (request, reply) =>
+    withActor(request, reply, async (actor) =>
+      trips.getOverview({
+        actor,
+        tripId: String((request.params as { tripId: string }).tripId),
+      }),
+    ),
+  );
+
+  api.get("/v1/trips/:tripId/ideas", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const listed = await trips.listIdeas({
+        actor,
+        tripId: String((request.params as { tripId: string }).tripId),
+      });
+      return { ideas: listed.ideas.map(toItemContract), revision: listed.revision };
+    }),
+  );
+
+  api.post("/v1/trips/:tripId/ideas", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = createIdeaRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "An idea needs a title.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      const created = await trips.createIdea({
+        actor,
+        title: parsed.data.title,
+        tripId: String((request.params as { tripId: string }).tripId),
+        ...revisionFields(request),
+        ...(parsed.data.notes === undefined ? {} : { notes: parsed.data.notes }),
+        ...(parsed.data.type === undefined ? {} : { type: parsed.data.type }),
+      });
+      void reply.status(201);
+      return { item: toItemContract(created.item), revision: created.trip.revision };
+    }),
+  );
+
+  api.get("/v1/trips/:tripId/inbox", async (request, reply) =>
+    withActor(request, reply, async (actor) => ({
+      entries: (
+        await trips.listInbox({
+          actor,
+          tripId: String((request.params as { tripId: string }).tripId),
+        })
+      ).map(toInboxContract),
+    })),
+  );
+
+  api.post("/v1/trips/:tripId/inbox", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = captureInboxRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success || (!parsed.data.text && !parsed.data.url)) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "Paste some text or a link.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      const captured = await trips.captureInbox({
+        actor,
+        tripId: String((request.params as { tripId: string }).tripId),
+        ...(parsed.data.text === undefined ? {} : { text: parsed.data.text }),
+        ...(parsed.data.url === undefined ? {} : { url: parsed.data.url }),
+      });
+      void reply.status(201);
+      return toInboxContract(captured);
+    }),
+  );
+
+  api.post("/v1/trips/:tripId/inbox/paste-link", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = pasteInboxLinkRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "Paste an http or https link.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      const captured = await trips.captureInbox({
+        actor,
+        tripId: String((request.params as { tripId: string }).tripId),
+        url: parsed.data.url,
+      });
+      void reply.status(201);
+      return toInboxContract(captured);
+    }),
+  );
+
+  api.patch("/v1/trips/:tripId/inbox/:entryId", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = updateInboxCandidateRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "Review the candidate before saving.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      const updated = await trips.updateInboxCandidate({
+        actor,
+        entryId: String((request.params as { entryId: string }).entryId),
+        tripId: String((request.params as { tripId: string }).tripId),
+        ...(parsed.data.bookingType === undefined ? {} : { bookingType: parsed.data.bookingType }),
+        ...(parsed.data.itemType === undefined ? {} : { itemType: parsed.data.itemType }),
+        ...(parsed.data.kind === undefined ? {} : { kind: parsed.data.kind }),
+        ...(parsed.data.notes === undefined ? {} : { notes: parsed.data.notes }),
+        ...(parsed.data.title === undefined ? {} : { title: parsed.data.title }),
+      });
+      return toInboxContract(updated);
+    }),
+  );
+
+  api.post("/v1/trips/:tripId/inbox/:entryId/dismiss", async (request, reply) =>
+    withActor(request, reply, async (actor) =>
+      toInboxContract(
+        await trips.dismissInbox({
+          actor,
+          entryId: String((request.params as { entryId: string }).entryId),
+          tripId: String((request.params as { tripId: string }).tripId),
+        }),
+      ),
+    ),
+  );
+
+  api.post("/v1/trips/:tripId/inbox/:entryId/accept", async (request, reply) =>
+    withActor(request, reply, async (actor) => {
+      const parsed = acceptInboxRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send(
+          problemDetails({
+            detail: "Choose whether this becomes an idea, itinerary item, or booking.",
+            status: 400,
+            title: "Bad Request",
+            type: "https://ambla.app/problems/invalid-command",
+          }),
+        );
+      }
+      const accepted = await trips.acceptInbox({
+        actor,
+        entryId: String((request.params as { entryId: string }).entryId),
+        target: parsed.data.target,
+        tripId: String((request.params as { tripId: string }).tripId),
+        ...mutationHeaders(request),
+        ...(parsed.data.dayId === undefined ? {} : { dayId: parsed.data.dayId }),
+      });
+      return {
+        entry: toInboxContract(accepted.entry),
+        revision: accepted.revision,
+        ...(accepted.item ? { item: toItemContract(accepted.item) } : {}),
+        ...(accepted.booking ? { booking: { id: accepted.booking.id } } : {}),
+      };
+    }),
+  );
+}
+
+function toInboxContract(entry: {
+  candidate?: {
+    extractionFailed?: boolean;
+    kind: string;
+    notes?: string;
+    title: string;
+  };
+  contentType: string;
+  createdAt: Date;
+  id: string;
+  rawContent: string;
+  sourceUrl?: string;
+  status: string;
+}) {
+  return {
+    contentType: entry.contentType,
+    createdAt: entry.createdAt.toISOString(),
+    id: entry.id,
+    rawContent: entry.rawContent,
+    status: entry.status,
+    ...(entry.candidate === undefined ? {} : { candidate: entry.candidate }),
+    ...(entry.sourceUrl === undefined ? {} : { sourceUrl: entry.sourceUrl }),
+  };
 }

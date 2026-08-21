@@ -14,6 +14,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { requestJson } from "../../../../lib/api";
+import { rememberItineraryHref } from "../../../../lib/trip-nav";
 import { useTripLive } from "../../../../lib/trip-live";
 import styles from "./itinerary.module.css";
 import { ItineraryMap } from "./map-pane";
@@ -43,6 +44,10 @@ function ItineraryPage() {
   const tripId = useParams<{ tripId: string }>().tripId;
   const selectedDayId = searchParams.get("day") ?? undefined;
   const selectedItemId = searchParams.get("item") ?? undefined;
+
+  useEffect(() => {
+    rememberItineraryHref(tripId, searchParams.toString());
+  }, [searchParams, tripId]);
   const [detail, setDetail] = useState<TripDetail | undefined>();
   const [title, setTitle] = useState("");
   const [type, setType] = useState<TripItemType>("PLACE");
@@ -202,7 +207,12 @@ function ItineraryPage() {
 
   if (!detail) {
     return (
-      <TripShell activeTrip="itinerary" tripId={tripId} tripName="Itinerary">
+      <TripShell
+        activeTrip="itinerary"
+        itineraryHref={`/trips/${tripId}/itinerary${searchParams.toString() ? `?${searchParams}` : ""}`}
+        tripId={tripId}
+        tripName="Itinerary"
+      >
         <p>Loading itinerary.</p>
       </TripShell>
     );
@@ -211,6 +221,7 @@ function ItineraryPage() {
   return (
     <TripShell
       activeTrip="itinerary"
+      itineraryHref={`/trips/${tripId}/itinerary${searchParams.toString() ? `?${searchParams}` : ""}`}
       tripContext={`${detail.phase} · revision ${detail.revision}`}
       tripId={tripId}
       tripName={detail.trip.name}

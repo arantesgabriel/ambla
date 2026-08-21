@@ -5,6 +5,7 @@ import type {
   ChangeRecord,
   GuestIdentity,
   GuestSession,
+  InboxEntry,
   ParticipantItemPriority,
   ParticipantTripProfile,
   Place,
@@ -30,6 +31,7 @@ export class MemoryTripWorkspace implements TripWorkspace {
   public readonly guestIdentities: GuestIdentity[] = [];
   public readonly guestSessions: GuestSession[] = [];
   public readonly idempotency: IdempotencyRecord[] = [];
+  public readonly inboxEntries: InboxEntry[] = [];
   public readonly items: TripItem[] = [];
   public readonly jobs: AmblaJob[] = [];
   public readonly notifications: Array<{ revision: number; tripId: string }> = [];
@@ -52,6 +54,7 @@ export class MemoryTripWorkspace implements TripWorkspace {
     mutation.participants?.forEach((participant) => this.replace(this.participants, participant));
     mutation.guestIdentities?.forEach((guest) => this.replace(this.guestIdentities, guest));
     mutation.guestSessions?.forEach((session) => this.replace(this.guestSessions, session));
+    mutation.inboxEntries?.forEach((entry) => this.replace(this.inboxEntries, entry));
     mutation.shareLinks?.forEach((link) => this.replace(this.shareLinks, link));
     mutation.priorities?.forEach((priority) => this.replacePriority(priority));
     mutation.constraints?.forEach((constraint) => this.replace(this.constraints, constraint));
@@ -94,6 +97,10 @@ export class MemoryTripWorkspace implements TripWorkspace {
 
   public async findItem(tripId: string, itemId: string): Promise<TripItem | undefined> {
     return this.items.find((item) => item.tripId === tripId && item.id === itemId);
+  }
+
+  public async findInboxEntry(tripId: string, entryId: string): Promise<InboxEntry | undefined> {
+    return this.inboxEntries.find((entry) => entry.tripId === tripId && entry.id === entryId);
   }
 
   public async findJob(jobId: string): Promise<AmblaJob | undefined> {
@@ -192,6 +199,12 @@ export class MemoryTripWorkspace implements TripWorkspace {
     return this.guestSessions.filter((session) => session.guestIdentityId === guestIdentityId);
   }
 
+  public async listInboxEntries(tripId: string): Promise<InboxEntry[]> {
+    return this.inboxEntries
+      .filter((entry) => entry.tripId === tripId)
+      .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime());
+  }
+
   public async listItems(tripId: string): Promise<TripItem[]> {
     return this.items.filter((item) => item.tripId === tripId);
   }
@@ -238,6 +251,10 @@ export class MemoryTripWorkspace implements TripWorkspace {
 
   public async listTripsForUser(userId: string): Promise<Trip[]> {
     return this.tripsFor((participant) => participant.userId === userId);
+  }
+
+  public async saveInboxEntry(entry: InboxEntry): Promise<void> {
+    this.replace(this.inboxEntries, entry);
   }
 
   public async saveJob(job: AmblaJob): Promise<void> {

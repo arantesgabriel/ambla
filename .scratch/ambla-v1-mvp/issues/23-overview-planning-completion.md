@@ -1,6 +1,6 @@
 # 23 — Complete Overview and every main Trip destination
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ Fast indexed/read-model queries, responsive navigation, accessible loading/empty
 
 ## Acceptance criteria
 
-- [ ] All five main destinations contain real functionality and consistent Trip context.
-- [ ] Overview reflects source entities after refetch without duplicate truth.
-- [ ] Free Time never causes incompleteness warning.
-- [ ] Mobile/desktop navigation preserves deep-linked state.
+- [x] All five main destinations contain real functionality and consistent Trip context.
+- [x] Overview reflects source entities after refetch without duplicate truth.
+- [x] Free Time never causes incompleteness warning.
+- [x] Mobile/desktop navigation preserves deep-linked state.
 
 ## Tests
 
@@ -62,4 +62,8 @@ MEDIUM
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-20 — Overview is a projection from Trip/items/inbox/bookings/participants. Free Time never emits incompleteness. Trip navigation keeps itinerary `?day=` / `?item=` via sessionStorage. Playwright `e2e/planning-completion.spec.ts` covers the five destinations.
 

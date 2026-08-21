@@ -250,6 +250,28 @@ export const tripDetailSchema = z.object({
   days: z.array(tripDaySchema),
   destinations: z.array(tripDestinationSchema),
   items: z.array(tripItemSchema),
+  overview: z
+    .object({
+      costLines: z.array(z.object({ amount: z.string(), currency: z.string(), label: z.string() })),
+      ideaCount: z.number().int(),
+      inboxOpenCount: z.number().int(),
+      nextAction: z.object({
+        detail: z.string(),
+        href: z.string(),
+        label: z.string(),
+      }),
+      participantNames: z.array(z.string()),
+      signals: z.array(
+        z.object({
+          detail: z.string(),
+          href: z.string().optional(),
+          kind: z.enum(["inbox", "idea", "booking", "change", "conflict"]),
+        }),
+      ),
+      tripId: z.string(),
+      tripName: z.string(),
+    })
+    .optional(),
   phase: tripPhaseSchema,
   places: z.array(placeSchema).optional(),
   revision: z.number().int(),
@@ -498,4 +520,32 @@ export const adjustProposalRequestSchema = z.object({
 export const enqueueAmblaJobRequestSchema = z.object({
   correlationId: z.string().optional(),
   kind: z.enum(["BUILD", "REVIEW", "REPLAN"]),
+});
+
+export const captureInboxRequestSchema = z.object({
+  text: z.string().min(1).optional(),
+  url: z.string().min(1).optional(),
+});
+
+export const pasteInboxLinkRequestSchema = z.object({
+  url: z.string().min(1),
+});
+
+export const updateInboxCandidateRequestSchema = z.object({
+  bookingType: bookingTypeSchema.optional(),
+  itemType: tripItemTypeSchema.optional(),
+  kind: z.enum(["IDEA", "PLACE", "BOOKING", "UNKNOWN"]).optional(),
+  notes: z.string().optional(),
+  title: z.string().min(1).optional(),
+});
+
+export const acceptInboxRequestSchema = z.object({
+  dayId: z.string().optional(),
+  target: z.enum(["IDEA", "ITINERARY", "BOOKING"]),
+});
+
+export const createIdeaRequestSchema = z.object({
+  notes: z.string().optional(),
+  title: z.string().min(1),
+  type: tripItemTypeSchema.optional(),
 });

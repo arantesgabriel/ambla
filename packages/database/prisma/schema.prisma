@@ -233,6 +233,7 @@ model Trip {
   bookings             Booking[]
   changeRecords        ChangeRecord[]
   idempotencyKeys      CommandIdempotency[]
+  inboxEntries         InboxEntry[]
   amblaProposals       AmblaProposal[]
   amblaJobs            AmblaJob[]
 
@@ -684,4 +685,37 @@ enum AmblaJobStatus {
   SUCCEEDED
   FAILED
   CANCELLED
+}
+
+enum InboxEntryStatus {
+  UNPROCESSED
+  RECOGNIZED
+  PROCESSED
+  DISMISSED
+}
+
+enum InboxContentType {
+  TEXT
+  URL
+}
+
+model InboxEntry {
+  id                       String           @id
+  tripId                   String
+  trip                     Trip             @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  rawContent               String
+  contentType              InboxContentType
+  sourceUrl                String?
+  status                   InboxEntryStatus
+  createdByParticipantId   String
+  createdAt                DateTime         @db.Timestamptz(6)
+  updatedAt                DateTime         @db.Timestamptz(6)
+  processedAt              DateTime?        @db.Timestamptz(6)
+  processedIntoTripItemId  String?
+  processedIntoBookingId   String?
+  candidate                Json?
+  extractionFailed         Boolean          @default(false)
+
+  @@index([tripId, status])
+  @@map("inbox_entries")
 }

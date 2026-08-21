@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { requestJson } from "../../../../lib/api";
+import { readItineraryHref } from "../../../../lib/trip-nav";
 import styles from "../../../page.module.css";
 
 interface BookingView {
@@ -34,6 +35,7 @@ export default function BookingsPage() {
   const [startLocalTime, setStartLocalTime] = useState("");
   const [timezone, setTimezone] = useState("Europe/Lisbon");
   const [error, setError] = useState<string | undefined>();
+  const [itineraryHref, setItineraryHref] = useState(`/trips/${tripId}/itinerary`);
 
   const load = useCallback(async () => {
     const result = await requestJson<{
@@ -49,8 +51,9 @@ export default function BookingsPage() {
   }, [tripId]);
 
   useEffect(() => {
+    setItineraryHref(readItineraryHref(tripId));
     void load();
-  }, [load]);
+  }, [load, tripId]);
 
   async function addBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -84,7 +87,12 @@ export default function BookingsPage() {
   }
 
   return (
-    <TripShell activeTrip="bookings" tripId={tripId} tripName="Bookings">
+    <TripShell
+      activeTrip="bookings"
+      itineraryHref={itineraryHref}
+      tripId={tripId}
+      tripName="Bookings"
+    >
       <div className={styles.page}>
         <StatusLabel tone="neutral">External commitments</StatusLabel>
         <h1 className={styles.title}>Bookings</h1>

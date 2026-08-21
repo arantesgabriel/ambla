@@ -23,3 +23,10 @@ export class PrivacyPolicyError extends Error {
     this.name = "PrivacyPolicyError";
   }
 }
+
+export class BlockedInboxUrlError extends Error {
+  public constructor(message = "That link cannot be fetched safely.") {
+    super(message);
+    this.name = "BlockedInboxUrlError";
+  }
+}

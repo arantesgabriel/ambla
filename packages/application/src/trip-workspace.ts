@@ -5,6 +5,7 @@ import type {
   ChangeRecord,
   GuestIdentity,
   GuestSession,
+  InboxEntry,
   ParticipantItemPriority,
   ParticipantTripProfile,
   Place,
@@ -35,6 +36,7 @@ export interface TripMutation {
   readonly guestIdentities?: readonly GuestIdentity[];
   readonly guestSessions?: readonly GuestSession[];
   readonly idempotency?: IdempotencyRecord;
+  readonly inboxEntries?: readonly InboxEntry[];
   readonly items?: readonly TripItem[];
   readonly notify?: boolean;
   readonly participantProfiles?: readonly ParticipantTripProfile[];
@@ -60,6 +62,7 @@ export interface TripWorkspace {
   findGuestSessionByTokenHash(tokenHash: string): Promise<GuestSession | undefined>;
   findIdempotency(participantId: string, key: string): Promise<IdempotencyRecord | undefined>;
   findItem(tripId: string, itemId: string): Promise<TripItem | undefined>;
+  findInboxEntry(tripId: string, entryId: string): Promise<InboxEntry | undefined>;
   findJob(jobId: string): Promise<AmblaJob | undefined>;
   findParticipantByGuest(
     tripId: string,
@@ -80,6 +83,7 @@ export interface TripWorkspace {
   listDays(tripId: string): Promise<TripDay[]>;
   listDestinations(tripId: string): Promise<TripDestination[]>;
   listGuestSessionsByGuest(guestIdentityId: string): Promise<GuestSession[]>;
+  listInboxEntries(tripId: string): Promise<InboxEntry[]>;
   listItems(tripId: string): Promise<TripItem[]>;
   listJobs(tripId: string): Promise<AmblaJob[]>;
   listParticipantProfiles(tripId: string): Promise<ParticipantTripProfile[]>;
@@ -90,6 +94,7 @@ export interface TripWorkspace {
   listTravelLegs(tripId: string): Promise<TravelLeg[]>;
   listTripsForGuest(guestIdentityId: string): Promise<Trip[]>;
   listTripsForUser(userId: string): Promise<Trip[]>;
+  saveInboxEntry(entry: InboxEntry): Promise<void>;
   saveJob(job: AmblaJob): Promise<void>;
   savePrivateTrip(input: { owner: TripParticipant; trip: Trip }): Promise<void>;
   saveProposal(proposal: AmblaProposal): Promise<void>;

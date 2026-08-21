@@ -353,3 +353,141 @@ describe("map-aware planning commands", () => {
     expect(loaded.timeline.rows.some((row) => row.kind === "travel")).toBe(true);
   });
 });
+
+describe("ideas and inbox", () => {
+  it("keeps a manual idea unplaced and moves it onto a day", async () => {
+    const { commands: trips } = commands();
+    const trip = await trips.createPrivateTrip({
+      draft: { defaultCurrency: "EUR", name: "Lisbon together" },
+      user: ana,
+    });
+    const { day } = await trips.createDay({ title: "Day 1", tripId: trip.id, user: ana });
+    const idea = await trips.createIdea({ title: "Miradouro", tripId: trip.id, user: ana });
+    expect(idea.item.status).toBe("IDEA");
+    expect(idea.item.dayId).toBeUndefined();
+    const listed = await trips.listIdeas({ tripId: trip.id, user: ana });
+    expect(listed.ideas.map((entry) => entry.id)).toContain(idea.item.id);
+    const moved = await trips.moveItem({
+      dayId: day.id,
+      itemId: idea.item.id,
+      tripId: trip.id,
+      user: ana,
+    });
+    expect(moved.item.status).toBe("PLANNED");
+    expect(moved.item.dayId).toBe(day.id);
+    const after = await trips.listIdeas({ tripId: trip.id, user: ana });
+    expect(after.ideas).toHaveLength(0);
+  });
+
+  it("lets PARTICIPATE capture inbox but not accept into the official plan", async () => {
+    const { commands: trips } = commands();
+    const trip = await trips.createPrivateTrip({
+      draft: { defaultCurrency: "EUR", name: "Lisbon together" },
+      user: ana,
+    });
+    const share = await trips.createShareLink({ tripId: trip.id, user: ana });
+    const joined = await trips.joinTrip({
+      code: share.code,
+      displayName: "Mia",
+      ip: "127.0.0.1",
+    });
+    const guestActor = {
+      guestIdentityId: joined.participant.guestIdentityId ?? "",
+      kind: "guest" as const,
+    };
+    const captured = await trips.captureInbox({
+      actor: guestActor,
+      text: "Sunset at Miradouro",
+      tripId: trip.id,
+    });
+    expect(captured.status).toBe("RECOGNIZED");
+    expect(captured.rawContent).toContain("Sunset at Miradouro");
+    await expect(
+      trips.acceptInbox({
+        actor: guestActor,
+        entryId: captured.id,
+        target: "IDEA",
+        tripId: trip.id,
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    const accepted = await trips.acceptInbox({
+      entryId: captured.id,
+      idempotencyKey: "inbox-accept-1",
+      target: "IDEA",
+      tripId: trip.id,
+      user: ana,
+    });
+    expect(accepted.item?.status).toBe("IDEA");
+    expect(accepted.entry.status).toBe("PROCESSED");
+    expect(accepted.entry.rawContent).toContain("Sunset at Miradouro");
+    const replay = await trips.acceptInbox({
+      entryId: captured.id,
+      idempotencyKey: "inbox-accept-1",
+      target: "IDEA",
+      tripId: trip.id,
+      user: ana,
+    });
+    expect(replay.item?.id).toBe(accepted.item?.id);
+    const dismissed = await trips.captureInbox({
+      actor: guestActor,
+      text: "Skip this",
+      tripId: trip.id,
+    });
+    const closed = await trips.dismissInbox({
+      actor: guestActor,
+      entryId: dismissed.id,
+      tripId: trip.id,
+    });
+    expect(closed.status).toBe("DISMISSED");
+    expect(closed.rawContent).toBe("Skip this");
+  });
+
+  it("preserves a URL source when extraction fails and rejects private URLs", async () => {
+    const workspace = new MemoryTripWorkspace();
+    const trips = createTripCommands({
+      clock: { now: () => new Date("2026-08-20T12:00:00.000Z") },
+      inbox: {
+        fetchUrl: async () => {
+          throw Object.assign(new Error("Inbox timed out."), { name: "ProviderTimeoutError" });
+        },
+      },
+      workspace,
+    });
+    const trip = await trips.createPrivateTrip({
+      draft: { defaultCurrency: "EUR", name: "Rome" },
+      user: ana,
+    });
+    const captured = await trips.captureInbox({
+      tripId: trip.id,
+      url: "https://example.com/hotel",
+      user: ana,
+    });
+    expect(captured.candidate?.extractionFailed).toBe(true);
+    expect(captured.sourceUrl).toBe("https://example.com/hotel");
+    await expect(
+      trips.captureInbox({ tripId: trip.id, url: "http://127.0.0.1/admin", user: ana }),
+    ).rejects.toMatchObject({ name: "UnsafeInboxUrlError" });
+  });
+
+  it("projects overview from source entities and does not treat Free Time as incomplete", async () => {
+    const { commands: trips } = commands();
+    const trip = await trips.createPrivateTrip({
+      draft: { defaultCurrency: "EUR", destination: "Lisbon", name: "Lisbon together" },
+      user: ana,
+    });
+    const { day } = await trips.createDay({ title: "Arrival", tripId: trip.id, user: ana });
+    await trips.createItem({
+      dayId: day.id,
+      durationMinutes: 90,
+      title: "Free afternoon",
+      tripId: trip.id,
+      type: "FREE_TIME",
+      user: ana,
+    });
+    await trips.captureInbox({ text: "Look this up later", tripId: trip.id, user: ana });
+    const overview = await trips.getOverview({ tripId: trip.id, user: ana });
+    expect(overview.nextAction.label).toBe("Review inbox");
+    expect(overview.signals.some((signal) => /incomplete/i.test(signal.detail))).toBe(false);
+    expect(JSON.stringify(overview)).not.toMatch(/score|efficiency/i);
+  });
+});

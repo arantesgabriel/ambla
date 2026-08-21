@@ -385,3 +385,65 @@ describe("collaborative trip authorization", () => {
     expect(loaded.json().places[0].name).toBe("Colosseum");
   });
 });
+
+describe("ideas inbox and overview", () => {
+  it("captures a URL candidate, preserves source, and accepts idempotently as an idea", async () => {
+    const { api, mailbox } = await buildTripApi();
+    const cookie = await signIn(api, mailbox, "inbox@example.com");
+    const created = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { name: "Lisbon together" },
+      url: "/v1/trips",
+    });
+    const tripId = created.json().id as string;
+    const idea = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { title: "Miradouro" },
+      url: `/v1/trips/${tripId}/ideas`,
+    });
+    const captured = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { url: "https://example.com/hotel" },
+      url: `/v1/trips/${tripId}/inbox/paste-link`,
+    });
+    const privateUrl = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { url: "http://127.0.0.1/admin" },
+      url: `/v1/trips/${tripId}/inbox/paste-link`,
+    });
+    const accepted = await api.inject({
+      headers: { cookie, "idempotency-key": "accept-inbox-1" },
+      method: "POST",
+      payload: { target: "IDEA" },
+      url: `/v1/trips/${tripId}/inbox/${captured.json().id}/accept`,
+    });
+    const replay = await api.inject({
+      headers: { cookie, "idempotency-key": "accept-inbox-1" },
+      method: "POST",
+      payload: { target: "IDEA" },
+      url: `/v1/trips/${tripId}/inbox/${captured.json().id}/accept`,
+    });
+    const overview = await api.inject({
+      headers: { cookie },
+      method: "GET",
+      url: `/v1/trips/${tripId}/overview`,
+    });
+
+    expect(idea.statusCode).toBe(201);
+    expect(idea.json().item.status).toBe("IDEA");
+    expect(captured.statusCode).toBe(201);
+    expect(captured.json().sourceUrl).toBe("https://example.com/hotel");
+    expect(privateUrl.statusCode).toBe(400);
+    expect(accepted.statusCode).toBe(200);
+    expect(accepted.json().item.status).toBe("IDEA");
+    expect(replay.json().item.id).toBe(accepted.json().item.id);
+    expect(overview.json().signals.some((signal: { kind: string }) => signal.kind === "idea")).toBe(
+      true,
+    );
+    expect(JSON.stringify(overview.json())).not.toMatch(/incomplete/i);
+  });
+});
