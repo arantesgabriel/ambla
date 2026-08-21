@@ -57,6 +57,7 @@ function ItineraryPage() {
   const [dayTitle, setDayTitle] = useState("");
   const [destinationName, setDestinationName] = useState("");
   const [error, setError] = useState<string | undefined>();
+  const [announcement, setAnnouncement] = useState("");
   const [placeQuery, setPlaceQuery] = useState("");
   const [placeResults, setPlaceResults] = useState<
     Array<{ address?: string; externalId: string; name: string; provider: "GOOGLE" }>
@@ -138,7 +139,7 @@ function ItineraryPage() {
 
   async function command(path: string, init?: RequestInit) {
     if (!detail) {
-      return;
+      return false;
     }
     const result = await requestJson<{ detail?: string }>(path, {
       ...init,
@@ -150,9 +151,10 @@ function ItineraryPage() {
           ? result.data.detail
           : "That change could not be saved.",
       );
-      return;
+      return false;
     }
     await load();
+    return true;
   }
 
   async function addItem(event: FormEvent<HTMLFormElement>) {
@@ -240,6 +242,9 @@ function ItineraryPage() {
             {...(selectedDayId === undefined ? {} : { selectedDayId })}
             {...(selectedItemId === undefined ? {} : { selectedItemId })}
           />
+          <p aria-live="polite" className="visually-hidden">
+            {announcement}
+          </p>
           <Button onPress={() => setMapOpen(true)} variant="secondary">
             Open map
           </Button>
@@ -544,6 +549,10 @@ function ItineraryPage() {
                   void command(`/v1/trips/${tripId}/items/${selectedItem.id}/move`, {
                     body: JSON.stringify({ direction: "up" }),
                     method: "POST",
+                  }).then((ok) => {
+                    if (ok) {
+                      setAnnouncement(`${selectedItem.title} moved up.`);
+                    }
                   })
                 }
                 variant="secondary"
@@ -555,6 +564,10 @@ function ItineraryPage() {
                   void command(`/v1/trips/${tripId}/items/${selectedItem.id}/move`, {
                     body: JSON.stringify({ direction: "down" }),
                     method: "POST",
+                  }).then((ok) => {
+                    if (ok) {
+                      setAnnouncement(`${selectedItem.title} moved down.`);
+                    }
                   })
                 }
                 variant="secondary"

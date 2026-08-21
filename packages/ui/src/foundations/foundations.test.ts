@@ -24,5 +24,6 @@ describe("AMBLA foundations", () => {
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
     expect(css).toMatch(/--motion-fast:\s*0ms/);
     expect(css).toMatch(/scroll-behavior:\s*auto/);
+    expect(css).toContain(".visually-hidden");
   });
 });

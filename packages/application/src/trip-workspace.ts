@@ -84,6 +84,9 @@ export interface TripWorkspace {
   findTrip(tripId: string): Promise<Trip | undefined>;
   findTripProfile(tripId: string): Promise<TripProfile | undefined>;
   listBookings(tripId: string): Promise<Booking[]>;
+  listDestinationsByTripIds(tripIds: readonly string[]): Promise<TripDestination[]>;
+  listParticipantsByTripIds(tripIds: readonly string[]): Promise<TripParticipant[]>;
+  listPlaces(ids: readonly string[]): Promise<Place[]>;
   listChangeRecords(tripId: string): Promise<ChangeRecord[]>;
   listConstraints(tripId: string): Promise<TravelConstraint[]>;
   listDays(tripId: string): Promise<TripDay[]>;

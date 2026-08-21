@@ -204,6 +204,11 @@ export class MemoryTripWorkspace implements TripWorkspace {
     return this.destinations.filter((destination) => destination.tripId === tripId);
   }
 
+  public async listDestinationsByTripIds(tripIds: readonly string[]): Promise<TripDestination[]> {
+    const allowed = new Set(tripIds);
+    return this.destinations.filter((destination) => allowed.has(destination.tripId));
+  }
+
   public async listGuestSessionsByGuest(guestIdentityId: string): Promise<GuestSession[]> {
     return this.guestSessions.filter((session) => session.guestIdentityId === guestIdentityId);
   }
@@ -233,6 +238,16 @@ export class MemoryTripWorkspace implements TripWorkspace {
 
   public async listParticipants(tripId: string): Promise<TripParticipant[]> {
     return this.participants.filter((participant) => participant.tripId === tripId);
+  }
+
+  public async listParticipantsByTripIds(tripIds: readonly string[]): Promise<TripParticipant[]> {
+    const allowed = new Set(tripIds);
+    return this.participants.filter((participant) => allowed.has(participant.tripId));
+  }
+
+  public async listPlaces(ids: readonly string[]): Promise<Place[]> {
+    const allowed = new Set(ids);
+    return this.places.filter((place) => allowed.has(place.id));
   }
 
   public async listPriorities(tripId: string): Promise<ParticipantItemPriority[]> {

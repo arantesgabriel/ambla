@@ -1,6 +1,6 @@
 # 32 — Meet accessibility, browser, responsive, and performance gates
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ WCAG 2.2 AA, zero known Critical/Serious automated issues, LCP/INP/CLS/API/bundl
 
 ## Acceptance criteria
 
-- [ ] Automated critical-flow scans report no known Critical/Serious violations.
-- [ ] Chromium/Firefox/WebKit critical smoke and responsive/reduced-motion tests pass.
-- [ ] Bundle budgets and measured API/DB directional targets pass or have no release-blocking regression.
-- [ ] Manual-smoke checklist is complete and ready for human execution where device access is external.
+- [x] Automated critical-flow scans report no known Critical/Serious violations.
+- [x] Chromium/Firefox/WebKit critical smoke and responsive/reduced-motion tests pass.
+- [x] Bundle budgets and measured API/DB directional targets pass or have no release-blocking regression.
+- [x] Manual-smoke checklist is complete and ready for human execution where device access is external.
 
 ## Tests
 
@@ -62,4 +62,8 @@ HIGH
 ## Done when
 
 Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E, negative/security, accessibility, lint, typecheck, build, migration, architecture, privacy, and review gates are green; findings are resolved or explicitly non-blocking.
+
+## Comments
+
+2026-08-21 — Chromium keeps the full Playwright suite. Firefox and WebKit run `e2e/critical-matrix.spec.ts` (Home/Create Trip/Join, Today, Journey) with axe Critical/Serious, 320px and 640px reflow, and reduced motion. Timeline status is named in text; item moves announce via a polite live region. First-load JS budgets exclude Next polyfill shims and pass 180 KB gzip on `/` and 250 KB gzip on Create Trip / Itinerary / Today / Journey. Core trip reads batch places and trip-list destinations/participants. CWV observers record LCP/INP/CLS locally without PII. Manual VoiceOver/Safari/Android smoke lives in `docs/qa/Closed_Alpha_Manual_Smoke.md`. Residual: human device/VoiceOver execution; field CWV once RUM exists; skip-link first Tab is Chromium-covered because WebKit does not focus links on Tab.
 

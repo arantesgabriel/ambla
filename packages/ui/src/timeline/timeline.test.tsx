@@ -37,8 +37,29 @@ describe("timeline projection view", () => {
 
     expect(screen.getAllByText(/São Paulo/)).toHaveLength(2);
     expect(screen.getByText(/Paraty/)).toBeTruthy();
-    expect(screen.getByText(/skipped/i)).toBeTruthy();
+    expect(screen.getByText(/Activity · Skipped/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /boat/i }).getAttribute("aria-current")).toBe("true");
     await user.click(screen.getByRole("button", { name: /boat/i }));
     expect(selected).toEqual({ dayId: "day-2", itemId: "item-1" });
+  });
+
+  it("names planned status in text so color is not the only signal", async () => {
+    render(
+      <Timeline
+        rows={[
+          {
+            dayId: "day-1",
+            id: "item-1",
+            kind: "item",
+            position: 0,
+            status: "PLANNED",
+            title: "Tram 28",
+            type: "ACTIVITY",
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText(/Activity · Planned/)).toBeTruthy();
   });
 });

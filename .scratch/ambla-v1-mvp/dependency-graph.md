@@ -28,9 +28,9 @@
 
 ## Current ready frontier
 
-1. `32-accessibility-browser-performance.md`
+1. `33-observability-deployment-slo.md`
 
-Tickets 01–31 are Done. M0–M7 are closed. M8 is in progress. Ticket 32 is the next blockers-first slice. Tickets 33 and 34 are also unblocked when file overlap is low.
+Tickets 01–32 are Done. M0–M7 are closed. M8 is in progress. Ticket 33 is the next blockers-first slice. Ticket 34 is also unblocked when file overlap is low.
 
 ## Critical spine
 

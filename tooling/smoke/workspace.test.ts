@@ -24,6 +24,7 @@ describe("reproducible workspace contract", () => {
       expect.objectContaining({
         build: expect.any(String),
         "check:architecture": expect.any(String),
+        "check:bundles": expect.any(String),
         lint: expect.any(String),
         "scan:dependencies": expect.any(String),
         "scan:secrets": expect.any(String),

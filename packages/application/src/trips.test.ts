@@ -797,3 +797,114 @@ describe("road journey", () => {
     expect(accepted.stops.some((stop) => stop.title === "Café da Serra")).toBe(true);
   });
 });
+
+describe("query shape for core reads", () => {
+  it("loads many placed stops without per-place workspace lookups", async () => {
+    const workspace = new MemoryTripWorkspace();
+    const { commands: trips } = commands(workspace);
+    const trip = await trips.createPrivateTrip({
+      draft: { defaultCurrency: "EUR", name: "Rome" },
+      user: ana,
+    });
+    const { day } = await trips.createDay({ title: "Day 1", tripId: trip.id, user: ana });
+    for (const index of [1, 2, 3, 4, 5]) {
+      await trips.createItem({
+        dayId: day.id,
+        placeCandidate: {
+          confidence: "TRUSTED_SOURCE",
+          externalId: `place-${index}`,
+          latitude: 41.89,
+          longitude: 12.49,
+          name: `Stop ${index}`,
+          provider: "GOOGLE",
+          source: {
+            observedAt: new Date("2026-08-20T12:00:00.000Z"),
+            provider: "GOOGLE",
+            sourceType: "OFFICIAL_PROVIDER",
+          },
+        },
+        title: `Stop ${index}`,
+        tripId: trip.id,
+        type: "PLACE",
+        user: ana,
+      });
+    }
+
+    let findPlace = 0;
+    let listPlaces = 0;
+    const originalFind = workspace.findPlace.bind(workspace);
+    const originalList = workspace.listPlaces.bind(workspace);
+    workspace.findPlace = async (id) => {
+      findPlace += 1;
+      return originalFind(id);
+    };
+    workspace.listPlaces = async (ids) => {
+      listPlaces += 1;
+      return originalList(ids);
+    };
+
+    const loaded = await trips.getTrip({ tripId: trip.id, user: ana });
+    expect(loaded.places).toHaveLength(5);
+    expect(findPlace).toBe(0);
+    expect(listPlaces).toBe(1);
+  });
+
+  it("lists many trips without per-trip destination or participant queries", async () => {
+    const workspace = new MemoryTripWorkspace();
+    const { commands: trips } = commands(workspace);
+    for (const index of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      await trips.createPrivateTrip({
+        draft: { defaultCurrency: "USD", destination: `City ${index}`, name: `Trip ${index}` },
+        user: ana,
+      });
+    }
+
+    let listDestinations = 0;
+    let listParticipants = 0;
+    let listDestinationsByTripIds = 0;
+    let listParticipantsByTripIds = 0;
+    const originalDestinations = workspace.listDestinations.bind(workspace);
+    const originalParticipants = workspace.listParticipants.bind(workspace);
+    const originalDestinationsByIds = workspace.listDestinationsByTripIds.bind(workspace);
+    const originalParticipantsByIds = workspace.listParticipantsByTripIds.bind(workspace);
+    workspace.listDestinations = async (tripId) => {
+      listDestinations += 1;
+      return originalDestinations(tripId);
+    };
+    workspace.listParticipants = async (tripId) => {
+      listParticipants += 1;
+      return originalParticipants(tripId);
+    };
+    workspace.listDestinationsByTripIds = async (tripIds) => {
+      listDestinationsByTripIds += 1;
+      return originalDestinationsByIds(tripIds);
+    };
+    workspace.listParticipantsByTripIds = async (tripIds) => {
+      listParticipantsByTripIds += 1;
+      return originalParticipantsByIds(tripIds);
+    };
+
+    const listed = await trips.listTrips({ user: ana });
+    expect(listed).toHaveLength(8);
+    expect(listDestinations).toBe(0);
+    expect(listParticipants).toBe(0);
+    expect(listDestinationsByTripIds).toBe(1);
+    expect(listParticipantsByTripIds).toBe(1);
+  });
+
+  it("reads a saved trip inside the directional local p95 budget", async () => {
+    const { commands: trips } = commands();
+    const trip = await trips.createPrivateTrip({
+      draft: { defaultCurrency: "USD", name: "Lisbon" },
+      user: ana,
+    });
+    const samples: number[] = [];
+    for (let index = 0; index < 20; index += 1) {
+      const started = performance.now();
+      await trips.getTrip({ tripId: trip.id, user: ana });
+      samples.push(performance.now() - started);
+    }
+    samples.sort((left, right) => left - right);
+    expect(samples[18]).toBeLessThan(150);
+  });
+});

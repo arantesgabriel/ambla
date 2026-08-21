@@ -13,7 +13,7 @@ A missão One-Shot foi preparada, especificada e decomposta em 35 tickets. M0, M
 
 Estado real:
 
-- Tickets 01–31 estão `done`. M0–M7 estão fechados. M8 avançou pelos tickets 30 e 31.
+- Tickets 01–32 estão `done`. M0–M7 estão fechados. M8 avançou pelos tickets 30–32.
 - M1 está no commit `cc1893d`. M2 está no commit `a954f2e`. M3 está no commit `f63d1fd`. M4 está no commit `d1a34f6`. M5 está no commit `e57c117`. M6 está no commit `05fcd67`. M7 está no commit `5ad1bbb`.
 - Ideas são TripItems `IDEA` sem day. InboxEntry vira candidato revisável; accept cria item/booking; dismiss preserva a origem. SSRF falha fechado.
 - Overview é projeção. Free Time não gera aviso de incompletude. Os cinco destinos principais têm função real.
@@ -21,7 +21,7 @@ Estado real:
 - Road Journey faz parte da Trip: TravelLeg ≠ RoutePlan, versões append-only, anchors protegidos, SmartStopCandidate ≠ RouteStop.
 - CSRF, headers, rate limits configuráveis e direitos LGPD (acesso/correção/exportação/exclusão com purge em 30 dias) estão operacionais.
 - Spend mensal de providers é atribuído por ambiente (70/85/95/100). Kill switches e falhas de adapter preservam o Trip manual, Timeline e colaboração. Sem créditos de IA visíveis.
-- A próxima feature é o ticket 32: acessibilidade, browsers, responsive e performance. Tickets 33 e 34 também estão desbloqueados.
+- A próxima feature é o ticket 33: observabilidade, deploy, SLO e release smoke. O ticket 34 também está desbloqueado.
 
 ## Estado Git e checkpoints
 
@@ -44,7 +44,7 @@ cc1893d feat: add magic-link auth, private trips, and itinerary timeline workspa
 a954f2e feat: add guest collaboration, bookings, revision history, and realtime invalidation
 ```
 
-O branch ainda é local. Não há push ou PR registrado. A autenticação do GitHub CLI estava inválida; por isso o tracker oficial desta missão é Markdown local. M7 fecha no commit `5ad1bbb`. M8 tickets 30 e 31 estão neste worktree, ainda sem commit de milestone.
+O branch ainda é local. Não há push ou PR registrado. A autenticação do GitHub CLI estava inválida; por isso o tracker oficial desta missão é Markdown local. M7 fecha no commit `5ad1bbb`. M8 tickets 30 e 31 estão em `8619461` e `69b9f9a`. Ticket 32 está neste worktree, ainda sem commit.
 
 ## Artefatos de planejamento já produzidos
 
@@ -55,7 +55,7 @@ O branch ainda é local. Não há push ou PR registrado. A autenticação do Git
 - Convenção de domínio: `docs/agents/domain.md`
 - Contrato persistente dos agentes: `AGENTS.md`
 
-O grafo foi validado como acíclico. A ready frontier aponta para o ticket 32.
+O grafo foi validado como acíclico. A ready frontier aponta para o ticket 33.
 
 ## Workflow e skills já configurados
 
@@ -402,7 +402,7 @@ Residual não bloqueante:
 
 ## M8 em andamento
 
-Tickets 30–31 estão `done`. A ready frontier aponta para o ticket 32. Tickets 33 e 34 também estão desbloqueados quando o overlap de arquivos for baixo.
+Tickets 30–32 estão `done`. A ready frontier aponta para o ticket 33. O ticket 34 também está desbloqueado quando o overlap de arquivos for baixo.
 
 Operadores e viajantes conseguem:
 
@@ -412,6 +412,7 @@ controlar spend mensal por ambiente (alerta 70 / revisão 85 / degrade 95 / bloc
 → continuar o Trip salvo se OpenRouter, Places, Routes, Maps, location, Weather, fuel, FX ou a rede falharem
 → nunca ver créditos de IA
 → /health/ready depende só do PostgreSQL
+→ usar Home, Create Trip, Join, Today e Journey em Chromium, Firefox e WebKit
 ```
 
 Weather é omitido. Fuel mostra `Price unavailable`. OpenRouter rejeita provider fora da allowlist mesmo se o gateway devolver um. Retry limitado só em queries idempotentes; circuito in-process falha rápido. Migrations `20260821000000_privacy_requests` e `20260821010000_provider_spend_events`.
@@ -422,6 +423,7 @@ Residual não bloqueante:
 - Smoke live Google/OpenRouter e budgets de billing de produção continuam checkpoint humano.
 - Spend estimado é atribuição operacional, não fatura.
 - Sem fonte live de Weather/fuel, os adapters falham fechados com o fallback documentado.
+- VoiceOver, Safari iOS e Chrome Android continuam checklist humano em `docs/qa/Closed_Alpha_Manual_Smoke.md`.
 
 ## Escopo já entregue em M6 (contexto)
 
@@ -500,7 +502,7 @@ Residual não bloqueante:
 
 - 30 — Segurança e caminhos operacionais LGPD. **feito**
 - 31 — Provider budgets, falhas e degradação. **feito**
-- 32 — Acessibilidade, browsers, responsive e performance.
+- 32 — Acessibilidade, browsers, responsive e performance. **feito**
 - 33 — Observabilidade, deploy, SLO e release smoke.
 - 34 — Backup/restore/recovery.
 - 35 — Auditoria final Closed Alpha.
@@ -521,21 +523,22 @@ M0 closed
 → M8 in progress
 → 30 security/LGPD done
 → 31 provider budgets/degradation done
-→ 32 accessibility/browsers/perf
+→ 32 accessibility/browsers/perf done
+→ 33 observability/deploy/SLO
 → recalculate frontier
 ```
 
-O ticket 32 é o próximo blockers-first. Os tickets 33 e 34 também estão desbloqueados.
+O ticket 33 é o próximo blockers-first. O ticket 34 também está desbloqueado.
 
-Para o ticket 32, releia integralmente:
+Para o ticket 33, releia integralmente:
 
 1. `CONTEXT.md`;
-2. `PRODUCT.md`, `DESIGN.md`, `ARCHITECTURE.md`, `NFR.md` e `IMPLEMENTATION.md`;
-3. canônicos detalhados de a11y, browsers, responsive e performance;
-4. ticket 32 e blockers;
-5. shells, Playwright e budgets próximos.
+2. `ARCHITECTURE.md`, `NFR.md` e `IMPLEMENTATION.md`;
+3. canônicos detalhados de observabilidade, SLO e deploy;
+4. ticket 33 e blockers;
+5. Sentry, logs e health próximos.
 
-Use TDD. Cor não carrega semântica sozinha. Today/Journey permanecem low-attention. Não declare Done sem a matriz de browsers e axe.
+Use TDD. Observabilidade não pode tornar o core Trip indisponível. Não invente credenciais de produção.
 
 ## Comandos de retomada
 
@@ -588,7 +591,7 @@ Especializações úteis nas próximas fases:
 - `tooling/security/scan-secrets.mjs` ignora `.pnpm-store` além de `node_modules`/`dist`.
 - Remova o override `deepmerge-ts@8.0.1` quando o Prisma adotar versão corrigida compatível e revalide audit/generate/migrations.
 - O Sentry client é lazy. Erros ocorridos antes do chunk carregar podem não ser capturados; observabilidade não pode tornar o core Trip indisponível.
-- Não há axe/Playwright multi-browser instalado neste ponto. O ticket 32 exige a matriz final completa, mesmo que o ticket 03 seja aceito com evidência atual.
+- Playwright instala Chromium, Firefox e WebKit no CI. A suíte completa permanece no Chromium; Firefox/WebKit correm o smoke crítico.
 
 ## Prompt de retomada para outro agente
 
@@ -602,9 +605,9 @@ branch feat/mvp-one-shot.
 Leia integralmente AGENTS.md, CONTEXT.md e
 docs/agents/ONE_SHOT_HANDOFF.md. Não confunda gates verdes com ticket Done.
 
-M0–M7 (tickets 01–29) estão done. Tickets 30 e 31 também estão done.
-Confirme o worktree e só então avance. A ready frontier é o ticket 32
-(a11y/browsers/perf). Tickets 33 e 34 também estão desbloqueados.
+M0–M7 (tickets 01–29) estão done. Tickets 30–32 também estão done.
+Confirme o worktree e só então avance. A ready frontier é o ticket 33
+(observabilidade/deploy/SLO). O ticket 34 também está desbloqueado.
 
 LLM nunca escreve direto na
 persistência. Preserve provider fact ≠ domain truth, TripProposal ≠ Trip

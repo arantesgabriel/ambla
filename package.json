@@ -11,6 +11,7 @@
   "scripts": {
     "build": "turbo run build",
     "check:architecture": "node --test tooling/architecture/check-domain-imports.test.mjs && node tooling/architecture/check-domain-imports.mjs packages/domain",
+    "check:bundles": "node tooling/performance/check-bundle-budgets.mjs apps/web/.next",
     "dev": "node --env-file-if-exists=.env --run dev:workspace",
     "dev:workspace": "turbo run dev --parallel",
     "format": "prettier --write .",
@@ -21,10 +22,10 @@
     "scan": "pnpm scan:secrets && pnpm scan:dependencies",
     "scan:dependencies": "pnpm audit --audit-level high",
     "scan:secrets": "node tooling/security/scan-secrets.mjs",
-    "test": "vitest run tooling/smoke && turbo run test",
+    "test": "vitest run tooling/smoke && node --test tooling/performance/check-bundle-budgets.test.mjs && turbo run test",
     "test:integration": "turbo run test:integration",
     "typecheck": "tsc -p tsconfig.tooling.json --noEmit && tsc -p tsconfig.tests.json && turbo run typecheck",
-    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:integration && pnpm build && pnpm check:architecture && pnpm scan:secrets"
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:integration && pnpm build && pnpm check:architecture && pnpm check:bundles && pnpm scan:secrets"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",

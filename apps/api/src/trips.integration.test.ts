@@ -794,3 +794,47 @@ describe("cross-Trip object authorization", () => {
     expect(statuses.filter((entry) => entry.status !== 403)).toEqual([]);
   });
 });
+
+describe("core read performance", () => {
+  it("reads a saved trip inside the directional core-transaction budget", async () => {
+    const { api, mailbox } = await buildTripApi();
+    const cookie = await signIn(api, mailbox, "perf@example.com");
+    const created = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { destination: "Lisbon", name: "Performance Lisbon" },
+      url: "/v1/trips",
+    });
+    const tripId = created.json().id as string;
+    const day = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { title: "Day 1" },
+      url: `/v1/trips/${tripId}/days`,
+    });
+    const dayId = day.json().day.id as string;
+    for (const index of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+      await api.inject({
+        headers: { cookie },
+        method: "POST",
+        payload: { dayId, title: `Stop ${index}`, type: "PLACE" },
+        url: `/v1/trips/${tripId}/items`,
+      });
+    }
+
+    const samples: number[] = [];
+    for (let index = 0; index < 8; index += 1) {
+      const started = performance.now();
+      const response = await api.inject({
+        headers: { cookie },
+        method: "GET",
+        url: `/v1/trips/${tripId}`,
+      });
+      samples.push(performance.now() - started);
+      expect(response.statusCode).toBe(200);
+      expect(response.json().places).toEqual(expect.any(Array));
+    }
+    samples.sort((left, right) => left - right);
+    expect(samples[6]).toBeLessThan(400);
+  });
+});

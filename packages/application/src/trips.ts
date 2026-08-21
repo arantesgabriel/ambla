@@ -502,11 +502,11 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
     return placeFromCandidate(createOpaqueId(clock.now().getTime()), candidate, details?.timezone);
   }
 
-  async function summarize(trip: Trip) {
-    const [destinations, participants] = await Promise.all([
-      workspace.listDestinations(trip.id),
-      workspace.listParticipants(trip.id),
-    ]);
+  function summarize(
+    trip: Trip,
+    destinations: readonly TripDestination[],
+    participants: readonly TripParticipant[],
+  ) {
     const firstDestination = [...destinations].sort((left, right) => left.order - right.order)[0];
     return summarizeTrip(trip, {
       phase: deriveTripPhase(trip, civilDateUtc(clock.now())),
@@ -520,7 +520,18 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
       actor.kind === "user"
         ? await workspace.listTripsForUser(actor.user.id)
         : await workspace.listTripsForGuest(actor.guestIdentityId);
-    return Promise.all(trips.map(async (entry) => summarize(entry)));
+    const tripIds = trips.map((trip) => trip.id);
+    const [destinations, participants] = await Promise.all([
+      workspace.listDestinationsByTripIds(tripIds),
+      workspace.listParticipantsByTripIds(tripIds),
+    ]);
+    return trips.map((trip) =>
+      summarize(
+        trip,
+        destinations.filter((destination) => destination.tripId === trip.id),
+        participants.filter((participant) => participant.tripId === trip.id),
+      ),
+    );
   }
 
   async function collaborationView(tripId: string) {
@@ -588,9 +599,7 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
           .filter((placeId): placeId is string => Boolean(placeId)),
       ),
     ];
-    const places = (
-      await Promise.all(placeIds.map((placeId) => workspace.findPlace(placeId)))
-    ).filter((place): place is Place => Boolean(place));
+    const places = await workspace.listPlaces(placeIds);
     const [weather, fuel] = await Promise.all([observeWeather(places), observeFuel(places)]);
     return {
       ...projectJourney({
@@ -1980,9 +1989,7 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
       const placeIds = [
         ...new Set(visibleItems.flatMap((item) => (item.placeId ? [item.placeId] : []))),
       ];
-      const places = (
-        await Promise.all(placeIds.map((placeId) => workspace.findPlace(placeId)))
-      ).filter((place): place is Place => Boolean(place));
+      const places = await workspace.listPlaces(placeIds);
       return {
         ...access,
         bookings,

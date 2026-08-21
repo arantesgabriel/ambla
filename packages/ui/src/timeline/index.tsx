@@ -72,6 +72,14 @@ const typeLabels: Record<keyof typeof typeIcons, string> = {
   TRANSPORT: "Transport",
 };
 
+const statusLabels = {
+  COMPLETED: "Done",
+  CONFIRMED: "Confirmed",
+  IDEA: "Idea",
+  PLANNED: "Planned",
+  SKIPPED: "Skipped",
+} as const;
+
 function classes(...values: Array<string | undefined | false>): string {
   return values.filter(Boolean).join(" ");
 }
@@ -132,6 +140,7 @@ export function Timeline({ onSelect, rows, selectedDayId, selectedItemId }: Time
         return (
           <li className={classes(styles.item, selected && styles.selected)} key={row.id}>
             <button
+              aria-current={selected ? "true" : undefined}
               className={styles.itemButton}
               onClick={() =>
                 onSelect?.({ ...(row.dayId ? { dayId: row.dayId } : {}), itemId: row.id })
@@ -145,7 +154,7 @@ export function Timeline({ onSelect, rows, selectedDayId, selectedItemId }: Time
                 <span className={styles.itemMeta}>
                   {[
                     typeLabels[row.type],
-                    row.status === "SKIPPED" ? "Skipped" : undefined,
+                    statusLabels[row.status],
                     row.startTime && row.endTime
                       ? `${row.startTime}–${row.endTime}`
                       : row.startTime,

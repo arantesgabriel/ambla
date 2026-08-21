@@ -191,4 +191,17 @@ describe("API health boundary", () => {
     expect(limited.json().type).toBe("https://ambla.app/problems/rate-limited");
     expect(live.statusCode).toBe(200);
   });
+
+  it("answers liveness inside the directional core API p95 budget", async () => {
+    const api = buildWithProbe({ check: vi.fn(async () => undefined) });
+    const samples: number[] = [];
+    for (let index = 0; index < 20; index += 1) {
+      const started = performance.now();
+      const response = await api.inject({ method: "GET", url: "/health/live" });
+      samples.push(performance.now() - started);
+      expect(response.statusCode).toBe(200);
+    }
+    samples.sort((left, right) => left - right);
+    expect(samples[18]).toBeLessThan(150);
+  });
 });

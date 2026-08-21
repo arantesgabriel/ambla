@@ -498,6 +498,16 @@ export function createPrismaTripWorkspace(client: PrismaClient): TripWorkspace {
       });
       return records.map(toDestination);
     },
+    async listDestinationsByTripIds(tripIds) {
+      if (tripIds.length === 0) {
+        return [];
+      }
+      const records = await client.tripDestination.findMany({
+        orderBy: { order: "asc" },
+        where: { tripId: { in: [...tripIds] } },
+      });
+      return records.map(toDestination);
+    },
     async listGuestSessionsByGuest(guestIdentityId) {
       const records = await client.guestSession.findMany({ where: { guestIdentityId } });
       return records.map(toSession);
@@ -529,6 +539,25 @@ export function createPrismaTripWorkspace(client: PrismaClient): TripWorkspace {
     async listParticipants(tripId) {
       const records = await client.tripParticipant.findMany({ where: { tripId } });
       return records.map(toParticipant);
+    },
+    async listParticipantsByTripIds(tripIds) {
+      if (tripIds.length === 0) {
+        return [];
+      }
+      const records = await client.tripParticipant.findMany({
+        where: { tripId: { in: [...tripIds] } },
+      });
+      return records.map(toParticipant);
+    },
+    async listPlaces(ids) {
+      if (ids.length === 0) {
+        return [];
+      }
+      const records = await client.place.findMany({
+        include: { references: true },
+        where: { id: { in: [...ids] } },
+      });
+      return records.map(toPlace);
     },
     async listProposals(tripId) {
       const records = await client.amblaProposal.findMany({

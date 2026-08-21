@@ -22,6 +22,12 @@ void initializeClientSentry().catch(() => {
   // Observability must never make the core Trip unusable.
 });
 
+void import("./lib/web-vitals")
+  .then(({ observeCoreWebVitals, recordCoreWebVital }) => {
+    observeCoreWebVitals(recordCoreWebVital);
+  })
+  .catch(() => undefined);
+
 export function onRouterTransitionStart(href: string, navigationType: string): void {
   if (!sentryDsn) {
     return;
