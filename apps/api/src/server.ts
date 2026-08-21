@@ -29,6 +29,7 @@ import {
 
 import { buildApi } from "./app.js";
 import { createAuthRuntime, DevelopmentMailbox } from "./auth.js";
+import { createResendMagicLinkMailer } from "./auth-email.js";
 import { createApiPrivacyCommands } from "./privacy-runtime.js";
 import { createServiceLogger, initializeTelemetry } from "./observability.js";
 import { createPrismaTripWorkspace } from "./trip-repository.js";
@@ -59,6 +60,14 @@ async function start(): Promise<void> {
     ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}),
     ...(config.googleClientSecret ? { googleClientSecret: config.googleClientSecret } : {}),
     ...(config.authDevMailbox ? { mailbox: new DevelopmentMailbox() } : {}),
+    ...(config.resendApiKey && config.magicLinkEmailFrom
+      ? {
+          magicLinkDelivery: createResendMagicLinkMailer({
+            apiKey: config.resendApiKey,
+            from: config.magicLinkEmailFrom,
+          }),
+        }
+      : {}),
     nodeEnv: config.nodeEnv,
     users: createPrismaUserRepository(database.client),
     ...(config.webAppUrl ? { webAppUrl: config.webAppUrl } : {}),
@@ -91,6 +100,13 @@ async function start(): Promise<void> {
         },
         "Provider budget threshold reached",
       );
+      if (event.action !== "none") {
+        telemetry.captureMessage("provider-spend-near-limit", "warning", {
+          environment: event.environment,
+          percent: String(event.percent),
+          runbook: "docs/ops/SLO_Alerts_Runbook.md#provider-spend-near-limit",
+        });
+      }
     },
     store: createPrismaProviderSpendStore(database.client),
     thresholds: {
@@ -113,6 +129,13 @@ async function start(): Promise<void> {
     enableRealtime: config.enableRealtime,
     logger,
     maxWebSocketsPerUser: config.maxWebSocketsPerUser,
+    onOperationalAlert: (alert) => {
+      telemetry.captureMessage(alert.id, "error", {
+        operationId: alert.operationId,
+        requestId: alert.requestId,
+        runbook: `docs/ops/SLO_Alerts_Runbook.md#${alert.id}`,
+      });
+    },
     privacy: createApiPrivacyCommands(database.client),
     publicRateLimiter: createFixedWindowRateLimiter({
       limit: config.publicApiRateLimitPerMinute,
@@ -128,7 +151,11 @@ async function start(): Promise<void> {
       enableFuelPriceEnrichment: config.enableFuelPriceEnrichment,
       enableSmartStopEnrichment: config.enableSmartStopEnrichment,
       enableWeatherEnrichment: config.enableWeatherEnrichment,
-      fuel: createFuelPriceAdapter({ enabled: config.enableFuelPriceEnrichment }),
+      fuel: createFuelPriceAdapter({
+        enabled: config.enableFuelPriceEnrichment,
+        fetchJson,
+        ...(config.googleMapsServerKey ? { apiKey: config.googleMapsServerKey } : {}),
+      }),
       fx: createEcbFxAdapter(),
       inbox: createInboxUrlFetcher(),
       onAmblaUsage: (telemetry) => {

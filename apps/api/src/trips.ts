@@ -56,8 +56,6 @@ import {
   civilDateUtc,
   deriveTripPhase,
   type ChangeSet,
-  type RouteStopPurpose,
-  type SmartStopCandidate,
   type TripItemDetailsPatch,
 } from "@ambla/domain";
 
@@ -88,28 +86,6 @@ function compactJourneyProfile(profile: {
       ? {}
       : { nightDrivingPreference: profile.nightDrivingPreference }),
     ...(profile.stopPreference === undefined ? {} : { stopPreference: profile.stopPreference }),
-  };
-}
-
-function toSmartStopCandidate(input: {
-  categories: readonly string[];
-  closed: boolean;
-  detourMinutes: number;
-  explanation: string;
-  id: string;
-  minutesAhead: number;
-  name: string;
-  rating?: number | undefined;
-}): SmartStopCandidate {
-  return {
-    categories: input.categories as RouteStopPurpose[],
-    closed: input.closed,
-    detourMinutes: input.detourMinutes,
-    explanation: input.explanation,
-    id: input.id,
-    minutesAhead: input.minutesAhead,
-    name: input.name,
-    ...(input.rating === undefined ? {} : { rating: input.rating }),
   };
 }
 
@@ -1134,7 +1110,7 @@ export function registerTripRoutes(
       }
       return trips.previewSmartStop({
         actor,
-        candidate: toSmartStopCandidate(parsed.data.candidate),
+        candidateId: parsed.data.candidateId,
         travelLegId: String((request.params as { legId: string }).legId),
         tripId: String((request.params as { tripId: string }).tripId),
       });
@@ -1156,7 +1132,7 @@ export function registerTripRoutes(
       }
       return trips.acceptSmartStop({
         actor,
-        candidate: toSmartStopCandidate(parsed.data.candidate),
+        candidateId: parsed.data.candidateId,
         travelLegId: String((request.params as { legId: string }).legId),
         tripId: String((request.params as { tripId: string }).tripId),
         ...revisionFields(request),

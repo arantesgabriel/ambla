@@ -3,9 +3,18 @@ import { fetchProviderJson } from "./http.js";
 
 export const DEFAULT_AMBLA_MODEL = "deepseek/deepseek-v4-flash";
 export const ESCALATION_AMBLA_MODEL = "deepseek/deepseek-v4-pro";
-export const APPROVED_OPENROUTER_PROVIDERS = ["DeepSeek"] as const;
+// Provider slugs are vetted against OpenRouter's public ZDR endpoint directory.
+// Fallback is permitted only inside this explicit set.
+export const APPROVED_OPENROUTER_PROVIDERS = ["novita", "deepinfra"] as const;
 export const OPENROUTER_CHAT_URL = "https://openrouter.ai/api/v1/chat/completions";
 export const AMBLA_DEADLINE_MS = 20_000;
+
+function normalizedProvider(value: string): string {
+  return value
+    .split("/")[0]!
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]/g, "");
+}
 
 export interface AmblaPrivacyPolicy {
   readonly dataCollection: "deny";
@@ -111,9 +120,10 @@ export function createOpenRouterAmblaAdapter(options: {
           ],
           model,
           provider: {
-            allow_fallbacks: false,
+            allow_fallbacks: true,
             data_collection: privacy.dataCollection,
-            order: [...approvedProviders],
+            only: [...approvedProviders],
+            require_parameters: true,
             zdr: privacy.zdr,
           },
           response_format: { type: "json_object" },
@@ -127,7 +137,12 @@ export function createOpenRouterAmblaAdapter(options: {
       });
       const latencyMs = Math.max(0, clock.now().getTime() - started.getTime());
       const provider = payload.provider ?? approvedProviders[0];
-      if (!provider || !(approvedProviders as readonly string[]).includes(provider)) {
+      if (
+        !provider ||
+        !approvedProviders.some(
+          (approved) => normalizedProvider(approved) === normalizedProvider(provider),
+        )
+      ) {
         throw new PrivacyPolicyError();
       }
       const content = payload.choices?.[0]?.message?.content;

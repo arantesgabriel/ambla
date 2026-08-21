@@ -13,7 +13,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - ambla-postgres:/var/lib/postgresql/data
+      - ambla-postgres:/var/lib/postgresql
 
 volumes:
   ambla-postgres:

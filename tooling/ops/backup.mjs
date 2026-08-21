@@ -240,6 +240,30 @@ export async function createEncryptedDump(input) {
   return { ...plan, artifactPath, bytes: artifact.length };
 }
 
+export async function uploadEncryptedDump(input) {
+  if (!input.uploadUrl || !input.uploadToken) {
+    throw new Error("External backup upload URL and token are required.");
+  }
+  const fetchImpl = input.fetch ?? fetch;
+  const artifactName = path.basename(input.artifactPath);
+  const response = await fetchImpl(
+    `${input.uploadUrl.replace(/\/$/, "")}/${encodeURIComponent(artifactName)}`,
+    {
+      body: await readFile(input.artifactPath),
+      headers: {
+        authorization: `Bearer ${input.uploadToken}`,
+        "content-type": "application/octet-stream",
+        "x-ambla-backup-artifact": artifactName,
+      },
+      method: "PUT",
+    },
+  );
+  if (!response.ok) {
+    throw new Error(`External backup upload failed (${String(response.status)}).`);
+  }
+  return { artifactName, destination: new URL(input.uploadUrl).origin, uploaded: true };
+}
+
 export async function restoreEncryptedDump(input) {
   const plan = restorePlan({ sourceUrl: input.sourceUrl, targetUrl: input.targetUrl });
   const key = parseEncryptionKey(input.encryptionKey);
@@ -293,6 +317,19 @@ if (isMain) {
       encryptionKey: process.env.AMBLA_BACKUP_ENCRYPTION_KEY,
     });
     console.log(JSON.stringify({ ok: true, ...report, connectionUrl: undefined }, null, 2));
+  } else if (command === "dump-upload") {
+    const report = await createEncryptedDump({
+      backupDir: process.env.AMBLA_BACKUP_DIR,
+      connectionUrl: process.env.DATABASE_URL,
+      encryptionKey: process.env.AMBLA_BACKUP_ENCRYPTION_KEY,
+    });
+    const uploaded = await uploadEncryptedDump({
+      artifactPath: report.artifactPath,
+      uploadToken: process.env.AMBLA_BACKUP_UPLOAD_TOKEN,
+      uploadUrl: process.env.AMBLA_BACKUP_UPLOAD_URL,
+    });
+    const rotation = await rotateBackupDirectory(report.backupDir);
+    console.log(JSON.stringify({ ok: true, rotation, uploaded }, null, 2));
   } else if (command === "restore") {
     const report = await restoreEncryptedDump({
       artifactPath: process.argv[3],

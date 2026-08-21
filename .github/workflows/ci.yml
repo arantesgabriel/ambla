@@ -21,6 +21,20 @@ jobs:
       # Prisma Client generation validates configuration but does not connect during install.
       DATABASE_URL: postgresql://ambla:ci-only@127.0.0.1:5432/ambla_ci_test
       NEXT_PUBLIC_API_URL: http://127.0.0.1:3001
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: ambla_ci_test
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_USER: ambla
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ambla -d ambla_ci_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
 
     steps:
       - name: Checkout
@@ -56,6 +70,12 @@ jobs:
 
       - name: Integration tests
         run: pnpm test:integration
+
+      - name: Apply release database migrations
+        run: pnpm db:migrate:deploy
+
+      - name: Full-stack release journeys
+        run: pnpm test:fullstack
 
       - name: Build
         run: pnpm build

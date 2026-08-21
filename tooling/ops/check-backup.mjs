@@ -29,6 +29,7 @@ export async function assertBackupDefinitions() {
   const runbook = await readFile(path.join(root, "docs/ops/Backup_Restore.md"), "utf8");
   const script = await readFile(path.join(root, "tooling/ops/backup.mjs"), "utf8");
   const exampleEnv = await readFile(path.join(root, ".env.example"), "utf8");
+  const schedule = await readFile(path.join(root, ".github/workflows/backup.yml"), "utf8");
 
   for (const snippet of REQUIRED_RUNBOOK_SNIPPETS) {
     if (!runbook.includes(snippet)) {
@@ -46,6 +47,18 @@ export async function assertBackupDefinitions() {
   }
   if (!/^RECOVERY_DATABASE_URL=$/m.test(exampleEnv)) {
     problems.push(".env.example must declare an empty sibling recovery URL placeholder.");
+  }
+  if (
+    !/^AMBLA_BACKUP_UPLOAD_URL=$/m.test(exampleEnv) ||
+    !/^AMBLA_BACKUP_UPLOAD_TOKEN=$/m.test(exampleEnv)
+  ) {
+    problems.push(".env.example must declare the external backup destination placeholders.");
+  }
+  if (!schedule.includes("schedule:") || !schedule.includes("dump-upload")) {
+    problems.push("Encrypted portable backup must have an executable daily schedule.");
+  }
+  if (!script.includes("uploadEncryptedDump") || !script.includes('method: "PUT"')) {
+    problems.push("Encrypted portable backup must upload outside the application platform.");
   }
   if (!script.includes("pg_dump") || !script.includes("aes-256-gcm")) {
     problems.push("Backup automation must encrypt a portable pg_dump.");

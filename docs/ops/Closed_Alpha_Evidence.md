@@ -10,14 +10,14 @@ Do not treat green local CI as launch authorization.
 
 | id | Journey | Automated seam |
 |---|---|---|
-| create-account | Create and persist a private Trip | `apps/web/e2e/auth.spec.ts` |
-| structure-itinerary | Structure itinerary and Free Time | `apps/web/e2e/planning.spec.ts` |
-| collaborate | Collaborate with a guest | `apps/web/e2e/collaboration.spec.ts` |
-| plan-places-map | Plan with Places, Map, and Routes | `apps/web/e2e/geography.spec.ts` |
-| review-revise | Review and revise with Ambla | `apps/web/e2e/ambla.spec.ts` |
-| ideas-inbox-overview | Complete planning destinations | `apps/web/e2e/planning-completion.spec.ts` |
-| active-today | Use Today on an active day | `apps/web/e2e/today.spec.ts` |
-| road-journey | Operate a Road Journey | `apps/web/e2e/journey.spec.ts` |
+| create-account | Create and persist a private Trip | `apps/web/e2e-fullstack/release-journeys.spec.ts` |
+| structure-itinerary | Structure itinerary and Free Time | `apps/web/e2e-fullstack/release-journeys.spec.ts` |
+| collaborate | Collaborate with a guest | `apps/web/e2e-fullstack/release-journeys.spec.ts` |
+| plan-places-map | Plan with Places, Map, and Routes | `apps/web/e2e-fullstack/release-journeys.spec.ts` |
+| review-revise | Review and revise with Ambla | `apps/web/e2e-fullstack/release-journeys.spec.ts` |
+| ideas-inbox-overview | Complete planning destinations | `apps/web/e2e-fullstack/release-journeys.spec.ts` |
+| active-today | Use Today on an active day | `apps/web/e2e-fullstack/release-journeys.spec.ts` |
+| road-journey | Operate a Road Journey | `apps/web/e2e-fullstack/release-journeys.spec.ts` |
 
 Supporting automated suites (not extra product tabs):
 
@@ -35,6 +35,7 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm test:integration
+pnpm test:fullstack
 pnpm build
 pnpm check:architecture
 pnpm check:bundles
@@ -46,6 +47,8 @@ pnpm scan:dependencies   # registry; CI only in GitHub Actions
 ```
 
 `pnpm verify` runs the network-independent subset. GitHub Actions additionally installs Chromium, Firefox, and WebKit and runs `scan:dependencies`.
+
+The Closed Alpha checker consumes `apps/web/test-results/fullstack-results.json`; file presence or mocked internal API responses are not accepted as executed evidence.
 
 ## Audit snapshot (implementation)
 

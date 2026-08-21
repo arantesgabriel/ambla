@@ -416,10 +416,20 @@ describe("Ambla privacy, proposals and jobs", () => {
     databases.push(database);
     const boss = await startAmblaJobBoss(databaseUrl);
     const commands = createTripCommands({
+      ambla: createFixtureAmblaAdapter({
+        kind: "INSIGHT",
+        reasons: [{ category: "LOGISTICS", summary: "Keep the transfer buffer." }],
+        summary: "The itinerary has one tight transfer.",
+      }),
       enableAmblaComplex: true,
       workspace: createPrismaTripWorkspace(database.client),
     });
     const { api: live, mailbox: liveMailbox } = await buildAmblaApi({
+      ambla: createFixtureAmblaAdapter({
+        kind: "INSIGHT",
+        reasons: [{ category: "LOGISTICS", summary: "Keep the transfer buffer." }],
+        summary: "The itinerary has one tight transfer.",
+      }),
       enableAmblaComplex: true,
       jobs: {
         publish: async (jobId) => {

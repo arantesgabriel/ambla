@@ -43,7 +43,7 @@ No prompt/output logs, quick state ≤2s p95 and ~20s deadline, 20/min/user, pri
 ## Acceptance criteria
 
 - [x] Answer references only assembled relevant context and produces no repository command.
-- [ ] Unavailable/noncompliant endpoint fails closed while manual Trip remains usable.
+- [x] Unavailable/noncompliant endpoint fails closed while manual Trip remains usable.
 - [x] Raw prompt/response absent from logs and cost telemetry stores safe metadata.
 - [x] Structured invalid output is rejected.
 

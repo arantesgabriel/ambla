@@ -73,6 +73,27 @@
   min-height: 16rem;
 }
 
+.mapCanvas {
+  min-height: 20rem;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+}
+
+.mapMarker,
+.mapMarkerSelected {
+  min-width: 2rem;
+  min-height: 2rem;
+  border: 2px solid var(--text-primary);
+  border-radius: 999px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.mapMarkerSelected {
+  border: 3px solid var(--accent-primary);
+}
+
 .select {
   min-height: var(--control-md);
   width: 100%;

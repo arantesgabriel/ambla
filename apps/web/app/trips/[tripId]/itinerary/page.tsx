@@ -84,6 +84,51 @@ function ItineraryPage() {
     }>
   >([]);
   const [jobNotice, setJobNotice] = useState<string | undefined>();
+  const [editTitle, setEditTitle] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editStart, setEditStart] = useState("");
+  const [editEnd, setEditEnd] = useState("");
+  const [editDuration, setEditDuration] = useState("");
+  const [moveDayId, setMoveDayId] = useState("");
+
+  function pollAmblaJob(jobId: string, attempt = 0) {
+    window.setTimeout(() => {
+      void requestJson<{
+        resultJson?: string;
+        retryGuidance?: string;
+        status: string;
+      }>(`/v1/trips/${tripId}/ambla/jobs/${jobId}`).then((result) => {
+        if (!result.ok) {
+          setJobNotice("The longer review could not be loaded. Retry from this trip.");
+          return;
+        }
+        if ((result.data.status === "QUEUED" || result.data.status === "RUNNING") && attempt < 40) {
+          setJobNotice("Ambla is working on a longer review.");
+          pollAmblaJob(jobId, attempt + 1);
+          return;
+        }
+        if (result.data.status === "FAILED") {
+          setJobNotice(result.data.retryGuidance ?? "The longer review failed. You can retry it.");
+          return;
+        }
+        if (result.data.status !== "SUCCEEDED" || !result.data.resultJson) {
+          setJobNotice("The longer review is taking longer than expected. Retry from this trip.");
+          return;
+        }
+        try {
+          const output = JSON.parse(result.data.resultJson) as {
+            changeSet?: { summary?: string };
+            summary?: string;
+          };
+          setJobNotice(
+            output.summary ?? output.changeSet?.summary ?? "The longer review is ready.",
+          );
+        } catch {
+          setJobNotice("The longer review finished, but its result could not be displayed.");
+        }
+      });
+    }, 500);
+  }
 
   useEffect(() => {
     if (window.matchMedia("(min-width: 64rem)").matches) {
@@ -191,6 +236,14 @@ function ItineraryPage() {
   }
 
   const selectedItem = detail?.items.find((item) => item.id === selectedItemId);
+  useEffect(() => {
+    setEditTitle(selectedItem?.title ?? "");
+    setEditDate(selectedItem?.scheduledDate ?? "");
+    setEditStart(selectedItem?.startTime ?? "");
+    setEditEnd(selectedItem?.endTime ?? "");
+    setEditDuration(selectedItem?.durationMinutes ? String(selectedItem.durationMinutes) : "");
+    setMoveDayId(selectedItem?.dayId ?? "");
+  }, [selectedItem]);
   const markers = (detail?.places ?? []).flatMap((place) => {
     const item = detail?.items.find((entry) => entry.placeId === place.id);
     if (!item || place.latitude === undefined || place.longitude === undefined) {
@@ -351,6 +404,11 @@ function ItineraryPage() {
                         result.data.retryGuidance ??
                           "Complex Ambla is turned off. Retry when it is enabled.",
                       );
+                      return;
+                    }
+                    if (result.data.status === "QUEUED" && result.data.id) {
+                      setJobNotice("Ambla is working on a longer review.");
+                      pollAmblaJob(result.data.id);
                       return;
                     }
                     setJobNotice(
@@ -542,128 +600,230 @@ function ItineraryPage() {
             <Button type="submit">Add to {selectedDayId ? "selected day" : "Ideas"}</Button>
           </form>
           {selectedItem ? (
-            <div className={styles.actions}>
-              <StatusLabel tone="neutral">{selectedItem.type.replace("_", " ")}</StatusLabel>
-              <Button
-                onPress={() =>
-                  void command(`/v1/trips/${tripId}/items/${selectedItem.id}/move`, {
-                    body: JSON.stringify({ direction: "up" }),
-                    method: "POST",
-                  }).then((ok) => {
-                    if (ok) {
-                      setAnnouncement(`${selectedItem.title} moved up.`);
-                    }
-                  })
-                }
-                variant="secondary"
-              >
-                Move up
-              </Button>
-              <Button
-                onPress={() =>
-                  void command(`/v1/trips/${tripId}/items/${selectedItem.id}/move`, {
-                    body: JSON.stringify({ direction: "down" }),
-                    method: "POST",
-                  }).then((ok) => {
-                    if (ok) {
-                      setAnnouncement(`${selectedItem.title} moved down.`);
-                    }
-                  })
-                }
-                variant="secondary"
-              >
-                Move down
-              </Button>
-              <Button
-                onPress={() => {
-                  const siblings = detail.items
-                    .filter((item) => item.dayId === selectedItem.dayId)
-                    .sort((left, right) => left.position - right.position);
-                  const index = siblings.findIndex((item) => item.id === selectedItem.id);
-                  const next = siblings[index + 1];
-                  if (!next) {
-                    setError("Add another stop on this day before connecting travel.");
-                    return;
-                  }
-                  void requestJson<{ travelLeg?: { id: string } }>(
-                    `/v1/trips/${tripId}/travel-legs`,
-                    {
-                      body: JSON.stringify({
-                        destinationItemId: next.id,
-                        originItemId: selectedItem.id,
-                      }),
-                      headers: { "if-match": String(detail.revision) },
-                      method: "POST",
-                    },
-                  ).then((result) => {
-                    if (!result.ok || !result.data.travelLeg) {
-                      setError("Travel could not be saved.");
-                      return;
-                    }
-                    void command(
-                      `/v1/trips/${tripId}/travel-legs/${result.data.travelLeg.id}/estimate`,
-                      {
-                        method: "POST",
-                      },
-                    );
+            <>
+              <form
+                className={styles.itemForm}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void command(`/v1/trips/${tripId}/items/${selectedItem.id}`, {
+                    body: JSON.stringify({
+                      title: editTitle,
+                      scheduledDate: editDate || null,
+                      startTime: editStart || null,
+                      endTime: editEnd || null,
+                      durationMinutes: editDuration ? Number(editDuration) : null,
+                    }),
+                    method: "PATCH",
                   });
                 }}
-                variant="secondary"
               >
-                Travel to next stop
-              </Button>
-              <Button
-                onPress={() =>
-                  void command(`/v1/trips/${tripId}/items/${selectedItem.id}/ideas`, {
+                <h3 className={styles.heading}>Edit selected item</h3>
+                <TextField
+                  isRequired
+                  label="Edit title"
+                  name="editTitle"
+                  onChange={setEditTitle}
+                  value={editTitle}
+                />
+                <div className={styles.times}>
+                  <FormField htmlFor="edit-date" label="Edit date">
+                    <input
+                      className={styles.select}
+                      id="edit-date"
+                      onChange={(event) => setEditDate(event.target.value)}
+                      type="date"
+                      value={editDate}
+                    />
+                  </FormField>
+                  <FormField htmlFor="edit-start" label="Edit start">
+                    <input
+                      className={styles.select}
+                      id="edit-start"
+                      onChange={(event) => setEditStart(event.target.value)}
+                      type="time"
+                      value={editStart}
+                    />
+                  </FormField>
+                  <FormField htmlFor="edit-end" label="Edit end">
+                    <input
+                      className={styles.select}
+                      id="edit-end"
+                      onChange={(event) => setEditEnd(event.target.value)}
+                      type="time"
+                      value={editEnd}
+                    />
+                  </FormField>
+                  <FormField htmlFor="edit-duration" label="Edit duration (min)">
+                    <input
+                      className={styles.select}
+                      id="edit-duration"
+                      min="1"
+                      onChange={(event) => setEditDuration(event.target.value)}
+                      type="number"
+                      value={editDuration}
+                    />
+                  </FormField>
+                </div>
+                <Button type="submit">Save item details</Button>
+              </form>
+              <form
+                className={styles.itemForm}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void command(`/v1/trips/${tripId}/items/${selectedItem.id}/move`, {
+                    body: JSON.stringify({ dayId: moveDayId || null }),
                     method: "POST",
-                  })
-                }
-                variant="tertiary"
+                  });
+                }}
               >
-                Send to Ideas
-              </Button>
-              <Button
-                onPress={() =>
-                  void command(`/v1/trips/${tripId}/items/${selectedItem.id}/skip`, {
-                    method: "POST",
-                  })
-                }
-                variant="tertiary"
-              >
-                Skip
-              </Button>
-              <Button
-                onPress={() =>
-                  void command(`/v1/trips/${tripId}/items/${selectedItem.id}`, { method: "DELETE" })
-                }
-                variant="destructive"
-              >
-                Delete
-              </Button>
-              <Button
-                onPress={() =>
-                  void requestJson(`/v1/trips/${tripId}/items/${selectedItem.id}/priority`, {
-                    body: JSON.stringify({ level: "MUST_SEE" }),
-                    method: "POST",
-                  })
-                }
-                variant="secondary"
-              >
-                Must see
-              </Button>
-              <Button
-                onPress={() =>
-                  void requestJson(`/v1/trips/${tripId}/items/${selectedItem.id}/flexibility`, {
-                    body: JSON.stringify({ date: "FIXED", place: "FIXED", startTime: "FLEXIBLE" }),
-                    headers: { "if-match": String(detail.revision) },
-                    method: "PATCH",
-                  }).then(() => void load())
-                }
-                variant="tertiary"
-              >
-                Place and date fixed
-              </Button>
-            </div>
+                <FormField htmlFor="move-day" label="Move to day">
+                  <select
+                    className={styles.select}
+                    id="move-day"
+                    onChange={(event) => setMoveDayId(event.target.value)}
+                    value={moveDayId}
+                  >
+                    <option value="">Ideas / unplaced</option>
+                    {detail.days.map((day) => (
+                      <option key={day.id} value={day.id}>
+                        {day.title ?? `Day ${day.ordinal}`}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+                <Button type="submit" variant="secondary">
+                  Move item to selected day
+                </Button>
+              </form>
+              <div className={styles.actions}>
+                <StatusLabel tone="neutral">{selectedItem.type.replace("_", " ")}</StatusLabel>
+                <Button
+                  onPress={() =>
+                    void command(`/v1/trips/${tripId}/items/${selectedItem.id}/move`, {
+                      body: JSON.stringify({ direction: "up" }),
+                      method: "POST",
+                    }).then((ok) => {
+                      if (ok) {
+                        setAnnouncement(`${selectedItem.title} moved up.`);
+                      }
+                    })
+                  }
+                  variant="secondary"
+                >
+                  Move up
+                </Button>
+                <Button
+                  onPress={() =>
+                    void command(`/v1/trips/${tripId}/items/${selectedItem.id}/move`, {
+                      body: JSON.stringify({ direction: "down" }),
+                      method: "POST",
+                    }).then((ok) => {
+                      if (ok) {
+                        setAnnouncement(`${selectedItem.title} moved down.`);
+                      }
+                    })
+                  }
+                  variant="secondary"
+                >
+                  Move down
+                </Button>
+                <Button
+                  onPress={() => {
+                    const siblings = detail.items
+                      .filter((item) => item.dayId === selectedItem.dayId)
+                      .sort((left, right) => left.position - right.position);
+                    const index = siblings.findIndex((item) => item.id === selectedItem.id);
+                    const next = siblings[index + 1];
+                    if (!next) {
+                      setError("Add another stop on this day before connecting travel.");
+                      return;
+                    }
+                    void requestJson<{ travelLeg?: { id: string } }>(
+                      `/v1/trips/${tripId}/travel-legs`,
+                      {
+                        body: JSON.stringify({
+                          destinationItemId: next.id,
+                          originItemId: selectedItem.id,
+                        }),
+                        headers: { "if-match": String(detail.revision) },
+                        method: "POST",
+                      },
+                    ).then((result) => {
+                      if (!result.ok || !result.data.travelLeg) {
+                        setError("Travel could not be saved.");
+                        return;
+                      }
+                      void command(
+                        `/v1/trips/${tripId}/travel-legs/${result.data.travelLeg.id}/estimate`,
+                        {
+                          method: "POST",
+                        },
+                      );
+                    });
+                  }}
+                  variant="secondary"
+                >
+                  Travel to next stop
+                </Button>
+                <Button
+                  onPress={() =>
+                    void command(`/v1/trips/${tripId}/items/${selectedItem.id}/ideas`, {
+                      method: "POST",
+                    })
+                  }
+                  variant="tertiary"
+                >
+                  Send to Ideas
+                </Button>
+                <Button
+                  onPress={() =>
+                    void command(`/v1/trips/${tripId}/items/${selectedItem.id}/skip`, {
+                      method: "POST",
+                    })
+                  }
+                  variant="tertiary"
+                >
+                  Skip
+                </Button>
+                <Button
+                  onPress={() =>
+                    void command(`/v1/trips/${tripId}/items/${selectedItem.id}`, {
+                      method: "DELETE",
+                    })
+                  }
+                  variant="destructive"
+                >
+                  Delete
+                </Button>
+                <Button
+                  onPress={() =>
+                    void requestJson(`/v1/trips/${tripId}/items/${selectedItem.id}/priority`, {
+                      body: JSON.stringify({ level: "MUST_SEE" }),
+                      method: "POST",
+                    })
+                  }
+                  variant="secondary"
+                >
+                  Must see
+                </Button>
+                <Button
+                  onPress={() =>
+                    void requestJson(`/v1/trips/${tripId}/items/${selectedItem.id}/flexibility`, {
+                      body: JSON.stringify({
+                        date: "FIXED",
+                        place: "FIXED",
+                        startTime: "FLEXIBLE",
+                      }),
+                      headers: { "if-match": String(detail.revision) },
+                      method: "PATCH",
+                    }).then(() => void load())
+                  }
+                  variant="tertiary"
+                >
+                  Place and date fixed
+                </Button>
+              </div>
+            </>
           ) : null}
           {error ? <p className={styles.error}>{error}</p> : null}
         </section>

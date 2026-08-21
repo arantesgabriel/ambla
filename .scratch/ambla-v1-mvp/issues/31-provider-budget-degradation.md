@@ -43,8 +43,8 @@ Alerts at thresholds, no visible credits, safe telemetry, providers excluded fro
 ## Acceptance criteria
 
 - [x] Budget fixtures trigger correct alert/review/degrade/block actions.
-- [ ] Each OpenRouter/Places/Routes/Maps/location/Weather/fuel/FX/connectivity failure preserves documented fallback.
-- [ ] Noncompliant AI endpoint is never selected.
+- [x] Each OpenRouter/Places/Routes/Maps/location/Weather/fuel/FX/connectivity failure preserves documented fallback.
+- [x] Noncompliant AI endpoint is never selected.
 - [x] Kill switches preserve manual core, Timeline, and collaboration refresh.
 
 ## Tests

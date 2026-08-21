@@ -100,7 +100,6 @@ import {
   type PlaceCandidate,
   type RoadJourneyProfile,
   type RouteStopPurpose,
-  type SmartStopCandidate,
   type TravelMode,
   type Trip,
   type TripAction,
@@ -1461,6 +1460,7 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         : undefined;
       let drivingDurationSeconds: number | undefined;
       let distanceMeters: number | undefined;
+      let routeGeometryReference: string | undefined;
       let source = "MANUAL";
       const canRoute =
         Boolean(options.routes) &&
@@ -1484,6 +1484,7 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
           travelLeg = applyRouteEstimate(travelLeg, estimate);
           drivingDurationSeconds = estimate.durationSeconds;
           distanceMeters = estimate.distanceMeters;
+          routeGeometryReference = estimate.routeGeometryReference;
           source = estimate.source.provider;
         } catch (error) {
           if (!isProviderUnavailable(error)) {
@@ -1498,6 +1499,7 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         travelLegId: travelLeg.id,
         version: 1,
         ...(distanceMeters === undefined ? {} : { distanceMeters }),
+        ...(routeGeometryReference === undefined ? {} : { routeGeometryReference }),
         ...(drivingDurationSeconds === undefined ? {} : { drivingDurationSeconds }),
         ...(travelLeg.plannedDeparture === undefined
           ? {}
@@ -1692,6 +1694,9 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
           distanceMeters: estimate.distanceMeters,
           drivingDurationSeconds: estimate.durationSeconds,
           id: createOpaqueId(now.getTime()),
+          ...(estimate.routeGeometryReference === undefined
+            ? {}
+            : { routeGeometryReference: estimate.routeGeometryReference }),
           source: estimate.source.provider,
         });
         const copied = copyStopsToPlan(journey.stops, next.id).map((stop, index) => ({
@@ -1720,6 +1725,9 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
     }) {
       await requireAccess({ ...input, action: "read" });
       const journey = await loadJourney(input.tripId, input.travelLegId);
+      const activePlan = (await workspace.listRoutePlans(input.tripId)).find(
+        (plan) => plan.id === journey.activePlanId,
+      );
       const searchAlongRoute = options.places?.searchAlongRoute;
       if (!searchAlongRoute || !(await providerAllowed("smart_stop_search"))) {
         return {
@@ -1739,7 +1747,9 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         originPlace?.latitude === undefined ||
         originPlace.longitude === undefined ||
         destinationPlace?.latitude === undefined ||
-        destinationPlace.longitude === undefined
+        destinationPlace.longitude === undefined ||
+        !activePlan?.routeGeometryReference ||
+        activePlan.drivingDurationSeconds === undefined
       ) {
         return {
           candidates: [],
@@ -1755,7 +1765,9 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
             latitude: destinationPlace.latitude,
             longitude: destinationPlace.longitude,
           },
+          encodedPolyline: activePlan.routeGeometryReference,
           origin: { latitude: originPlace.latitude, longitude: originPlace.longitude },
+          routeDurationMinutes: Math.round(activePlan.drivingDurationSeconds / 60),
         });
         const candidates = rankSmartStops({
           candidates: found.map((candidate) => ({
@@ -1807,34 +1819,43 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
 
     async previewSmartStop(input: {
       actor?: Actor;
-      candidate: SmartStopCandidate;
+      candidateId: string;
       travelLegId: string;
       tripId: string;
       user?: User;
     }) {
       await requireAccess({ ...input, action: "read" });
-      const journey = await loadJourney(input.tripId, input.travelLegId);
+      const listed = await this.listSmartStops(input);
+      const candidate = listed.candidates.find((entry) => entry.id === input.candidateId);
+      if (!candidate) {
+        throw new NotFoundError("That stop candidate is no longer available.");
+      }
       return {
         diff: smartStopImpact({
-          candidate: input.candidate,
-          ...(journey.anchor?.timeLabel === undefined
+          candidate,
+          ...(listed.journey.anchor?.timeLabel === undefined
             ? {}
-            : { currentArrival: journey.anchor.timeLabel }),
+            : { currentArrival: listed.journey.anchor.timeLabel }),
         }),
-        journey,
+        journey: listed.journey,
       };
     },
 
     async acceptSmartStop(input: {
       actor?: Actor;
-      candidate: SmartStopCandidate;
+      candidateId: string;
       expectedRevision?: number;
       travelLegId: string;
       tripId: string;
       user?: User;
     }) {
       const access = await requireAccess({ ...input, action: "editOfficialPlan" });
-      const journey = await loadJourney(access.trip.id, input.travelLegId);
+      const listed = await this.listSmartStops(input);
+      const candidate = listed.candidates.find((entry) => entry.id === input.candidateId);
+      if (!candidate) {
+        throw new NotFoundError("That stop candidate is no longer available.");
+      }
+      const journey = listed.journey;
       const plans = await workspace.listRoutePlans(access.trip.id);
       const current = selectActiveRoutePlan(
         plans.filter((plan) => plan.travelLegId === journey.travelLegId),
@@ -1874,8 +1895,11 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
           createdAt: now,
           current,
           distanceMeters: estimate.distanceMeters,
-          drivingDurationSeconds: estimate.durationSeconds + input.candidate.detourMinutes * 60,
+          drivingDurationSeconds: estimate.durationSeconds + candidate.detourMinutes * 60,
           id: createOpaqueId(now.getTime()),
+          ...(estimate.routeGeometryReference === undefined
+            ? {}
+            : { routeGeometryReference: estimate.routeGeometryReference }),
           source: estimate.source.provider,
         });
         const copied = copyStopsToPlan(journey.stops, next.id).map((stop, index) => ({
@@ -1885,10 +1909,10 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         const inserted = createRouteStop({
           id: createOpaqueId(now.getTime() + 40),
           position: Math.max(1, copied.length - 1),
-          purposes: input.candidate.categories,
+          purposes: candidate.categories,
           routePlanId: next.id,
           state: "PLANNED",
-          title: input.candidate.name,
+          title: candidate.name,
           travelLegId: journey.travelLegId,
         });
         const reindexed = [
@@ -1898,7 +1922,7 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
             .filter((stop) => stop.position > 0)
             .map((stop) => ({ ...stop, position: stop.position + 1 })),
         ];
-        await mutate(access, `Added ${input.candidate.name} to the journey`, async () => ({
+        await mutate(access, `Added ${candidate.name} to the journey`, async () => ({
           payload: { routePlans: [previous, next], routeStops: reindexed },
           result: next,
         }));
@@ -2893,19 +2917,50 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         if (!facts) {
           throw new Error("missing-trip");
         }
-        const result =
+        const request =
           job.kind === "REVIEW"
-            ? reviewLoadedTrip(facts)
+            ? {
+                capability: "insight" as const,
+                question: "Review the full trip for meaningful logistics risks and trade-offs.",
+                schemaName: "INSIGHT",
+              }
             : job.kind === "BUILD"
-              ? planIntentFromText(facts.trip.name)
+              ? {
+                  capability: "build" as const,
+                  question: "Build a coherent itinerary while preserving all supplied constraints.",
+                  schemaName: "BUILD",
+                }
               : {
-                  changeSet: {
-                    impact: "Keeps the official plan readable after a delay.",
-                    operations: [],
-                    summary: "No official change is ready.",
-                  },
+                  capability: "proposal" as const,
+                  question: "Propose a safe replan without changing the official trip.",
+                  schemaName: "PROPOSED_CHANGE",
                 };
-        const succeeded = finishJob(running, clock.now(), JSON.stringify(result));
+        const completed = await completeStructuredAmbla({
+          capability: request.capability,
+          instructions: contextInstructions(facts.context, request.question),
+          schemaName: request.schemaName,
+          ...(options.ambla ? { model: options.ambla } : {}),
+        });
+        if (completed.telemetry) {
+          options.onAmblaUsage?.(completed.telemetry);
+          await recordProviderSpend({
+            capability: "ambla_complex",
+            estimatedCostUsd: "0.00",
+            provider: completed.telemetry.provider,
+            success: completed.status === "ready",
+            tripId: job.tripId,
+          });
+        }
+        if (completed.status !== "ready" || !completed.output) {
+          const failed = failJob(
+            running,
+            clock.now(),
+            completed.detail ?? "Retry this Ambla job from the trip.",
+          );
+          await workspace.saveJob(failed);
+          return failed;
+        }
+        const succeeded = finishJob(running, clock.now(), JSON.stringify(completed.output));
         await workspace.saveJob(succeeded);
         return succeeded;
       } catch {

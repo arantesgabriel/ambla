@@ -608,6 +608,7 @@ describe("road journey", () => {
         distanceMeters: 590_000,
         durationSeconds: 27_000,
         live: true,
+        routeGeometryReference: "encoded-road-journey-polyline",
         source: {
           isOfficial: true,
           observedAt: new Date("2026-08-20T12:00:00.000Z"),
@@ -781,20 +782,28 @@ describe("road journey", () => {
     expect(listed.candidates.map((candidate) => candidate.name)).toEqual(["Café da Serra"]);
     const before = await searching.getJourney({ tripId: trip.id, user: ana });
     const preview = await searching.previewSmartStop({
-      candidate: listed.candidates[0]!,
+      candidateId: listed.candidates[0]!.id,
       travelLegId: created.travelLegId,
       tripId: trip.id,
       user: ana,
     });
     expect(preview.journey.planVersion).toBe(before.planVersion);
     const accepted = await searching.acceptSmartStop({
-      candidate: listed.candidates[0]!,
+      candidateId: listed.candidates[0]!.id,
       travelLegId: created.travelLegId,
       tripId: trip.id,
       user: ana,
     });
     expect(accepted.planVersion).toBe(before.planVersion + 1);
     expect(accepted.stops.some((stop) => stop.title === "Café da Serra")).toBe(true);
+    await expect(
+      searching.acceptSmartStop({
+        candidateId: "client-invented-stop",
+        travelLegId: created.travelLegId,
+        tripId: trip.id,
+        user: ana,
+      }),
+    ).rejects.toThrow("no longer available");
   });
 });
 

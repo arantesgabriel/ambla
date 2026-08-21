@@ -10,6 +10,7 @@ export const PLACES_DETAILS_FIELD_MASK =
   "id,displayName,formattedAddress,location,primaryType,timeZone";
 
 export const PLACES_ENRICHMENT_FIELD_MASK = "id,rating,priceLevel,currentOpeningHours.openNow";
+export const PLACES_ALONG_ROUTE_FIELD_MASK = `${PLACES_SEARCH_FIELD_MASK},routingSummaries.legs.duration`;
 
 export interface PlaceSearchProvider {
   searchAlongRoute?(query: AlongRouteQuery): Promise<AlongRouteCandidate[]>;
@@ -19,7 +20,9 @@ export interface PlaceSearchProvider {
 export interface AlongRouteQuery {
   readonly categories: readonly string[];
   readonly destination: { latitude: number; longitude: number };
+  readonly encodedPolyline: string;
   readonly origin: { latitude: number; longitude: number };
+  readonly routeDurationMinutes: number;
 }
 
 export interface AlongRouteCandidate extends PlaceCandidate {
@@ -47,6 +50,9 @@ interface GooglePlacesSearchResponse {
     readonly location?: { readonly latitude?: number; readonly longitude?: number };
     readonly primaryType?: string;
   }>;
+  readonly routingSummaries?: Array<{
+    readonly legs?: Array<{ readonly duration?: string }>;
+  }>;
 }
 
 interface GooglePlaceDetailsResponse {
@@ -62,6 +68,63 @@ export function createGooglePlacesAdapter(options: {
   const clock = options.clock ?? { now: () => new Date() };
 
   return {
+    async searchAlongRoute(query) {
+      if (!options.apiKey) {
+        throw new ProviderUnavailableError(
+          "Places",
+          "Stop search along the route is unavailable. Add a stop by name.",
+        );
+      }
+      const payload = await fetchJson<GooglePlacesSearchResponse>({
+        body: {
+          routingParameters: { origin: query.origin },
+          searchAlongRouteParameters: {
+            polyline: { encodedPolyline: query.encodedPolyline },
+          },
+          textQuery: query.categories.map((category) => category.toLowerCase()).join(" "),
+        },
+        capability: "Places",
+        headers: {
+          "X-Goog-Api-Key": options.apiKey,
+          "X-Goog-FieldMask": PLACES_ALONG_ROUTE_FIELD_MASK,
+        },
+        idempotent: true,
+        url: "https://places.googleapis.com/v1/places:searchText",
+      });
+      return (payload.places ?? []).flatMap((place, index) => {
+        const legs = payload.routingSummaries?.[index]?.legs ?? [];
+        const durations = legs.map((leg) => parseDurationMinutes(leg.duration));
+        if (
+          !place.id ||
+          !place.displayName?.text ||
+          durations.some((value) => value === undefined)
+        ) {
+          return [];
+        }
+        const minutesAhead = durations[0] ?? 0;
+        const totalMinutes = durations.reduce<number>((total, value) => total + (value ?? 0), 0);
+        return [
+          {
+            ...createPlaceCandidate({
+              externalId: place.id,
+              name: place.displayName.text,
+              observedAt: clock.now(),
+              ...(place.formattedAddress === undefined ? {} : { address: place.formattedAddress }),
+              ...(place.primaryType === undefined ? {} : { category: place.primaryType }),
+              ...(place.location?.latitude === undefined
+                ? {}
+                : { latitude: place.location.latitude }),
+              ...(place.location?.longitude === undefined
+                ? {}
+                : { longitude: place.location.longitude }),
+            }),
+            detourMinutes: Math.max(0, totalMinutes - query.routeDurationMinutes),
+            minutesAhead,
+          },
+        ];
+      });
+    },
+
     async lookup(externalId) {
       if (!options.apiKey) {
         return undefined;
@@ -149,6 +212,14 @@ export function createGooglePlacesAdapter(options: {
       });
     },
   };
+}
+
+function parseDurationMinutes(value: string | undefined): number | undefined {
+  if (!value?.endsWith("s")) {
+    return undefined;
+  }
+  const seconds = Number.parseInt(value, 10);
+  return Number.isFinite(seconds) ? Math.round(seconds / 60) : undefined;
 }
 
 function priceLevelRank(value: string): number {

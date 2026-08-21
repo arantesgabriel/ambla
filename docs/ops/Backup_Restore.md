@@ -36,6 +36,7 @@ Cadence:
 
 - Volume backups and PITR: Railway-managed; confirm they cover a 15-minute recovery window.
 - Portable dump: daily, then `node tooling/ops/backup.mjs rotate`.
+- Portable dump schedule: `.github/workflows/backup.yml` runs daily at 03:17 UTC and uploads the encrypted artifact to the operator-provisioned external destination.
 - Restore drill: **quarterly**, plus **mandatory before first real production launch**, plus after material persistence changes.
 
 ## Human Railway / PITR checklist
@@ -57,6 +58,8 @@ DATABASE_URL=                 # source; runtime only
 RECOVERY_DATABASE_URL=        # sibling/recovery database only
 AMBLA_BACKUP_DIR=             # operator-authorized directory; no default
 AMBLA_BACKUP_ENCRYPTION_KEY=  # 32 bytes as 64 hex characters
+AMBLA_BACKUP_UPLOAD_URL=      # external durable object-ingest base URL
+AMBLA_BACKUP_UPLOAD_TOKEN=    # write-only token for that destination
 AMBLA_VERIFIED_BACKUP_ID=     # set only after a sibling restore succeeds
 ```
 
@@ -64,6 +67,7 @@ Commands:
 
 ```text
 node tooling/ops/backup.mjs dump
+node tooling/ops/backup.mjs dump-upload
 node tooling/ops/backup.mjs restore path/to/ambla-….dump.enc
 node tooling/ops/backup.mjs rotate
 node tooling/ops/backup.mjs checkpoint path/to/migration.sql

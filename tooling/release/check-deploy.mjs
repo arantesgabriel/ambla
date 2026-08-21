@@ -11,6 +11,14 @@ export async function loadRailwayCatalog() {
 export async function assertDeployDefinitions() {
   const catalog = await loadRailwayCatalog();
   const problems = [];
+  const compose = await readFile(path.join(root, "compose.yaml"), "utf8");
+
+  if (!compose.includes("postgres:18-alpine")) {
+    problems.push("Local compose must pin PostgreSQL 18.");
+  }
+  if (!compose.includes("ambla-postgres:/var/lib/postgresql\n")) {
+    problems.push("PostgreSQL 18 must mount its parent data directory /var/lib/postgresql.");
+  }
 
   if (catalog.region !== "us-east4") {
     problems.push("Railway region must stay US East / Virginia (us-east4).");
@@ -46,6 +54,13 @@ export async function assertDeployDefinitions() {
       if (/migrate/i.test(dockerfile) || /migrate/i.test(railway)) {
         problems.push(`${service.name} must not run Prisma migrations.`);
       }
+    }
+    if (
+      service.name === "web" &&
+      (!dockerfile.includes("ARG NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY") ||
+        !dockerfile.includes("ARG NEXT_PUBLIC_SENTRY_DSN"))
+    ) {
+      problems.push("Web image must accept Maps and Sentry public build arguments.");
     }
     if (!railway.includes(`healthcheckPath = "${service.healthcheckPath}"`)) {
       problems.push(`${service.name} healthcheckPath must match the catalog.`);

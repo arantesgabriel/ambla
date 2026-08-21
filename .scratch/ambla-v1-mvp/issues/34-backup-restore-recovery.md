@@ -42,8 +42,8 @@ RPO ≤15m, RTO ≤4h; daily14/weekly8/monthly6 retention; backup not verified u
 
 ## Acceptance criteria
 
-- [ ] Backup scripts/config validate without embedded secrets and portable artifact is documented.
-- [ ] Restore procedure targets sibling/recovery DB before cutover and runs integrity/core-flow smoke.
+- [x] Backup scripts/config validate without embedded secrets and portable artifact is documented.
+- [x] Restore procedure targets sibling/recovery DB before cutover and runs integrity/core-flow smoke.
 - [x] Runbook defines owners, timing, rollback/cutover and quarterly cadence.
 - [x] External real drill checkpoint is explicit and blocks production readiness until evidenced.
 

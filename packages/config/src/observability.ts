@@ -55,6 +55,11 @@ export interface Telemetry {
   readonly enabled: boolean;
   addBreadcrumb(breadcrumb: Sentry.Breadcrumb): void;
   captureException(error: unknown): void;
+  captureMessage(
+    message: string,
+    level?: "error" | "warning",
+    context?: Readonly<Record<string, string | undefined>>,
+  ): void;
   close(timeout?: number): Promise<boolean>;
   flush(timeout?: number): Promise<boolean>;
 }
@@ -64,6 +69,7 @@ export function initializeTelemetry(options: TelemetryOptions): Telemetry {
     return {
       addBreadcrumb() {},
       captureException() {},
+      captureMessage() {},
       async close() {
         return true;
       },
@@ -99,6 +105,14 @@ export function initializeTelemetry(options: TelemetryOptions): Telemetry {
     },
     captureException(error) {
       Sentry.captureException(error);
+    },
+    captureMessage(message, level = "warning", context = {}) {
+      Sentry.withScope((scope) => {
+        for (const [key, value] of Object.entries(context)) {
+          if (value) scope.setTag(key, value);
+        }
+        Sentry.captureMessage(message, level);
+      });
     },
     close(timeout) {
       return Sentry.close(timeout);

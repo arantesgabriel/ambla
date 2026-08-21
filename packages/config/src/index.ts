@@ -220,11 +220,17 @@ const providerEnvironment = {
   PROVIDER_BLOCK_PERCENT: percentThreshold.default(100),
 } as const;
 
+const emailEnvironment = {
+  MAGIC_LINK_EMAIL_FROM: optionalString,
+  RESEND_API_KEY: optionalString,
+} as const;
+
 const apiEnvironmentSchema = z
   .object({
     ...commonServerEnvironment,
     ...featureEnvironment,
     ...providerEnvironment,
+    ...emailEnvironment,
     DATABASE_URL: databaseUrl,
     HOST: z.string().min(1).default("0.0.0.0"),
     PORT: positiveInteger.max(65_535).default(3001),
@@ -259,6 +265,18 @@ const apiEnvironmentSchema = z
         message: "must be set in production",
         path: ["AUTH_SECRET"],
       });
+    }
+
+    if (environment.NODE_ENV === "production") {
+      for (const variable of ["MAGIC_LINK_EMAIL_FROM", "RESEND_API_KEY"] as const) {
+        if (!environment[variable]) {
+          context.addIssue({
+            code: "custom",
+            message: "must be set in production",
+            path: [variable],
+          });
+        }
+      }
     }
 
     const corsOrigins = environment.CORS_ORIGINS?.split(",")
@@ -362,6 +380,7 @@ export interface ApiConfig {
   readonly host: string;
   readonly logLevel: z.infer<typeof logLevel>;
   readonly logRetentionDays: number;
+  readonly magicLinkEmailFrom: string | undefined;
   readonly maxWebSocketsPerUser: number;
   readonly monthlyProviderBudgetUsd: string | undefined;
   readonly nodeEnv: "development" | "test" | "production";
@@ -372,6 +391,7 @@ export interface ApiConfig {
   readonly providerBlockPercent: number;
   readonly providerDegradePercent: number;
   readonly providerReviewPercent: number;
+  readonly resendApiKey: string | undefined;
   readonly port: number;
   readonly publicApiRateLimitPerMinute: number;
   readonly authenticatedApiRateLimitPerMinute: number;
@@ -405,6 +425,7 @@ export function parseApiConfig(environment: RuntimeEnvironment): ApiConfig {
     host: parsed.HOST,
     logLevel: parsed.LOG_LEVEL,
     logRetentionDays: parsed.LOG_RETENTION_DAYS,
+    magicLinkEmailFrom: parsed.MAGIC_LINK_EMAIL_FROM,
     maxWebSocketsPerUser: parsed.MAX_WEBSOCKETS_PER_USER,
     monthlyProviderBudgetUsd: parsed.MONTHLY_PROVIDER_BUDGET_USD,
     nodeEnv: parsed.NODE_ENV,
@@ -418,6 +439,7 @@ export function parseApiConfig(environment: RuntimeEnvironment): ApiConfig {
     providerBlockPercent: parsed.PROVIDER_BLOCK_PERCENT,
     providerDegradePercent: parsed.PROVIDER_DEGRADE_PERCENT,
     providerReviewPercent: parsed.PROVIDER_REVIEW_PERCENT,
+    resendApiKey: parsed.RESEND_API_KEY,
     port: parsed.PORT,
     publicApiRateLimitPerMinute: parsed.RATE_LIMIT_PUBLIC_PER_MINUTE,
     authenticatedApiRateLimitPerMinute: parsed.RATE_LIMIT_AUTHENTICATED_PER_MINUTE,

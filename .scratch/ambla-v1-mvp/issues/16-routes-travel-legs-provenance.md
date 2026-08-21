@@ -42,10 +42,10 @@ Traffic precision only when decision-relevant; provider budget/timeout; no exter
 
 ## Acceptance criteria
 
-- [ ] Route estimate connects relevant items with distance/duration and source metadata.
-- [ ] Routes failure preserves saved plan and removes live precision claims.
-- [ ] FX never replaces original amount and is timestamped/source-labeled.
-- [ ] TravelLeg state transitions follow Domain rules.
+- [x] Route estimate connects relevant items with distance/duration and source metadata.
+- [x] Routes failure preserves saved plan and removes live precision claims.
+- [x] FX never replaces original amount and is timestamped/source-labeled.
+- [x] TravelLeg state transitions follow Domain rules.
 
 ## Tests
 

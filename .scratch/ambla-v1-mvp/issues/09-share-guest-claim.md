@@ -1,6 +1,6 @@
 # 09 — Share a Trip with a guest and preserve identity through account claim
 
-**Status:** in_progress
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ High entropy, hashes at rest, Secure HttpOnly cookies, join rate limit, no raw-t
 
 ## Acceptance criteria
 
-- [ ] Guest joins by active link or code without account and returns as same participant.
-- [ ] Revoked/expired link and revoked session deny access safely.
-- [ ] Account claim keeps participant identity and contributions.
-- [ ] Viewer/participant cannot manage sharing; outsider tokens cannot cross Trips.
+- [x] Guest joins by active link or code without account and returns as same participant.
+- [x] Revoked/expired link and revoked session deny access safely.
+- [x] Account claim keeps participant identity and contributions.
+- [x] Viewer/participant cannot manage sharing; outsider tokens cannot cross Trips.
 
 ## Tests
 
@@ -73,3 +73,7 @@ Phase 1 evidence is tracked as SI-02 in `docs/qa/Remediation_Tracker.md`.
 
 2026-08-21 — SI-02 complete: production GuestSession cookies are Secure, HttpOnly and SameSite=Lax.
 Ticket remains in progress because the frontend account-claim journey is Phase 2 scope.
+
+2026-08-21 — Phase 2 complete. The browser records the pending Trip after guest join and, after
+Google or Magic Link authentication, atomically claims the existing participant and returns to the
+Trip. Playwright proves a single claim under React Strict Mode without creating a second traveler.

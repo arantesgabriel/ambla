@@ -1,0 +1,26 @@
+name: Encrypted database backup
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable-backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Create, encrypt, and upload portable dump
+        env:
+          AMBLA_BACKUP_DIR: ${{ runner.temp }}/ambla-backups
+          AMBLA_BACKUP_ENCRYPTION_KEY: ${{ secrets.AMBLA_BACKUP_ENCRYPTION_KEY }}
+          AMBLA_BACKUP_UPLOAD_TOKEN: ${{ secrets.AMBLA_BACKUP_UPLOAD_TOKEN }}
+          AMBLA_BACKUP_UPLOAD_URL: ${{ secrets.AMBLA_BACKUP_UPLOAD_URL }}
+          DATABASE_URL: ${{ secrets.AMBLA_BACKUP_DATABASE_URL }}
+        run: node tooling/ops/backup.mjs dump-upload

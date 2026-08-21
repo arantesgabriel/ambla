@@ -6,6 +6,11 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { apiUrl, readJson, requestJson } from "../../../lib/api";
 import {
+  clearPendingGuestClaim,
+  readPendingGuestClaim,
+  rememberPendingGuestClaim,
+} from "../../../lib/guest-claim";
+import {
   clearTripDraft,
   parseTripDraft,
   readTripDraft,
@@ -26,11 +31,10 @@ interface CurrentUser {
 
 export default function NewTripPage() {
   const router = useRouter();
-  const restored = useMemo(() => readTripDraft(), []);
-  const [name, setName] = useState(restored?.name ?? "");
-  const [destination, setDestination] = useState(restored?.destination ?? "");
-  const [startDate, setStartDate] = useState(restored?.startDate ?? "");
-  const [endDate, setEndDate] = useState(restored?.endDate ?? "");
+  const [name, setName] = useState("");
+  const [destination, setDestination] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [email, setEmail] = useState("");
   const [magicLinkStatus, setMagicLinkStatus] = useState<string | undefined>();
@@ -62,6 +66,17 @@ export default function NewTripPage() {
   }, [destination, endDate, name, startDate]);
 
   useEffect(() => {
+    const restored = readTripDraft();
+    if (!restored) {
+      return;
+    }
+    setName(restored.name);
+    setDestination(restored.destination ?? "");
+    setStartDate(restored.startDate ?? "");
+    setEndDate(restored.endDate ?? "");
+  }, []);
+
+  useEffect(() => {
     if (draft) {
       writeTripDraft(draft);
       setError(undefined);
@@ -73,13 +88,29 @@ export default function NewTripPage() {
       .then(setMethods)
       .catch(() => undefined);
     void readJson<CurrentUser>("/v1/me")
-      .then((user) => {
+      .then(async (user) => {
         if (user.id) {
           setCurrentUser(user);
+          const pendingTripId = readPendingGuestClaim();
+          if (pendingTripId) {
+            clearPendingGuestClaim();
+            const claim = await requestJson<{ status?: string }>(
+              `/v1/trips/${pendingTripId}/claim`,
+              { method: "POST" },
+            );
+            if (
+              claim.ok &&
+              (claim.data.status === "claimed" || claim.data.status === "no-guest-session")
+            ) {
+              router.replace(`/trips/${pendingTripId}`);
+            } else {
+              rememberPendingGuestClaim(pendingTripId);
+            }
+          }
         }
       })
       .catch(() => undefined);
-  }, []);
+  }, [router]);
 
   function persistDraft() {
     try {

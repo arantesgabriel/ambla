@@ -16,6 +16,11 @@ import {
   startAmblaJobBoss,
   type DatabaseTracer,
 } from "@ambla/database";
+import {
+  APPROVED_OPENROUTER_PROVIDERS,
+  createOpenRouterAmblaAdapter,
+  fetchProviderJson,
+} from "@ambla/integrations";
 
 import { startWorkerHealthServer } from "./health.js";
 
@@ -48,7 +53,30 @@ async function start(): Promise<void> {
       enableFuelPriceEnrichment: config.enableFuelPriceEnrichment,
       enableSmartStopEnrichment: config.enableSmartStopEnrichment,
       enableWeatherEnrichment: config.enableWeatherEnrichment,
+      onAmblaUsage: (usage) => {
+        logger.info(
+          {
+            capability: usage.capability,
+            latencyMs: usage.latencyMs,
+            model: usage.model,
+            provider: usage.provider,
+            structuredOutputValid: usage.structuredOutputValid,
+          },
+          "ambla.ai.usage",
+        );
+      },
       workspace: createPrismaTripWorkspace(database.client),
+      ...(config.openRouterApiKey
+        ? {
+            ambla: createOpenRouterAmblaAdapter({
+              apiKey: config.openRouterApiKey,
+              approvedProviders: config.openRouterApprovedProviders.filter((provider) =>
+                (APPROVED_OPENROUTER_PROVIDERS as readonly string[]).includes(provider),
+              ),
+              fetchJson: fetchProviderJson,
+            }),
+          }
+        : {}),
     });
     const boss = await startAmblaJobBoss(config.databaseUrl);
     const privacy = createPrismaPrivacyCommands(database.client);
@@ -103,6 +131,14 @@ async function start(): Promise<void> {
                   : "success",
           });
           jobLogger.info({ metric, status: processed.status }, "ambla.metric");
+          if (processed.status === "FAILED") {
+            telemetry.captureMessage("critical-job-failure-burst", "warning", {
+              jobId,
+              operationId: processed.correlationId,
+              runbook: "docs/ops/SLO_Alerts_Runbook.md#critical-job-failure-burst",
+              tripId: processed.tripId,
+            });
+          }
         } catch (error) {
           span.recordException(error instanceof Error ? error : new Error("job-failed"));
           telemetry.captureException(error);

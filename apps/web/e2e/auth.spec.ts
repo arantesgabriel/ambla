@@ -2,6 +2,17 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("draft value appears before account, then Magic Link stays generic", async ({ page }) => {
+  const hydrationErrors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error" && /hydration|server rendered html/i.test(message.text())) {
+      hydrationErrors.push(message.text());
+    }
+  });
+  page.on("pageerror", (error) => {
+    if (/hydration|server rendered html/i.test(error.message)) {
+      hydrationErrors.push(error.message);
+    }
+  });
   await page.route("**/v1/auth/methods", async (route) => {
     await route.fulfill({
       body: JSON.stringify({ google: true, magicLink: true, password: false }),
@@ -36,6 +47,7 @@ test("draft value appears before account, then Magic Link stays generic", async 
 
   await page.reload();
   await expect(page.getByLabel("Trip name")).toHaveValue("Lisbon together");
+  expect(hydrationErrors).toEqual([]);
 
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])

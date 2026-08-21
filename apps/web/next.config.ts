@@ -1,5 +1,12 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { parseWebConfig } from "@ambla/config";
 import type { NextConfig } from "next";
+
+const rootEnv = resolve(import.meta.dirname, "../../.env");
+if (existsSync(rootEnv)) {
+  process.loadEnvFile(rootEnv);
+}
 
 // Next loads this module for both development startup and production builds.
 // Fail here before rendering a client with an unusable API boundary.

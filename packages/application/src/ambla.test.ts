@@ -306,9 +306,16 @@ describe("Ambla build, review and proposal apply", () => {
 
 describe("Ambla jobs and evals", () => {
   it("treats duplicate job delivery as one result and records a recoverable failure", async () => {
+    const usage: unknown[] = [];
     const trips = createTripCommands({
+      ambla: createFixtureAmblaAdapter({
+        kind: "INSIGHT",
+        reasons: [{ category: "LOGISTICS", summary: "Keep the transfer buffer." }],
+        summary: "The itinerary has one tight transfer.",
+      }),
       clock: { now: () => new Date("2026-08-20T12:00:00.000Z") },
       enableAmblaComplex: true,
+      onAmblaUsage: (event) => usage.push(event),
       workspace: new MemoryTripWorkspace(),
     });
     const trip = await trips.createPrivateTrip({
@@ -326,6 +333,8 @@ describe("Ambla jobs and evals", () => {
     const first = await trips.processAmblaJob(queued.id);
     const second = await trips.processAmblaJob(queued.id);
     expect(first.status).toBe("SUCCEEDED");
+    expect(first.resultJson).toContain("tight transfer");
+    expect(usage).toHaveLength(1);
     expect(second.resultJson).toBe(first.resultJson);
     const disabled = createTripCommands({
       clock: { now: () => new Date("2026-08-20T12:00:00.000Z") },

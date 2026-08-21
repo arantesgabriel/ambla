@@ -44,8 +44,8 @@ User-facing failures map to recoverable states without leaking internals.
 
 - [x] Local/staging definitions build all services and enforce migration ownership/order.
 - [x] Request → job → provider correlation is testable without sensitive payloads.
-- [ ] SLO/alert/runbook definitions cover core error, budget, backup failure, worker backlog.
-- [ ] Post-deploy smoke covers health, auth/session, Trip read/write, worker and degradation.
+- [x] SLO/alert/runbook definitions cover core error, budget, backup failure, worker backlog.
+- [x] Post-deploy smoke covers health, auth/session, Trip read/write, worker and degradation.
 
 ## Tests
 

@@ -21,6 +21,7 @@ export interface RouteEstimate {
   readonly distanceMeters: number;
   readonly durationSeconds: number;
   readonly live: boolean;
+  readonly routeGeometryReference?: string;
   readonly source: SourceReference;
 }
 

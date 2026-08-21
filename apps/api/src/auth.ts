@@ -1,4 +1,9 @@
-import { MAGIC_LINK_TTL_MS, SESSION_IDLE_MS, isSessionWithinLifetime } from "@ambla/domain";
+import {
+  MAGIC_LINK_TTL_MS,
+  SESSION_IDLE_MS,
+  isSessionWithinLifetime,
+  type AuthProvider,
+} from "@ambla/domain";
 import {
   MAGIC_LINK_ACCEPTED_MESSAGE,
   MAGIC_LINK_EMAIL_LIMIT,
@@ -19,6 +24,8 @@ import { makeSignature } from "better-auth/crypto";
 import { fromNodeHeaders } from "better-auth/node";
 import { magicLink } from "better-auth/plugins";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+
+import type { MagicLinkDelivery } from "./auth-email.js";
 
 export interface DevelopmentMailboxMessage {
   readonly sentAt: string;
@@ -55,6 +62,7 @@ export interface CreateAuthRuntimeOptions {
   readonly googleClientId?: string;
   readonly googleClientSecret?: string;
   readonly mailbox?: DevelopmentMailbox;
+  readonly magicLinkDelivery?: MagicLinkDelivery;
   readonly nodeEnv: "development" | "test" | "production";
   readonly users: UserRepository;
   readonly webAppUrl?: string;
@@ -70,8 +78,7 @@ function betterAuthPrisma(client: PrismaClient) {
 }
 function createBetterAuth(
   options: CreateAuthRuntimeOptions,
-  establishRegisteredUser: ReturnType<typeof createEstablishRegisteredUser>,
-  mailbox: DevelopmentMailbox | undefined,
+  magicLinkDelivery: MagicLinkDelivery | undefined,
 ) {
   const googleEnabled = Boolean(options.googleClientId && options.googleClientSecret);
   return betterAuth({
@@ -91,26 +98,12 @@ function createBetterAuth(
       provider: "postgresql",
       transaction: false,
     }),
-    databaseHooks: {
-      user: {
-        create: {
-          async after(user) {
-            await establishRegisteredUser({
-              authUserId: user.id,
-              displayName: user.name,
-              email: user.email,
-              provider: "magic-link",
-            });
-          },
-        },
-      },
-    },
     emailAndPassword: { enabled: false },
     plugins: [
       magicLink({
         expiresIn: MAGIC_LINK_TTL_MS / 1000,
         async sendMagicLink({ email, url }) {
-          mailbox?.deliver({ to: normalizeEmail(email), url });
+          await magicLinkDelivery?.deliver({ to: normalizeEmail(email), url });
         },
         storeToken: "hashed",
       }),
@@ -140,10 +133,12 @@ export interface AuthRuntime {
   readonly googleEnabled: boolean;
   readonly mailbox?: DevelopmentMailbox;
   readonly secureCookies: boolean;
-  currentUser(
-    request: FastifyRequest,
-  ): Promise<
-    | { ok: true; user: Awaited<ReturnType<ReturnType<typeof createEstablishRegisteredUser>>> }
+  currentUser(request: FastifyRequest): Promise<
+    | {
+        ok: true;
+        provider: AuthProvider;
+        user: Awaited<ReturnType<ReturnType<typeof createEstablishRegisteredUser>>>;
+      }
     | { ok: false }
   >;
   requestMagicLink(input: { callbackURL?: string; email: string; ip: string }): Promise<{
@@ -164,7 +159,7 @@ export function createAuthRuntime(options: CreateAuthRuntimeOptions): AuthRuntim
   });
   const mailbox = options.mailbox;
   const defaultCallback = `${options.webAppUrl ?? "http://localhost:3000"}/trips/new`;
-  const auth = createBetterAuth(options, establishRegisteredUser, mailbox);
+  const auth = createBetterAuth(options, options.magicLinkDelivery ?? mailbox);
   const googleEnabled = Boolean(options.googleClientId && options.googleClientSecret);
 
   return {
@@ -188,16 +183,22 @@ export function createAuthRuntime(options: CreateAuthRuntimeOptions): AuthRuntim
       ) {
         return { ok: false };
       }
+      const provider: AuthProvider = (await options.database.authAccount.findFirst({
+        select: { providerId: true },
+        where: { providerId: "google", userId: session.user.id },
+      }))
+        ? "google"
+        : "magic-link";
       const user = await establishRegisteredUser({
         authUserId: session.user.id,
         displayName: session.user.name,
         email: session.user.email,
-        provider: "magic-link",
+        provider,
       });
       if (user.purgedAt) {
         return { ok: false };
       }
-      return { ok: true, user };
+      return { ok: true, provider, user };
     },
     async requestMagicLink({ callbackURL, email, ip }) {
       const emailDecision = emailLimiter.take(normalizeEmail(email));
@@ -297,6 +298,7 @@ export function registerAuthRoutes(api: FastifyInstance, runtime: AuthRuntime): 
       );
     }
     return {
+      authProvider: current.provider,
       createdAt: current.user.createdAt.toISOString(),
       displayName: current.user.displayName,
       id: current.user.id,

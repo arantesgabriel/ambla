@@ -1,6 +1,6 @@
 # 15 — Plan spatially with synchronized Map and Timeline
 
-**Status:** reopened
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ Maps lazy loaded, entry/auth bundle budgets, keyboard/non-map access, provider f
 
 ## Acceptance criteria
 
-- [ ] Timeline selection focuses matching marker and marker selection opens matching item context.
-- [ ] Map code is absent from routes that do not need it.
-- [ ] Maps failure leaves all critical itinerary information/actions in Timeline.
-- [ ] Required responsive widths pass without nested-scroll trap.
+- [x] Timeline selection focuses matching marker and marker selection opens matching item context.
+- [x] Map code is absent from routes that do not need it.
+- [x] Maps failure leaves all critical itinerary information/actions in Timeline.
+- [x] Required responsive widths pass without nested-scroll trap.
 
 ## Tests
 

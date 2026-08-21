@@ -17,7 +17,7 @@ import {
   type RuntimeSpan,
   type RuntimeTracer,
 } from "@ambla/config/observability";
-import { problemDetails } from "@ambla/contracts";
+import { openApiDocument, problemDetails } from "@ambla/contracts";
 import cors from "@fastify/cors";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from "fastify";
 
@@ -59,6 +59,11 @@ export interface BuildApiOptions {
   readonly enableRealtime?: boolean;
   readonly logger?: false | FastifyBaseLogger;
   readonly maxWebSocketsPerUser?: number;
+  readonly onOperationalAlert?: (alert: {
+    id: "core-5xx" | "db-unavailable";
+    operationId: string;
+    requestId: string;
+  }) => void;
   readonly privacy?: PrivacyCommands;
   readonly publicRateLimiter?: RateLimiter;
   readonly readiness: ReadinessProbe;
@@ -223,12 +228,20 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
     });
     state.span.end();
     state.ended = true;
+    if (reply.statusCode >= 500) {
+      options.onOperationalAlert?.({
+        id: requestPathname(request.url) === "/health/ready" ? "db-unavailable" : "core-5xx",
+        operationId: state.operationId,
+        requestId: request.id,
+      });
+    }
     return payload;
   });
 
   api.get("/", async () => ({ service: "ambla-api", status: "ok" }));
 
   api.get("/health/live", async () => ({ service: "ambla-api", status: "ok" }));
+  api.get("/openapi.json", async () => openApiDocument);
 
   api.get("/health/ready", async (request, reply) => {
     try {

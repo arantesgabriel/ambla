@@ -6,7 +6,9 @@ import { createGoogleRoutesAdapter } from "./routes.js";
 describe("Google Routes adapter", () => {
   it("stores a planning estimate with source metadata and no traffic claim", async () => {
     const fetchJson = vi.fn().mockResolvedValue({
-      routes: [{ distanceMeters: 4200, duration: "720s" }],
+      routes: [
+        { distanceMeters: 4200, duration: "720s", polyline: { encodedPolyline: "route-abc" } },
+      ],
     });
     const adapter = createGoogleRoutesAdapter({
       apiKey: "test-routes-key-not-for-production",
@@ -23,7 +25,8 @@ describe("Google Routes adapter", () => {
       expect.objectContaining({
         body: expect.objectContaining({ routingPreference: "TRAFFIC_UNAWARE" }),
         headers: expect.objectContaining({
-          "X-Goog-FieldMask": "routes.duration,routes.distanceMeters",
+          "X-Goog-FieldMask":
+            "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline",
         }),
       }),
     );
@@ -32,6 +35,7 @@ describe("Google Routes adapter", () => {
       distanceMeters: 4200,
       durationSeconds: 720,
       live: true,
+      routeGeometryReference: "route-abc",
       source: { provider: "GOOGLE_ROUTES" },
     });
   });

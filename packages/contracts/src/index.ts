@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+export * from "./client.js";
+export * from "./generated-api.js";
+
 export const problemDetailsSchema = z.object({
   detail: z.string(),
   status: z.number().int(),
@@ -678,7 +681,7 @@ export const smartStopCandidateSchema = z.object({
 });
 
 export const acceptSmartStopRequestSchema = z.object({
-  candidate: smartStopCandidateSchema,
+  candidateId: z.string().min(1),
 });
 
 export const askAmblaRequestSchema = z.object({

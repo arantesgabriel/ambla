@@ -1,6 +1,6 @@
 # 13 — Refresh collaborators from committed realtime Trip invalidations
 
-**Status:** reopened
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ Five sockets/user default, correlation, no sensitive payloads, degraded polling/
 
 ## Acceptance criteria
 
-- [ ] Notification occurs only after commit and carries no domain snapshot.
-- [ ] Authorized client refetches current state; unauthorized subscriber is denied.
-- [ ] Reconnect detects missed revision and recovers via REST.
-- [ ] Realtime disabled/unavailable leaves collaboration functional via refresh.
+- [x] Notification occurs only after commit and carries no domain snapshot.
+- [x] Authorized client refetches current state; unauthorized subscriber is denied.
+- [x] Reconnect detects missed revision and recovers via REST.
+- [x] Realtime disabled/unavailable leaves collaboration functional via refresh.
 
 ## Tests
 
@@ -66,3 +66,7 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 ## Comments
 
 2026-08-20 — `pg_notify('ambla_trip_changes')` after commit; `/v1/realtime` sends `{type, tripId, revision}` only. Client `useTripLive` refetches. `ENABLE_REALTIME=false` leaves REST usable. Default 5 sockets per actor.
+
+2026-08-21 — Phase 3 adds reconnect and REST recovery. A close triggers an immediate refetch,
+15-second polling while degraded and revision-aware resubscription; opening a socket stops polling.
+Unit tests use the public connection seam and prove invalidations never carry or replace REST truth.

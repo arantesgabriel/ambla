@@ -161,10 +161,15 @@ describe("safe structured observability", () => {
         "Magic Link token=MESSAGE-SECRET at https://ambla.example/callback?token=EXCEPTION-URL-SECRET",
       ),
     );
+    telemetry.captureMessage("core-5xx", "error", {
+      requestId: "request-123",
+      runbook: "docs/ops/SLO_Alerts_Runbook.md#core-5xx",
+    });
     await telemetry.flush();
 
     const transported = JSON.stringify(envelopes);
-    expect(envelopes).toHaveLength(1);
+    expect(envelopes).toHaveLength(2);
+    expect(transported).toContain("core-5xx");
     for (const secret of [
       "BREADCRUMB-SECRET",
       "BREADCRUMB-URL-SECRET",

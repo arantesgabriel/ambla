@@ -139,10 +139,12 @@ describe("passwordless account boundary", () => {
 
     expect(magicMe.statusCode).toBe(200);
     expect(magicMe.json()).toMatchObject({
+      authProvider: "magic-link",
       displayName: expect.any(String),
       id: expect.any(String),
     });
     expect(googleMe.statusCode).toBe(200);
+    expect(googleMe.json().authProvider).toBe("google");
     expect(googleMe.json().id).not.toBe(magicMe.json().id);
     expect(await database.client.user.count()).toBe(2);
   });

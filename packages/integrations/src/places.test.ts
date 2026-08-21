@@ -7,6 +7,7 @@ import {
   PLACES_SEARCH_FIELD_MASK,
   createFixturePlacesAdapter,
   createGooglePlacesAdapter,
+  PLACES_ALONG_ROUTE_FIELD_MASK,
 } from "./places.js";
 
 describe("Google Places adapter", () => {
@@ -63,5 +64,47 @@ describe("Google Places adapter", () => {
       },
     ]);
     expect(await fixture.searchText("alf")).toHaveLength(1);
+  });
+
+  it("searches with the Routes polyline and derives ahead/detour timing from routing summaries", async () => {
+    const fetchJson = vi.fn().mockResolvedValue({
+      places: [
+        {
+          displayName: { text: "Coffee ahead" },
+          id: "coffee-1",
+          location: { latitude: 38.8, longitude: -9.2 },
+          primaryType: "cafe",
+        },
+      ],
+      routingSummaries: [{ legs: [{ duration: "1800s" }, { duration: "2400s" }] }],
+    });
+    const adapter = createGooglePlacesAdapter({
+      apiKey: "test-places-key-not-for-production",
+      fetchJson,
+    });
+
+    const results = await adapter.searchAlongRoute?.({
+      categories: ["COFFEE"],
+      destination: { latitude: 39, longitude: -9.3 },
+      encodedPolyline: "encoded-route",
+      origin: { latitude: 38.7, longitude: -9.1 },
+      routeDurationMinutes: 60,
+    });
+
+    expect(fetchJson).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({
+          searchAlongRouteParameters: { polyline: { encodedPolyline: "encoded-route" } },
+          textQuery: "coffee",
+        }),
+        headers: expect.objectContaining({ "X-Goog-FieldMask": PLACES_ALONG_ROUTE_FIELD_MASK }),
+      }),
+    );
+    expect(results?.[0]).toMatchObject({
+      detourMinutes: 10,
+      externalId: "coffee-1",
+      minutesAhead: 30,
+      name: "Coffee ahead",
+    });
   });
 });

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 
 import { requestJson } from "../../lib/api";
+import { rememberPendingGuestClaim } from "../../lib/guest-claim";
 import styles from "../page.module.css";
 
 export default function JoinRoute() {
@@ -41,6 +42,7 @@ function JoinPage() {
       );
       return;
     }
+    rememberPendingGuestClaim(result.data.tripId);
     router.replace(`/trips/${result.data.tripId}`);
   }
 

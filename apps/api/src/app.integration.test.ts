@@ -22,6 +22,22 @@ function buildWithProbe(readiness: ReadinessProbe) {
 }
 
 describe("API health boundary", () => {
+  it("serves the generated OpenAPI 3.1 contract from the live API", async () => {
+    const api = buildWithProbe({ check: vi.fn(async () => undefined) });
+
+    const response = await api.inject({ method: "GET", url: "/openapi.json" });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      openapi: "3.1.0",
+      paths: {
+        "/v1/trips": { get: expect.any(Object), post: expect.any(Object) },
+        "/v1/trips/{tripId}/items/{itemId}": { patch: expect.any(Object) },
+      },
+    });
+    expect(Object.keys(response.json().paths)).toHaveLength(71);
+  });
+
   it("reports liveness without touching the database", async () => {
     const readiness = { check: vi.fn(async () => undefined) };
     const api = buildWithProbe(readiness);
@@ -46,16 +62,26 @@ describe("API health boundary", () => {
   });
 
   it("returns 503 when PostgreSQL is unavailable and ignores degradable providers", async () => {
-    const api = buildWithProbe({
-      check: vi.fn(async () => {
-        throw new Error("database is unavailable");
-      }),
+    const alerts: unknown[] = [];
+    const api = buildApi({
+      corsOrigins: ["https://allowed.example"],
+      logger: false,
+      onOperationalAlert: (alert) => alerts.push(alert),
+      readiness: {
+        check: vi.fn(async () => {
+          throw new Error("database is unavailable");
+        }),
+      },
     });
+    openApis.push(api);
 
     const response = await api.inject({ method: "GET", url: "/health/ready" });
 
     expect(response.statusCode).toBe(503);
     expect(response.json()).toEqual({ checks: { database: "failed" }, status: "unavailable" });
+    expect(alerts).toEqual([
+      expect.objectContaining({ id: "db-unavailable", requestId: expect.any(String) }),
+    ]);
   });
 
   it("bounds a stalled database probe and returns 503", async () => {

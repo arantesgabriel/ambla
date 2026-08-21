@@ -19,16 +19,19 @@
     "dev:workspace": "turbo run dev --parallel",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "generate:openapi": "node tooling/openapi/generate.mjs",
+    "check:openapi": "node tooling/openapi/generate.mjs --check",
     "postinstall": "pnpm --filter @ambla/database db:generate",
     "db:migrate:deploy": "pnpm --filter @ambla/api db:migrate:deploy",
     "lint": "eslint eslint.config.mjs tooling && turbo run lint",
     "scan": "pnpm scan:secrets && pnpm scan:dependencies",
     "scan:dependencies": "pnpm audit --audit-level high",
     "scan:secrets": "node tooling/security/scan-secrets.mjs",
-    "test": "vitest run tooling/smoke && node --test tooling/performance/check-bundle-budgets.test.mjs && node --test tooling/release/check-deploy.test.mjs tooling/release/post-deploy-smoke.test.mjs tooling/release/check-closed-alpha.test.mjs tooling/ops/backup.test.mjs tooling/ops/check-backup.test.mjs && turbo run test",
+    "test": "vitest run tooling/smoke && node --test tooling/performance/check-bundle-budgets.test.mjs && node --test tooling/release/check-deploy.test.mjs tooling/release/post-deploy-smoke.test.mjs tooling/release/check-closed-alpha.test.mjs tooling/release/check-fullstack-results.test.mjs tooling/ops/backup.test.mjs tooling/ops/check-backup.test.mjs && turbo run test",
     "test:integration": "turbo run test:integration",
+    "test:fullstack": "pnpm --filter @ambla/web test:fullstack",
     "typecheck": "tsc -p tsconfig.tooling.json --noEmit && tsc -p tsconfig.tests.json && turbo run typecheck",
-    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:integration && pnpm build && pnpm check:architecture && pnpm check:bundles && pnpm check:deploy && pnpm check:backup && pnpm check:closed-alpha && pnpm scan:secrets"
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:integration && pnpm build && pnpm check:architecture && pnpm check:openapi && pnpm check:bundles && pnpm check:deploy && pnpm check:backup && pnpm check:closed-alpha && pnpm scan:secrets"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",

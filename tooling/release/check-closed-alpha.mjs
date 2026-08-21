@@ -1,6 +1,7 @@
 import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { readFullStackReport } from "./check-fullstack-results.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -61,6 +62,11 @@ export async function assertClosedAlphaAudit() {
   const audit = await readFile(path.join(root, "docs/qa/Closed_Alpha_Release_Audit.md"), "utf8");
   const dogfood = await readFile(path.join(root, "docs/qa/Dogfood.md"), "utf8");
   const remediation = await readFile(path.join(root, "docs/qa/Remediation_Tracker.md"), "utf8");
+  const fullStack = await readFullStackReport().catch(() => ({
+    passed: [],
+    problems: ["Executed full-stack result artifact is missing or invalid."],
+  }));
+  problems.push(...fullStack.problems);
 
   const openRemediationRows = remediation
     .split("\n")
@@ -125,9 +131,7 @@ export async function assertClosedAlphaAudit() {
     readiness: {
       blockingP1: openRemediationRows.length > 0,
       deviceDogfoodCompleted: false,
-      eightSeamsPresent: RELEASE_SEAMS.every(
-        (seam) => evidence.includes(seam.e2e) || evidence.includes(seam.id),
-      ),
+      eightSeamsPresent: fullStack.passed.length === RELEASE_SEAMS.length,
       evalSuitePresent: evalCount >= 9,
       externalProvisioningComplete: false,
       implementationComplete: problems.length === 0,

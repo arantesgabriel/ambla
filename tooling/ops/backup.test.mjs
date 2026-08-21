@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 
 import {
@@ -10,6 +13,7 @@ import {
   refuseEmbeddedSecrets,
   restorePlan,
   rotateArtifacts,
+  uploadEncryptedDump,
 } from "./backup.mjs";
 
 const KEY = parseEncryptionKey("ab".repeat(32));
@@ -63,4 +67,28 @@ test("retention rotation keeps daily 14, weekly 8, and monthly 6 slots", () => {
     now,
   );
   assert.deepEqual([...kept].sort(), ["june", "today"]);
+});
+
+test("encrypted dump uploads to the external write-only destination", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "ambla-backup-upload-"));
+  const artifactPath = path.join(directory, "ambla-test.dump.enc");
+  await writeFile(artifactPath, Buffer.from("encrypted-artifact"));
+  let request;
+  try {
+    const result = await uploadEncryptedDump({
+      artifactPath,
+      fetch: async (url, init) => {
+        request = { init, url: String(url) };
+        return { ok: true, status: 201 };
+      },
+      uploadToken: "operator-test-token",
+      uploadUrl: "https://backups.example.test/ambla",
+    });
+    assert.equal(result.uploaded, true);
+    assert.equal(request.url, "https://backups.example.test/ambla/ambla-test.dump.enc");
+    assert.equal(request.init.method, "PUT");
+    assert.equal(request.init.headers.authorization, "Bearer operator-test-token");
+  } finally {
+    await rm(directory, { force: true, recursive: true });
+  }
 });

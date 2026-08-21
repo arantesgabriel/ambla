@@ -11,6 +11,7 @@
     "test": "vitest run --exclude 'e2e/**' --passWithNoTests",
     "test:browser": "playwright test",
     "test:integration": "vitest run --exclude 'e2e/**' --passWithNoTests && playwright test",
+    "test:fullstack": "playwright test --config playwright.fullstack.config.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 test("guest can join, set Must see, and later keep the same traveler identity", async ({
   page,
 }) => {
+  let claimRequests = 0;
   await page.route("**/v1/join", async (route) => {
     await route.fulfill({
       body: JSON.stringify({ participantId: "guest-1", tripId: "trip-1" }),
@@ -78,11 +79,22 @@ test("guest can join, set Must see, and later keep the same traveler identity", 
       contentType: "application/json",
     });
   });
+  await page.route("**/v1/trips/trip-1/claim", async (route) => {
+    claimRequests += 1;
+    await route.fulfill({
+      body: JSON.stringify({ participantId: "guest-1", status: "claimed" }),
+      contentType: "application/json",
+    });
+  });
 
   await page.setViewportSize({ height: 844, width: 390 });
   await page.goto("/join?code=LISBON12");
   await page.getByLabel("Nickname").fill("Mia");
   await page.getByRole("button", { name: "Join trip" }).click();
+  await expect(page).toHaveURL(/\/trips\/trip-1/);
+
+  await page.goto("/trips/new");
+  await expect.poll(() => claimRequests).toBe(1);
   await expect(page).toHaveURL(/\/trips\/trip-1/);
 
   await page.goto("/trips/trip-1/travelers");

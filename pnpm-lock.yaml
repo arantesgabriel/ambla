@@ -156,6 +156,9 @@ importers:
       '@ambla/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@ambla/integrations':
+        specifier: workspace:*
+        version: link:../../packages/integrations
     devDependencies:
       tsx:
         specifier: ^4.20.6

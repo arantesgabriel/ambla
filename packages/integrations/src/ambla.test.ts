@@ -45,7 +45,7 @@ describe("OpenRouter Ambla adapter", () => {
         },
       ],
       model: DEFAULT_AMBLA_MODEL,
-      provider: "DeepSeek",
+      provider: "Novita",
       usage: { completion_tokens: 18, prompt_tokens: 90 },
     });
     const adapter = createOpenRouterAmblaAdapter({
@@ -67,9 +67,10 @@ describe("OpenRouter Ambla adapter", () => {
         body: expect.objectContaining({
           model: DEFAULT_AMBLA_MODEL,
           provider: {
-            allow_fallbacks: false,
+            allow_fallbacks: true,
             data_collection: "deny",
-            order: [...APPROVED_OPENROUTER_PROVIDERS],
+            only: [...APPROVED_OPENROUTER_PROVIDERS],
+            require_parameters: true,
             zdr: true,
           },
         }),
@@ -81,7 +82,7 @@ describe("OpenRouter Ambla adapter", () => {
       latencyMs: 0,
       model: DEFAULT_AMBLA_MODEL,
       outputTokens: 18,
-      provider: "DeepSeek",
+      provider: "Novita",
     });
     expect(JSON.stringify(result.telemetry)).not.toMatch(/ABC123|secret traveler prompt/);
     expect(result.output).toMatchObject({ kind: "ANSWER" });

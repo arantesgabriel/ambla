@@ -16,6 +16,7 @@ interface GoogleRoutesResponse {
   readonly routes?: Array<{
     readonly distanceMeters?: number;
     readonly duration?: string;
+    readonly polyline?: { readonly encodedPolyline?: string };
   }>;
 }
 
@@ -42,7 +43,8 @@ export function createGoogleRoutesAdapter(options: {
         capability: "Routes",
         headers: {
           "X-Goog-Api-Key": options.apiKey,
-          "X-Goog-FieldMask": "routes.duration,routes.distanceMeters",
+          "X-Goog-FieldMask":
+            "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline",
         },
         idempotent: true,
         url: "https://routes.googleapis.com/directions/v2:computeRoutes",
@@ -56,6 +58,9 @@ export function createGoogleRoutesAdapter(options: {
         distanceMeters: route.distanceMeters,
         durationSeconds: Number.parseInt(route.duration, 10),
         live: true,
+        ...(route.polyline?.encodedPolyline
+          ? { routeGeometryReference: route.polyline.encodedPolyline }
+          : {}),
         source: {
           isOfficial: true,
           observedAt: clock.now(),

@@ -55,6 +55,29 @@ describe("runtime configuration", () => {
     ).toThrow(/CORS_ORIGINS/);
   });
 
+  it("requires a transactional Magic Link sender in production", () => {
+    const production = {
+      AUTH_SECRET: "production-auth-secret-not-a-real-credential",
+      CORS_ORIGINS: "https://app.ambla.example",
+      DATABASE_URL: databaseUrl,
+      NODE_ENV: "production",
+    } as const;
+
+    expect(() => parseApiConfig(production)).toThrow(/MAGIC_LINK_EMAIL_FROM|RESEND_API_KEY/);
+    expect(
+      parseApiConfig({
+        ...production,
+        MAGIC_LINK_EMAIL_FROM: "Ambla <sign-in@auth.ambla.example>",
+        RESEND_API_KEY: "re_test_only_not_a_real_key",
+      }),
+    ).toEqual(
+      expect.objectContaining({
+        magicLinkEmailFrom: "Ambla <sign-in@auth.ambla.example>",
+        resendApiKey: "re_test_only_not_a_real_key",
+      }),
+    );
+  });
+
   it("parses worker limits and feature gates as typed values", () => {
     expect(
       parseWorkerConfig({
@@ -89,12 +112,12 @@ describe("runtime configuration", () => {
       AMBLA_DEPLOYMENT_ENVIRONMENT: "staging",
       DATABASE_URL: databaseUrl,
       MONTHLY_PROVIDER_BUDGET_USD: "250.00",
-      OPENROUTER_APPROVED_PROVIDERS: "DeepSeek",
+      OPENROUTER_APPROVED_PROVIDERS: "novita,deepinfra",
       PROVIDER_DEGRADE_PERCENT: "95",
     });
     expect(config.deploymentEnvironment).toBe("staging");
     expect(config.monthlyProviderBudgetUsd).toBe("250.00");
-    expect(config.openRouterApprovedProviders).toEqual(["DeepSeek"]);
+    expect(config.openRouterApprovedProviders).toEqual(["novita", "deepinfra"]);
     expect(config.providerAlertPercent).toBe(70);
     expect(config.providerDegradePercent).toBe(95);
     expect(config.providerBlockPercent).toBe(100);

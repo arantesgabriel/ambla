@@ -2,7 +2,7 @@
 
 import { Button, ChangeDiff, JourneyShell, JourneyView, Link } from "@ambla/ui";
 import type { JourneyContract, TripDetail } from "@ambla/contracts";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useParams } from "next/navigation";
 
 import { requestJson } from "../../../../lib/api";
@@ -30,6 +30,7 @@ export default function TripJourneyPage() {
   const params = useParams<{ tripId: string }>();
   const tripId = params.tripId;
   const [journey, setJourney] = useState<JourneyContract | undefined>();
+  const [trip, setTrip] = useState<TripDetail | undefined>();
   const [itineraryHref, setItineraryHref] = useState(`/trips/${tripId}/itinerary`);
   const [mapOpen, setMapOpen] = useState(false);
   const [note, setNote] = useState<string | undefined>();
@@ -38,21 +39,103 @@ export default function TripJourneyPage() {
     candidate: SmartStopCandidateView;
     diff: PreviewDiff;
   }>();
+  const [originItemId, setOriginItemId] = useState("");
+  const [destinationItemId, setDestinationItemId] = useState("");
+  const [plannedDeparture, setPlannedDeparture] = useState("");
 
   useEffect(() => {
     setItineraryHref(readItineraryHref(tripId));
     void Promise.all([
       requestJson<JourneyContract>(`/v1/trips/${tripId}/journey`),
       requestJson<TripDetail>(`/v1/trips/${tripId}`),
-    ]).then(([result]) => {
+    ]).then(([result, tripResult]) => {
       if (result.ok) setJourney(result.data);
+      if (tripResult.ok) {
+        setTrip(tripResult.data);
+        const planned = tripResult.data.items.filter((item) => item.status !== "IDEA");
+        setOriginItemId((current) => current || planned[0]?.id || "");
+        setDestinationItemId((current) => current || planned[1]?.id || "");
+      }
     });
   }, [tripId]);
+
+  function createJourney(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!trip || !originItemId || !destinationItemId || originItemId === destinationItemId) {
+      setNote("Choose two different itinerary stops.");
+      return;
+    }
+    void requestJson<JourneyContract>(`/v1/trips/${tripId}/journey`, {
+      body: JSON.stringify({
+        activate: false,
+        destinationItemId,
+        originItemId,
+        ...(plannedDeparture ? { plannedDeparture } : {}),
+      }),
+      headers: { "if-match": String(trip.revision) },
+      method: "POST",
+    }).then((result) => {
+      if (!result.ok) {
+        setNote("The Road Journey could not be created. Your itinerary is unchanged.");
+        return;
+      }
+      setJourney(result.data);
+      setNote(undefined);
+    });
+  }
 
   if (!journey) {
     return (
       <JourneyShell tripHref={itineraryHref} tripName="Journey">
-        <p>Loading journey</p>
+        {trip ? (
+          <form onSubmit={createJourney}>
+            <h1>Create Road Journey</h1>
+            <p>Choose two itinerary stops. Ambla keeps this useful even when live routing fails.</p>
+            <label>
+              Journey origin
+              <select
+                aria-label="Journey origin"
+                onChange={(event) => setOriginItemId(event.target.value)}
+                value={originItemId}
+              >
+                <option value="">Choose origin</option>
+                {trip.items.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Journey destination
+              <select
+                aria-label="Journey destination"
+                onChange={(event) => setDestinationItemId(event.target.value)}
+                value={destinationItemId}
+              >
+                <option value="">Choose destination</option>
+                {trip.items.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Planned departure
+              <input
+                aria-label="Planned departure"
+                onChange={(event) => setPlannedDeparture(event.target.value)}
+                type="time"
+                value={plannedDeparture}
+              />
+            </label>
+            <Button type="submit">Create Road Journey</Button>
+            {note ? <p role="alert">{note}</p> : null}
+          </form>
+        ) : (
+          <p>Loading journey</p>
+        )}
       </JourneyShell>
     );
   }
@@ -107,7 +190,7 @@ export default function TripJourneyPage() {
   function previewStop(candidate: SmartStopCandidateView) {
     void requestJson<{ diff: PreviewDiff; journey: JourneyContract }>(
       `/v1/trips/${tripId}/journey/${loaded.travelLegId}/stops/preview`,
-      { body: JSON.stringify({ candidate }), method: "POST" },
+      { body: JSON.stringify({ candidateId: candidate.id }), method: "POST" },
     ).then((result) => {
       if (result.ok) {
         setPreview({ candidate, diff: result.data.diff });
@@ -122,7 +205,7 @@ export default function TripJourneyPage() {
     const versionBefore = loaded.planVersion;
     void requestJson<JourneyContract>(
       `/v1/trips/${tripId}/journey/${loaded.travelLegId}/stops/accept`,
-      { body: JSON.stringify({ candidate: preview.candidate }), method: "POST" },
+      { body: JSON.stringify({ candidateId: preview.candidate.id }), method: "POST" },
     ).then((result) => {
       if (!result.ok) {
         setNote("The stop was not added. Your current plan is unchanged.");

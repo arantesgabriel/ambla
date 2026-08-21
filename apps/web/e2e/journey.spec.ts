@@ -144,3 +144,56 @@ test("Road Journey shows distinct timing, a protected anchor, and keeps the plan
     results.violations.filter(({ impact }) => impact === "critical" || impact === "serious"),
   ).toEqual([]);
 });
+
+test("traveler can create a Road Journey from reachable itinerary stops", async ({ page }) => {
+  let createBody: Record<string, unknown> | undefined;
+  await page.route("**/v1/trips/trip-1/journey", async (route) => {
+    if (route.request().method() === "POST") {
+      createBody = route.request().postDataJSON() as Record<string, unknown>;
+      await route.fulfill({
+        body: JSON.stringify(journey),
+        contentType: "application/json",
+        status: 201,
+      });
+      return;
+    }
+    await route.fulfill({
+      body: JSON.stringify({ detail: "No road journey exists." }),
+      contentType: "application/problem+json",
+      status: 404,
+    });
+  });
+  await page.route("**/v1/trips/trip-1", async (route) => {
+    await route.fulfill({
+      body: JSON.stringify({
+        days: [],
+        destinations: [],
+        items: [
+          { id: "origin", position: 0, status: "PLANNED", title: "Uberlândia", type: "PLACE" },
+          { id: "destination", position: 1, status: "PLANNED", title: "São Paulo", type: "PLACE" },
+        ],
+        phase: "PLANNING",
+        revision: 8,
+        timeline: { rows: [] },
+        trip: { id: "trip-1", name: "Road trip" },
+      }),
+      contentType: "application/json",
+    });
+  });
+
+  await page.goto("/trips/trip-1/journey");
+  await page.getByLabel("Journey origin").selectOption("origin");
+  await page.getByLabel("Journey destination").selectOption("destination");
+  await page.getByLabel("Planned departure").fill("07:30");
+  await page.getByRole("button", { name: "Create Road Journey" }).click();
+
+  await expect
+    .poll(() => createBody)
+    .toEqual({
+      activate: false,
+      destinationItemId: "destination",
+      originItemId: "origin",
+      plannedDeparture: "07:30",
+    });
+  await expect(page.getByText("~7h30 driving")).toBeVisible();
+});
