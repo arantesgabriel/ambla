@@ -169,9 +169,6 @@ importers:
       '@ambla/domain':
         specifier: workspace:*
         version: link:../domain
-      '@ambla/integrations':
-        specifier: workspace:*
-        version: link:../integrations
 
   packages/config:
     dependencies:

@@ -24,8 +24,7 @@ import {
 import type {
   AmblaModelProvider,
   AmblaUsageTelemetry as ProviderTelemetry,
-} from "@ambla/integrations";
-import { PrivacyPolicyError, ProviderUnavailableError } from "@ambla/integrations";
+} from "./provider-ports.js";
 
 import { assembleRelevantAmblaContext, contextInstructions } from "./ambla-context.js";
 import type { TripWorkspace } from "./trip-workspace.js";
@@ -91,16 +90,18 @@ export async function completeStructuredAmbla(input: {
       };
     }
   } catch (error) {
-    if (error instanceof PrivacyPolicyError || error instanceof ProviderUnavailableError) {
+    const errorName = error instanceof Error ? error.name : "";
+    if (errorName === "PrivacyPolicyError" || errorName === "ProviderUnavailableError") {
+      const privacyFailure = errorName === "PrivacyPolicyError";
       return {
         detail:
-          error instanceof PrivacyPolicyError
+          privacyFailure && error instanceof Error
             ? error.message
             : "Ambla is unavailable. Continue planning manually.",
         status: "unavailable",
         telemetry: {
           capability: input.capability,
-          errorCategory: error instanceof PrivacyPolicyError ? "privacy" : "unavailable",
+          errorCategory: privacyFailure ? "privacy" : "unavailable",
           latencyMs: 0,
           model: "none",
           provider: "none",

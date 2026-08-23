@@ -1,13 +1,13 @@
 import { OwnerInvariantError, type User } from "@ambla/domain";
-import {
-  createFixtureAlongRouteAdapter,
-  createFixtureRoutingAdapter,
-  ProviderUnavailableError,
-} from "@ambla/integrations";
 import { describe, expect, it } from "vitest";
 
 import { ForbiddenError } from "./errors.js";
 import { MemoryTripWorkspace } from "./memory-trip-workspace.js";
+import {
+  createFixtureAlongRouteAdapter,
+  createFixtureRoutingAdapter,
+  FixtureProviderUnavailableError,
+} from "./provider-fixtures.test-support.js";
 import { createTripCommands } from "./trips.js";
 
 const ana: User = {
@@ -710,7 +710,7 @@ describe("road journey", () => {
       clock,
       routes: {
         async compute() {
-          throw new ProviderUnavailableError("Routes", "Live route estimates are unavailable.");
+          throw new FixtureProviderUnavailableError("Live route estimates are unavailable.");
         },
       },
       workspace,

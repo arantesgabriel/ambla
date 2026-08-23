@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { FEATURE_GATES, type ProviderCapability, type User } from "@ambla/domain";
+
+import { MemoryProviderSpendStore, createProviderBudgetGate } from "./provider-budget.js";
+import { MemoryTripWorkspace } from "./memory-trip-workspace.js";
 import {
   createFixtureAlongRouteAdapter,
   createFixturePlacesAdapter,
   createFixtureRoutingAdapter,
-} from "@ambla/integrations";
-
-import { MemoryProviderSpendStore, createProviderBudgetGate } from "./provider-budget.js";
-import { MemoryTripWorkspace } from "./memory-trip-workspace.js";
+} from "./provider-fixtures.test-support.js";
 import { createTripCommands } from "./trips.js";
 
 const ana: User = {

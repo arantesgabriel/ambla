@@ -1,6 +1,6 @@
 # 08 — Model participants, central Trip policies, preferences, and constraints
 
-**Status:** done
+**Status:** reopened
 
 ## Milestone
 
@@ -66,4 +66,3 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 ## Comments
 
 2026-08-20 — Implemented with tickets 09–13 as M2. Domain `policy.ts` / `profile.ts`, application authorization, Prisma participants/profiles/constraints, travelers UI, and cross-Trip API negatives. Owner lifecycle still refuses leaving the only active owner.
-

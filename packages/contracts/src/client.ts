@@ -15,11 +15,11 @@ export function createAmblaApiClient(options: {
   const fetchImplementation = options.fetchImplementation ?? fetch;
   return {
     async request(method, path, init) {
-      const resolvedPath = Object.entries(init?.params ?? {}).reduce(
+      const { params = {}, ...requestInit } = init ?? {};
+      const resolvedPath = Object.entries(params).reduce(
         (current, [name, value]) => current.replace(`:${name}`, encodeURIComponent(value)),
         path as string,
       );
-      const { params: _params, ...requestInit } = init ?? {};
       const response = await fetchImplementation(new URL(resolvedPath, options.baseUrl), {
         ...requestInit,
         method,

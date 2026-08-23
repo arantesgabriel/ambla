@@ -27,7 +27,7 @@
 
 | ID | Finding | Ticket(s) | Status | Evidence required |
 |---|---|---:|---|---|
-| RT-01 | ticket status contradicted acceptance criteria | 01, 08–16, 35 | done | affected tickets reopened; false criteria unchecked |
+| RT-01 | ticket status contradicted acceptance criteria | 01, 08–16, 35 | in_progress | all affected tickets reopened; false criteria unchecked; close only after behavioral evidence |
 | RT-02 | release gate checks file presence/text | 35 | done | gate consumes executed full-stack journey results |
 | RT-03 | post-deploy smoke accepts unauthorized Trip operations | 33, 35 | done | authenticated read/write and persisted reopen required |
 | RT-04 | internal API is mocked by E2E | 35 | in_progress | eight full-stack journeys implemented; executed artifact pending Docker/browser access |
@@ -63,8 +63,10 @@
 | AI-01 | OpenRouter provider/ZDR combination is not operationally validated | 5 | 17, 31 | done |
 | AI-02 | complex job result has no completion UX/provider proof | 5 | 21 | done |
 | AI-03 | Fuel and live cross-currency FX adapters are absent | 5 | 16, 31 | done |
-| QA-01 | OpenAPI 3.1/typed client absent | 6 | 35 | done |
+| AR-01 | Application depends on concrete integration contracts | 2 | 01, 35 | done |
+| QA-01 | OpenAPI 3.1/client exist but are not generated from typed transport schemas | 3 | 35 | open |
 | QA-02 | full-stack E2E and truthful release gate absent | 6 | 35 | in_progress |
+| QA-03 | root lint/typecheck/unit/format gates regress after remediation | 1 | 01, 35 | done |
 | OP-01 | PostgreSQL 18 compose mount is invalid | 7 | 01 | done |
 | OP-02 | Maps/Sentry public vars are absent from Docker build args | 7 | 33 | done |
 | OP-03 | telemetry/SLO alerts have no operational exporter/destination | 7 | 33 | done |
@@ -85,6 +87,11 @@ workspace tasks, integration 18/18 tasks (API 43/43, PostgreSQL 18 database 3/3,
 Playwright 27/27 across Chromium/Firefox/WebKit), build 11/11, architecture 3/3,
 secret scan and formatting. The Closed Alpha gate remains intentionally red for the later-phase rows.
 Final independent rereviews on both Spec and Standards reported no remaining P1/P2.
+
+2026-08-23 remediation restart: root typecheck and unit/tooling/workspace tests pass after
+isolating Vitest from the full-stack Playwright directory, fixing the generated client lint,
+typing the Resend boundary fixture, and making Worker health unit tests independent of a TCP bind.
+Application provider ports now depend only on Domain and the architecture gate enforces that rule.
 
 ## Closed Alpha gate
 

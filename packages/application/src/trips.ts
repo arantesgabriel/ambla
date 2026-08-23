@@ -159,8 +159,8 @@ import type {
   PlaceSearchProvider,
   RoutingProvider,
   WeatherProvider,
-} from "@ambla/integrations";
-import { convertAmount, unavailableFuelPrice } from "@ambla/integrations";
+} from "./provider-ports.js";
+import { convertAmount, unavailableFuelPrice } from "./provider-ports.js";
 
 export const JOIN_IP_LIMIT = JOIN_SHARE_LIMIT;
 export const JOIN_IP_WINDOW_MS = JOIN_SHARE_WINDOW_MS;
@@ -325,13 +325,13 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
 
   async function observeFuel(places: readonly Place[]) {
     if (!(await providerAllowed("fuel")) || !options.fuel) {
-      return unavailableFuelPrice();
+      return unavailableFuelPrice(PROVIDER_FALLBACKS.fuel);
     }
     const located = places.find(
       (place) => place.latitude !== undefined && place.longitude !== undefined,
     );
     if (!located || located.latitude === undefined || located.longitude === undefined) {
-      return unavailableFuelPrice();
+      return unavailableFuelPrice(PROVIDER_FALLBACKS.fuel);
     }
     try {
       const observation = await options.fuel.observe({
@@ -347,7 +347,7 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
       }
       return observation;
     } catch {
-      return unavailableFuelPrice();
+      return unavailableFuelPrice(PROVIDER_FALLBACKS.fuel);
     }
   }
 

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { User } from "@ambla/domain";
-import { createFixtureAmblaAdapter } from "@ambla/integrations";
 
 import { assembleRelevantAmblaContext, assertContextIsMinimized } from "./ambla-context.js";
 import { runAmblaEvalSuite } from "./ambla-evals.js";
 import { MemoryTripWorkspace } from "./memory-trip-workspace.js";
+import { createFixtureAmblaAdapter } from "./provider-fixtures.test-support.js";
 import { createTripCommands } from "./trips.js";
 
 const ana: User = {

@@ -4,7 +4,7 @@ import { createResendMagicLinkMailer } from "./auth-email.js";
 
 describe("transactional Magic Link delivery", () => {
   it("sends a one-use link without returning or logging the token", async () => {
-    const fetchImplementation = vi.fn(
+    const fetchImplementation = vi.fn<typeof fetch>(
       async () => new Response(JSON.stringify({ id: "email-1" }), { status: 200 }),
     );
     const mailer = createResendMagicLinkMailer({

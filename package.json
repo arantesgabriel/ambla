@@ -10,7 +10,7 @@
   },
   "scripts": {
     "build": "turbo run build",
-    "check:architecture": "node --test tooling/architecture/check-domain-imports.test.mjs && node tooling/architecture/check-domain-imports.mjs packages/domain",
+    "check:architecture": "node --test tooling/architecture/check-domain-imports.test.mjs && node tooling/architecture/check-domain-imports.mjs packages/domain && node tooling/architecture/check-domain-imports.mjs packages/application",
     "check:bundles": "node tooling/performance/check-bundle-budgets.mjs apps/web/.next",
     "check:deploy": "node tooling/release/check-deploy.mjs",
     "check:backup": "node tooling/ops/check-backup.mjs",

@@ -1,6 +1,6 @@
 # 14 — Add a real place through provider-normalized search
 
-**Status:** done
+**Status:** reopened
 
 ## Milestone
 
@@ -66,4 +66,3 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 ## Comments
 
 2026-08-20 — Place ≠ TripItem. Google Places adapter uses a minimal Field Mask; search degrades to the always-visible manual title. Selected candidates become AMBLA Places with hashed Google ids kept as ExternalPlaceReference only.
-

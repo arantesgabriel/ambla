@@ -36,3 +36,16 @@ test("the Domain boundary rejects a relative import that escapes the package", (
   assert.match(result.stderr, /\.\.\/\.\.\/\.\.\/\.\.\/packages\/database/);
   assert.match(result.stderr, /Forbidden Domain import/);
 });
+
+test("the Application boundary rejects infrastructure and integration imports", () => {
+  const result = runChecker("tooling/architecture/fixtures/forbidden-application");
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /@ambla\/integrations/);
+});
+
+test("the Application package depends only on Domain and its own modules", () => {
+  const result = runChecker("packages/application");
+
+  assert.equal(result.status, 0, result.stderr);
+});

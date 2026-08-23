@@ -5,6 +5,11 @@ export interface WorkerHealthServer {
   readonly port: number;
 }
 
+export interface WorkerHealthResponse {
+  readonly body: Record<string, unknown>;
+  readonly status: number;
+}
+
 export async function startWorkerHealthServer(options: {
   readonly check: (correlation?: { operationId?: string; requestId?: string }) => Promise<void>;
   readonly host: string;
@@ -12,7 +17,9 @@ export async function startWorkerHealthServer(options: {
 }): Promise<WorkerHealthServer> {
   const server = createServer((request, response) => {
     const path = (request.url ?? "/").split("?")[0] ?? "/";
-    void respond(path, options.check, response);
+    void workerHealthResponse(path, options.check).then((result) => {
+      json(response, result.status, result.body);
+    });
   });
 
   await listen(server, options.host, options.port);
@@ -29,25 +36,25 @@ export async function startWorkerHealthServer(options: {
   };
 }
 
-async function respond(
+export async function workerHealthResponse(
   path: string,
   check: (correlation?: { operationId?: string; requestId?: string }) => Promise<void>,
-  response: import("node:http").ServerResponse,
-): Promise<void> {
+): Promise<WorkerHealthResponse> {
   if (path === "/health/live") {
-    json(response, 200, { service: "ambla-worker", status: "ok" });
-    return;
+    return { body: { service: "ambla-worker", status: "ok" }, status: 200 };
   }
   if (path === "/health/ready") {
     try {
       await check();
-      json(response, 200, { checks: { database: "ok" }, status: "ok" });
+      return { body: { checks: { database: "ok" }, status: "ok" }, status: 200 };
     } catch {
-      json(response, 503, { checks: { database: "failed" }, status: "unavailable" });
+      return {
+        body: { checks: { database: "failed" }, status: "unavailable" },
+        status: 503,
+      };
     }
-    return;
   }
-  json(response, 404, { status: "not_found" });
+  return { body: { status: "not_found" }, status: 404 };
 }
 
 function json(
