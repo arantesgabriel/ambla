@@ -4,7 +4,7 @@ import { GlobalShell, Link, StatusLabel } from "@ambla/ui";
 import type { HomeContextContract } from "@ambla/contracts";
 import { useEffect, useState } from "react";
 
-import { requestJson } from "../lib/api";
+import { requestJson } from "../../lib/api";
 import styles from "./page.module.css";
 
 export default function HomePage() {

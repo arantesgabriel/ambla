@@ -1,7 +1,15 @@
 "use client";
 
 import { CircleAlert, CircleCheck, CircleDot, Info, TriangleAlert, X } from "lucide-react";
-import { cloneElement, isValidElement, useId, type ReactElement, type ReactNode } from "react";
+import {
+  cloneElement,
+  isValidElement,
+  useEffect,
+  useId,
+  useRef,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   Button as AriaButton,
@@ -60,9 +68,50 @@ export function Button({
   variant = "primary",
   ...props
 }: ButtonProps) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const pendingAnnouncedId = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (isPending && ref.current?.id) {
+      pendingAnnouncedId.current = ref.current.id;
+    }
+  }, [isPending]);
+
+  // react-aria's pending-button announcement is scheduled on a delay and
+  // references this button via aria-labelledby. If the button unmounts first,
+  // the message lands as a live-region node with a dangling reference (a
+  // serious axe violation). On unmount, remove existing leftovers and watch
+  // briefly so a late-arriving announcement is removed the moment it appears.
+  useEffect(
+    () => () => {
+      const id = pendingAnnouncedId.current;
+      if (!id || typeof document === "undefined") {
+        return;
+      }
+      // Capture the document: test environments tear the global down while
+      // the observer window is still open.
+      const doc = document;
+      const selector = `[role="log"] [aria-labelledby="${CSS.escape(id)}"]`;
+      const sweep = () => {
+        for (const node of doc.querySelectorAll(selector)) {
+          node.remove();
+        }
+      };
+      sweep();
+      const observer = new MutationObserver(sweep);
+      observer.observe(doc.body, { childList: true, subtree: true });
+      setTimeout(() => {
+        observer.disconnect();
+        sweep();
+      }, 8000);
+    },
+    [],
+  );
+
   return (
     <AriaButton
       {...props}
+      ref={ref}
       aria-busy={isPending || undefined}
       className={classes(
         styles.button,

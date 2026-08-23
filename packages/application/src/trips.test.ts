@@ -197,6 +197,27 @@ describe("collaboration commands", () => {
     expect(workspace.guestSessions[0]?.revokedAt).toBeDefined();
   });
 
+  it("explains invalid and revoked invites instead of a single opaque failure", async () => {
+    const { commands: trips } = commands();
+    const trip = await trips.createPrivateTrip({
+      draft: { defaultCurrency: "USD", name: "Lisbon together" },
+      user: ana,
+    });
+    await expect(
+      trips.joinTrip({ code: "NOPE12", displayName: "Mia", ip: "127.0.0.1" }),
+    ).rejects.toThrow("isn't valid");
+
+    const share = await trips.createShareLink({ tripId: trip.id, user: ana });
+    await trips.revokeShareLink({
+      shareLinkId: share.link.id,
+      tripId: trip.id,
+      user: ana,
+    });
+    await expect(
+      trips.joinTrip({ code: share.code, displayName: "Mia", ip: "127.0.0.1" }),
+    ).rejects.toThrow("turned off");
+  });
+
   it("records independent flexibility, bookings, and mismatch without mutating booking facts", async () => {
     const { commands: trips } = commands();
     const trip = await trips.createPrivateTrip({

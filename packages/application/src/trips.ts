@@ -38,7 +38,7 @@ import {
   InactiveShareError,
   isActiveGuestSession,
   isIdeaItem,
-  isActiveShareLink,
+  shareLinkState,
   leaveTrip,
   markInboxProcessed,
   markInboxRecognized,
@@ -2096,8 +2096,15 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         : input.code
           ? await workspace.findShareByCodeHash(hashSecret(normalizeShareCode(input.code)))
           : undefined;
-      if (!link || !isActiveShareLink(link, clock.now())) {
-        throw new ForbiddenError("This share link is no longer available.");
+      if (!link) {
+        throw new ForbiddenError("This share code isn't valid.");
+      }
+      const linkState = shareLinkState(link, clock.now());
+      if (linkState === "REVOKED") {
+        throw new ForbiddenError("This invite was turned off by the trip owner.");
+      }
+      if (linkState === "EXPIRED") {
+        throw new ForbiddenError("This invite has expired.");
       }
       const trip = await workspace.findTrip(link.tripId);
       if (!trip) {

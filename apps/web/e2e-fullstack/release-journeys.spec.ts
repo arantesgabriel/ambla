@@ -9,7 +9,7 @@ async function signIn(page: Page, email: string) {
   );
   const message = (await mailbox.json()) as { url: string };
   await page.goto(message.url);
-  await page.goto("/");
+  await page.goto("/home");
 }
 
 async function api<T>(

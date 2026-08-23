@@ -26,6 +26,10 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Playwright targets 127.0.0.1 while the dev server may be opened via
+  // localhost; without this Next dev blocks its own script chunks and pages
+  // never hydrate. Dev-only setting, ignored in production builds.
+  allowedDevOrigins: ["127.0.0.1", "localhost"],
   async headers() {
     return [{ headers: securityHeaders, source: "/:path*" }];
   },

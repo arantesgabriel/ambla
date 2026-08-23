@@ -88,7 +88,7 @@ test("public entry, create trip and join stay usable at 320px, 200% zoom, reduce
 
   await page.setViewportSize({ height: 900, width: 320 });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Where do you want to go next?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Travel better/ })).toBeVisible();
   await expectNoHorizontalOverflow(page, 320);
   await expectNoSeriousAxeViolations(page);
 

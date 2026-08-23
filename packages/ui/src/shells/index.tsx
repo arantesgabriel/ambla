@@ -45,7 +45,7 @@ function GlobalNavigation({ activeGlobal, mode }: GlobalNavigationProps) {
     <>
       <AriaLink
         className={linkClass}
-        href="/"
+        href="/home"
         {...(activeGlobal === "home" ? { "aria-current": "page" as const } : {})}
       >
         <Home aria-hidden="true" size={iconSize} strokeWidth={1.8} />
@@ -65,7 +65,7 @@ function GlobalNavigation({ activeGlobal, mode }: GlobalNavigationProps) {
   return (
     <nav className={navigationClass} aria-label="Global navigation">
       {isMobile ? null : (
-        <AriaLink className={styles.desktopWordmark} href="/" aria-label="Ambla home">
+        <AriaLink className={styles.desktopWordmark} href="/home" aria-label="Ambla home">
           a
         </AriaLink>
       )}
@@ -85,7 +85,7 @@ export function GlobalShell({ activeGlobal, children, headerActions }: GlobalShe
       <GlobalNavigation activeGlobal={activeGlobal} mode="desktop" />
       <div>
         <header className={styles.mobileHeader}>
-          <a className={styles.wordmark} href="/">
+          <a className={styles.wordmark} href="/home">
             ambla
           </a>
           {headerActions}

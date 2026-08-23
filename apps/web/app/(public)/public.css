@@ -1,0 +1,112 @@
+/*
+ * AMBLA Public Experience foundations.
+ *
+ * Derived layer only: every value traces back to canonical Ambla tokens in
+ * @ambla/ui foundations.css (see docs/design/public/Public_Experience_Design.md §24).
+ * No new brand colors, no second design system.
+ */
+
+:root {
+  /* Surfaces derived from the canonical warm palette. */
+  --public-bg: var(--bg-canvas);
+  --public-surface-raised: var(--bg-surface);
+  --public-surface-strong: var(--bg-surface-strong);
+  --public-surface-muted: var(--ivory-100);
+  --public-surface-warm-accent: var(--terracotta-50);
+  --public-surface-sage-accent: var(--sage-100);
+  --public-border-subtle: var(--sand-200);
+  --public-text: var(--text-primary);
+  --public-text-support: var(--text-strong-secondary);
+  --public-text-muted: var(--text-secondary);
+  --public-action: var(--action-primary);
+  --public-support: var(--action-secondary);
+
+  /* Public editorial display scale (Instrument Sans, canonical family). */
+  --public-display-xl-size: clamp(3rem, 1.7rem + 5.4vw, 5.5rem);
+  --public-display-xl-leading: 1.04;
+  --public-display-lg-size: clamp(2.25rem, 1.4rem + 3.6vw, 4rem);
+  --public-display-lg-leading: 1.08;
+  --public-display-md-size: clamp(1.875rem, 1.3rem + 2.4vw, 3rem);
+  --public-display-md-leading: 1.12;
+  --public-heading-md-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+  --public-heading-md-leading: 1.2;
+
+  /* Section rhythm built from canonical spacing units. */
+  --public-section-gap: var(--space-20);
+  --public-section-gap-major: calc(var(--space-24) + var(--space-8));
+  --public-content-width: 1200px;
+
+  /* Artifact geometry (canonical radius scale). */
+  --public-radius-artifact-sm: var(--radius-md);
+  --public-radius-artifact: var(--radius-lg);
+  --public-radius-artifact-hero: var(--radius-xl);
+
+  /*
+   * Motion semantic aliases, derived from canonical Ambla durations:
+   * 120 control · 180 state · 260 compose · 320 rearrange.
+   */
+  --motion-control: var(--motion-fast);
+  --motion-state: var(--motion-base);
+  --motion-compose: var(--motion-slow);
+  --motion-rearrange-public: var(--motion-rearrange);
+  --motion-entrance: var(--motion-rearrange);
+  --motion-stagger: 70ms;
+  --motion-distance-sm: 10px;
+  --motion-distance-md: 22px;
+  --motion-ease-standard: var(--ease-standard);
+  --motion-ease-enter: var(--ease-emphasized);
+  --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --public-section-gap: var(--space-24);
+  }
+}
+
+/*
+ * Reveal system.
+ *
+ * Elements are hidden pre-reveal ONLY when JavaScript has announced itself
+ * (html[data-public-js], set by an inline script before first paint) AND the
+ * user has not requested reduced motion. Without JS or with reduced motion the
+ * page is fully resolved and static — an intentional alternate presentation,
+ * not a broken one.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-public-js] [data-reveal] {
+    opacity: 0;
+    transition: none;
+    will-change: opacity, transform;
+  }
+
+  html[data-public-js] [data-reveal="rise"] {
+    transform: translateY(var(--reveal-distance, var(--motion-distance-md)));
+  }
+
+  html[data-public-js] [data-reveal="fade"] {
+    transform: none;
+  }
+
+  html[data-public-js] [data-reveal="settle"] {
+    transform: translateY(var(--reveal-distance, var(--motion-distance-md))) scale(0.975);
+  }
+
+  html[data-public-js] [data-reveal="slide-start"] {
+    transform: translateX(calc(-1 * var(--reveal-distance, var(--motion-distance-md))));
+  }
+
+  html[data-public-js] [data-reveal="slide-end"] {
+    transform: translateX(var(--reveal-distance, var(--motion-distance-md)));
+  }
+
+  html[data-public-js] [data-reveal][data-reveal-in] {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity var(--motion-entrance) var(--motion-ease-enter),
+      transform var(--motion-entrance) var(--motion-ease-enter);
+    transition-delay: var(--reveal-delay, 0ms);
+    will-change: auto;
+  }
+}

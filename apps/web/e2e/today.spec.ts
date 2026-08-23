@@ -99,7 +99,7 @@ test("Today shows Now, Next, change, Directions and stays usable without Ambla",
   });
 
   await page.setViewportSize({ height: 844, width: 390 });
-  await page.goto("/");
+  await page.goto("/home");
   await expect(page.getByRole("link", { name: "Open Today" })).toBeVisible();
   await page.goto("/trips/trip-1/today");
   await expect(page.getByRole("heading", { name: "Colosseum" })).toBeVisible();

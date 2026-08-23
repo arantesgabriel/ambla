@@ -1,0 +1,122 @@
+import { apiUrl, readJson, requestJson } from "./api";
+import { clearPendingGuestClaim, readPendingGuestClaim, rememberPendingGuestClaim } from "./guest-claim";
+
+export interface AuthMethods {
+  google: boolean;
+  magicLink: boolean;
+  password: boolean;
+}
+
+export interface CurrentUserSummary {
+  displayName?: string;
+  id?: string;
+}
+
+export const DEFAULT_AUTHENTICATED_DESTINATION = "/home";
+
+/**
+ * Only same-origin path destinations are honored, so an attacker cannot use
+ * ?returnTo= to bounce a fresh session to another site.
+ */
+export function sanitizeReturnTo(
+  raw: string | null | undefined,
+  fallback: string = DEFAULT_AUTHENTICATED_DESTINATION,
+): string {
+  if (!raw) {
+    return fallback;
+  }
+  if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\")) {
+    return fallback;
+  }
+  return raw;
+}
+
+export function fetchAuthMethods(): Promise<AuthMethods> {
+  return readJson<AuthMethods>("/v1/auth/methods");
+}
+
+export function fetchCurrentUser(): Promise<CurrentUserSummary | undefined> {
+  return requestJson<CurrentUserSummary>("/v1/me").then((result) =>
+    result.ok && result.data.id ? result.data : undefined,
+  );
+}
+
+/** Builds the absolute URL auth providers should return the traveler to. */
+export function authCallbackUrl(returnToPath: string): string {
+  return `${window.location.origin}/login?returnTo=${encodeURIComponent(returnToPath)}`;
+}
+
+export interface MagicLinkRequestResult {
+  detail: string;
+  ok: boolean;
+}
+
+export async function requestMagicLink(
+  email: string,
+  returnToPath: string,
+): Promise<MagicLinkRequestResult> {
+  const result = await requestJson<{ detail?: string }>("/v1/auth/magic-link", {
+    body: JSON.stringify({
+      callbackURL: authCallbackUrl(returnToPath),
+      email,
+    }),
+    method: "POST",
+  });
+  if (!result.ok && result.offline) {
+    return {
+      detail: "You appear to be offline. Try again when you have a connection.",
+      ok: false,
+    };
+  }
+  return {
+    detail:
+      typeof result.data.detail === "string"
+        ? result.data.detail
+        : "If that email can receive mail, we sent a sign-in link.",
+    ok: true,
+  };
+}
+
+/** Starts Google OAuth; resolves false when no redirect URL was provided. */
+export async function beginGoogleSignIn(returnToPath: string): Promise<boolean> {
+  try {
+    const response = await fetch(apiUrl("/v1/auth/sign-in/social"), {
+      body: JSON.stringify({
+        callbackURL: authCallbackUrl(returnToPath),
+        provider: "google",
+      }),
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    });
+    const payload = (await response.json().catch(() => ({}))) as { url?: string };
+    if (payload.url) {
+      window.location.assign(payload.url);
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Completes a pending guest → account claim after authentication.
+ * Returns the trip id when contributions were claimed (or no guest session
+ * remained), so callers can send the traveler back to that trip.
+ */
+export async function completePendingGuestClaim(): Promise<string | undefined> {
+  const pendingTripId = readPendingGuestClaim();
+  if (!pendingTripId) {
+    return undefined;
+  }
+  clearPendingGuestClaim();
+  const claim = await requestJson<{ status?: string }>(`/v1/trips/${pendingTripId}/claim`, {
+    method: "POST",
+  });
+  if (claim.ok && (claim.data.status === "claimed" || claim.data.status === "no-guest-session")) {
+    return pendingTripId;
+  }
+  rememberPendingGuestClaim(pendingTripId);
+  return undefined;
+}

@@ -40,7 +40,8 @@ test("draft value appears before account, then Magic Link stays generic", async 
   await page.getByRole("button", { name: "Save trip" }).click();
   await expect(page.getByLabel(/password/i)).toHaveCount(0);
   await page.getByLabel("Email").fill("ana@example.com");
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.getByRole("button", { name: "Continue with email" }).click();
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
   await expect(page.getByRole("status")).toHaveText(
     "If that email can receive mail, we sent a sign-in link.",
   );

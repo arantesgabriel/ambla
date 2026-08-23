@@ -1,0 +1,501 @@
+/* ------------------------------------------------------------------ */
+/* Shared editorial pieces                                              */
+/* ------------------------------------------------------------------ */
+
+.sectionTitle {
+  max-width: 24ch;
+  margin: 0;
+  font-size: var(--public-display-md-size);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: -0.025em;
+  line-height: var(--public-display-md-leading);
+  text-wrap: balance;
+}
+
+.sectionLede {
+  max-width: 56ch;
+  margin: 0;
+  color: var(--public-text-support);
+  font-size: var(--text-lg-size);
+  line-height: var(--text-lg-leading);
+  text-wrap: pretty;
+}
+
+.stageCaption {
+  max-width: 44ch;
+  margin: var(--space-4) 0 0;
+  color: var(--public-text-muted);
+  font-size: var(--text-sm-size);
+  line-height: var(--text-sm-leading);
+}
+
+/* ------------------------------------------------------------------ */
+/* Hero                                                                 */
+/* ------------------------------------------------------------------ */
+
+.hero {
+  padding-block: var(--space-12) var(--public-section-gap);
+  overflow-x: clip;
+}
+
+.heroLayout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+}
+
+.heroCopy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-5);
+}
+
+.heroTitle {
+  max-width: 14ch;
+  margin: 0;
+  font-size: var(--public-display-xl-size);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: -0.03em;
+  line-height: var(--public-display-xl-leading);
+  text-wrap: balance;
+}
+
+.heroTitle em {
+  color: var(--public-action);
+  font-style: italic;
+}
+
+.heroLede {
+  max-width: 46ch;
+  margin: 0;
+  color: var(--public-text-support);
+  font-size: var(--text-lg-size);
+  line-height: var(--text-lg-leading);
+  text-wrap: pretty;
+}
+
+.heroStage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.heroStage::before {
+  display: none;
+}
+
+.heroPrimaryArtifact {
+  position: relative;
+  z-index: 1;
+}
+
+.heroBooking,
+.heroCollab {
+  display: none;
+}
+
+@media (min-width: 48rem) {
+  .hero {
+    padding-block: var(--space-16) var(--public-section-gap);
+  }
+
+  .heroStage {
+    display: block;
+    min-height: 440px;
+  }
+
+  .heroStage::before {
+    display: block;
+    position: absolute;
+    z-index: 0;
+    inset: 12% 6% 8% 18%;
+    border-radius: var(--public-radius-artifact-hero);
+    background: var(--public-surface-warm-accent);
+    content: "";
+  }
+
+  .heroPrimaryArtifact {
+    width: min(30rem, 82%);
+  }
+
+  .heroBooking,
+  .heroCollab {
+    position: absolute;
+    z-index: 2;
+    display: block;
+  }
+
+  .heroBooking {
+    top: -4%;
+    right: 0;
+    width: min(17rem, 44%);
+    box-shadow: var(--shadow-md);
+  }
+
+  .heroBookingTilt {
+    transform: rotate(-2.5deg);
+  }
+
+  .heroCollab {
+    right: 4%;
+    bottom: -6%;
+    width: min(19rem, 50%);
+  }
+
+  .heroCollabTilt {
+    transform: rotate(2deg);
+  }
+}
+
+@media (min-width: 64rem) {
+  .heroLayout {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-12);
+  }
+
+  .heroCopy {
+    flex: 0 1 46%;
+  }
+
+  .heroStage {
+    flex: 1 1 54%;
+    min-height: 480px;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Problem — converging fragments                                       */
+/* ------------------------------------------------------------------ */
+
+.problemLayout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+}
+
+.problemCopy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.convergeStage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+}
+
+.fragment {
+  display: flex;
+  width: min(100%, 20rem);
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--public-border-subtle);
+  border-radius: var(--public-radius-artifact-sm);
+  background: var(--public-surface-strong);
+  box-shadow: var(--shadow-xs);
+}
+
+.fragmentLabel {
+  font-size: var(--text-sm-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-sm-leading);
+}
+
+.fragmentSource {
+  color: var(--public-text-muted);
+  font-size: var(--text-xs-size);
+  line-height: var(--text-xs-leading);
+}
+
+.convergeCaption {
+  margin: var(--space-2) 0 0;
+  color: var(--public-text-muted);
+  font-size: var(--text-sm-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--text-sm-leading);
+}
+
+@media (min-width: 64rem) {
+  .problemLayout {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-16);
+  }
+
+  .problemCopy {
+    flex: 0 1 42%;
+  }
+
+  .convergeStage {
+    flex: 1 1 58%;
+    min-height: 28rem;
+    padding: var(--space-6) 0 var(--space-10);
+  }
+
+  .fragment {
+    position: absolute;
+    z-index: calc(2 + var(--fragment-index, 0));
+    top: 50%;
+    left: 50%;
+    width: 17rem;
+    transform: translate(-50%, calc(-50% + var(--fragment-stack))) rotate(0deg);
+  }
+
+  .convergeCaption {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    margin: 0;
+    text-align: center;
+  }
+}
+
+@media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
+  html[data-public-js] .fragment {
+    transform: translate(calc(-50% + var(--fragment-x)), calc(-50% + var(--fragment-y)))
+      rotate(var(--fragment-angle));
+    opacity: 0.88;
+    transition:
+      transform var(--motion-rearrange-public) var(--motion-ease-enter),
+      opacity var(--motion-rearrange-public) var(--motion-ease-enter);
+    transition-delay: var(--fragment-delay, 0ms);
+  }
+
+  html[data-public-js] .fragment[data-converged] {
+    transform: translate(-50%, calc(-50% + var(--fragment-stack))) rotate(0deg);
+    opacity: 1;
+  }
+
+  html[data-public-js] .convergeCaption {
+    opacity: 0;
+    transition: opacity var(--motion-compose) var(--motion-ease-enter);
+    transition-delay: calc(5 * var(--motion-stagger));
+  }
+
+  html[data-public-js] .convergeCaption[data-converged] {
+    opacity: 1;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Model                                                                */
+/* ------------------------------------------------------------------ */
+
+.modelLayout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+}
+
+.modelCopy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.modelPoints {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin: var(--space-2) 0 0;
+}
+
+.modelPoint dt {
+  font-size: var(--text-md-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-md-leading);
+}
+
+.modelPoint dd {
+  max-width: 52ch;
+  margin: var(--space-1) 0 0;
+  color: var(--public-text-support);
+  font-size: var(--text-md-size);
+  line-height: var(--text-md-leading);
+}
+
+.modelStage {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 64rem) {
+  .modelLayout {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-16);
+  }
+
+  .modelCopy {
+    flex: 0 1 48%;
+  }
+
+  .modelStage {
+    flex: 1 1 52%;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Product story beats                                                  */
+/* ------------------------------------------------------------------ */
+
+.storyIntro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-bottom: var(--space-12);
+}
+
+.beats {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.beat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.beatCopy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.beatTitle {
+  max-width: 26ch;
+  margin: 0;
+  font-size: var(--public-heading-md-size);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: -0.02em;
+  line-height: var(--public-heading-md-leading);
+  text-wrap: balance;
+}
+
+.beatBody {
+  max-width: 52ch;
+  margin: 0;
+  color: var(--public-text-support);
+  font-size: var(--text-md-size);
+  line-height: var(--text-md-leading);
+  text-wrap: pretty;
+}
+
+.beatStage {
+  width: min(100%, 26rem);
+}
+
+@media (min-width: 48rem) {
+  .beat {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-12);
+  }
+
+  .beat[data-flip] {
+    flex-direction: row-reverse;
+  }
+
+  .beatCopy {
+    flex: 0 1 50%;
+  }
+
+  .beatStage {
+    flex: 0 1 44%;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Trust                                                                */
+/* ------------------------------------------------------------------ */
+
+.trustLayout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.trustTitle {
+  margin: 0;
+  color: var(--sage-700);
+  font-size: var(--public-display-md-size);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: -0.025em;
+  line-height: var(--public-display-md-leading);
+  text-wrap: balance;
+}
+
+.trustPoints {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.trustPoint {
+  max-width: 52ch;
+  margin: 0;
+  color: var(--charcoal-800);
+  font-size: var(--text-lg-size);
+  line-height: var(--text-lg-leading);
+  text-wrap: pretty;
+}
+
+@media (min-width: 64rem) {
+  .trustLayout {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: var(--space-16);
+  }
+
+  .trustTitle {
+    flex: 0 1 40%;
+  }
+
+  .trustPoints {
+    flex: 0 1 52%;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Final CTA                                                            */
+/* ------------------------------------------------------------------ */
+
+.closingLayout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
+  padding-block: var(--space-8);
+  text-align: center;
+}
+
+.closingTitle {
+  max-width: 22ch;
+  margin: 0;
+  font-size: var(--public-display-lg-size);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: -0.03em;
+  line-height: var(--public-display-lg-leading);
+  text-wrap: balance;
+}
+
+.closingLede {
+  max-width: 52ch;
+  margin: 0;
+  color: var(--public-text-support);
+  font-size: var(--text-lg-size);
+  line-height: var(--text-lg-leading);
+  text-wrap: pretty;
+}

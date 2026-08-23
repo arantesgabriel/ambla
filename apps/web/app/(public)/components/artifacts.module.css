@@ -1,0 +1,486 @@
+.artifact {
+  margin: 0;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border: 1px solid var(--public-border-subtle);
+  border-radius: var(--public-radius-artifact);
+  background: var(--public-surface-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.kicker {
+  margin-bottom: var(--space-3);
+  color: var(--public-text-muted);
+  font-size: var(--text-xs-size);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.02em;
+  line-height: var(--text-xs-leading);
+  text-transform: uppercase;
+}
+
+/* ------------------------------------------------------------------ */
+/* Timeline                                                            */
+/* ------------------------------------------------------------------ */
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--public-radius-artifact-sm);
+}
+
+.rowAnchor {
+  border: 1px solid var(--public-border-subtle);
+  background: var(--public-surface-raised);
+}
+
+.rowFlexible {
+  border: 1px dashed var(--border-strong);
+  transition:
+    transform var(--motion-rearrange-public) var(--motion-ease-enter),
+    opacity var(--motion-rearrange-public) var(--motion-ease-enter);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-public-js] .rowFlexible:not(.rowSettled) {
+    opacity: 0.55;
+    transform: translateY(-6px);
+  }
+}
+
+.rowFree {
+  background: var(--public-surface-sage-accent);
+}
+
+.time {
+  min-width: 3ch;
+  color: var(--public-text-muted);
+  font-size: var(--text-sm-size);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--text-sm-leading);
+}
+
+.rowBody {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rowTitle {
+  color: var(--public-text);
+  font-size: var(--text-sm-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-sm-leading);
+}
+
+.rowMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--public-text-muted);
+  font-size: var(--text-xs-size);
+  line-height: var(--text-xs-leading);
+}
+
+.rowPrice {
+  color: var(--public-text-support);
+  font-size: var(--text-xs-size);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--text-xs-leading);
+  white-space: nowrap;
+}
+
+.connector {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline: var(--space-3);
+  color: var(--public-text-muted);
+  font-size: var(--text-xs-size);
+  line-height: var(--text-xs-leading);
+}
+
+/* ------------------------------------------------------------------ */
+/* Booking                                                             */
+/* ------------------------------------------------------------------ */
+
+.booking {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.bookingRoute {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--title-sm-size);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.01em;
+  line-height: var(--title-sm-leading);
+}
+
+.bookingMeta {
+  margin: 0;
+  color: var(--public-text-support);
+  font-size: var(--text-sm-size);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--text-sm-leading);
+}
+
+.bookingSource {
+  margin: 0;
+  color: var(--status-success);
+  font-size: var(--text-xs-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--text-xs-leading);
+}
+
+/* ------------------------------------------------------------------ */
+/* Today                                                               */
+/* ------------------------------------------------------------------ */
+
+.today {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.todayBlock {
+  padding: var(--space-3);
+  border-radius: var(--public-radius-artifact-sm);
+  background: var(--public-surface-raised);
+  border: 1px solid var(--public-border-subtle);
+  transition:
+    background-color var(--motion-compose) var(--motion-ease-standard),
+    border-color var(--motion-compose) var(--motion-ease-standard),
+    opacity var(--motion-compose) var(--motion-ease-standard);
+}
+
+.todayBlock:first-child {
+  border-color: var(--action-primary);
+  background: var(--public-surface-warm-accent);
+}
+
+.todayBlockDone {
+  border-color: var(--public-border-subtle);
+  background: var(--public-surface-raised);
+  opacity: 0.6;
+}
+
+.todayBlockNow {
+  border-color: var(--action-primary);
+  background: var(--public-surface-warm-accent);
+}
+
+.todayLabel {
+  margin: 0 0 2px;
+  color: var(--public-text-muted);
+  font-size: var(--text-xs-size);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.06em;
+  line-height: var(--text-xs-leading);
+  text-transform: uppercase;
+}
+
+.todayTitle {
+  margin: 0;
+  font-size: var(--text-md-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-md-leading);
+}
+
+.todayMeta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 2px 0 0;
+  color: var(--public-text-support);
+  font-size: var(--text-sm-size);
+  line-height: var(--text-sm-leading);
+}
+
+/* ------------------------------------------------------------------ */
+/* Suggestion → Proposed Change                                        */
+/* ------------------------------------------------------------------ */
+
+.suggestion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.suggestionLead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--public-text);
+  font-size: var(--text-sm-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--text-sm-leading);
+}
+
+.suggestionLead svg {
+  margin-top: 2px;
+  flex: 0 0 auto;
+  color: var(--status-info);
+}
+
+.proposal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-public-js] .proposal {
+    opacity: 0;
+    transform: translateY(8px);
+    transition:
+      opacity var(--motion-compose) var(--motion-ease-enter),
+      transform var(--motion-compose) var(--motion-ease-enter);
+  }
+
+  html[data-public-js] .proposalOpen {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.diff {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.diffRow {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--public-radius-artifact-sm);
+  font-size: var(--text-sm-size);
+  line-height: var(--text-sm-leading);
+}
+
+.diffRow dt {
+  min-width: 8ch;
+  font-weight: var(--font-weight-semibold);
+}
+
+.diffRow dd {
+  margin: 0;
+  color: var(--public-text-support);
+}
+
+.diffKept {
+  background: var(--status-success-bg);
+}
+
+.diffKept dt {
+  color: var(--status-success);
+}
+
+.diffChanged {
+  background: var(--status-warning-bg);
+}
+
+.diffChanged dt {
+  /* --status-warning is 4.41:1 on --status-warning-bg; deepen it toward
+     text-primary to clear WCAG AA for small text. */
+  color: color-mix(in srgb, var(--status-warning) 75%, var(--text-primary));
+}
+
+.decision {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.decisionChip,
+.decisionChipPrimary {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-xs-leading);
+}
+
+.decisionChipPrimary {
+  background: var(--action-primary);
+  color: var(--text-inverse);
+}
+
+.decisionChip {
+  border: 1px solid var(--border-strong);
+  color: var(--public-text-support);
+}
+
+/* ------------------------------------------------------------------ */
+/* Collaboration                                                       */
+/* ------------------------------------------------------------------ */
+
+.collab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.presence {
+  display: flex;
+}
+
+.avatar {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--public-surface-strong);
+  border-radius: var(--radius-full);
+  background: var(--public-surface-sage-accent);
+  color: var(--sage-700);
+  font-size: var(--text-xs-size);
+  font-weight: var(--font-weight-semibold);
+}
+
+.avatar + .avatar {
+  margin-left: -8px;
+}
+
+.avatar:first-child {
+  background: var(--public-surface-warm-accent);
+  color: var(--terracotta-700);
+}
+
+.contribution {
+  padding: var(--space-3);
+  border: 1px solid var(--public-border-subtle);
+  border-radius: var(--public-radius-artifact-sm);
+  background: var(--public-surface-raised);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-public-js] .contribution {
+    opacity: 0;
+    transform: translateY(10px);
+    transition:
+      opacity var(--motion-compose) var(--motion-ease-enter),
+      transform var(--motion-compose) var(--motion-ease-enter);
+  }
+
+  html[data-public-js] .contributionIn {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.contributionTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--public-text-muted);
+  font-size: var(--text-xs-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--text-xs-leading);
+}
+
+.contributionBody {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-sm-leading);
+}
+
+.contributionMeta {
+  margin: 2px 0 0;
+  color: var(--public-text-support);
+  font-size: var(--text-xs-size);
+  line-height: var(--text-xs-leading);
+}
+
+/* ------------------------------------------------------------------ */
+/* Road Journey                                                        */
+/* ------------------------------------------------------------------ */
+
+.journey {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.journeyTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-md-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-md-leading);
+}
+
+.journeyTitle svg {
+  color: var(--public-support);
+}
+
+.journeyFacts {
+  display: flex;
+  gap: var(--space-5);
+  margin: 0;
+}
+
+.journeyFacts dt {
+  color: var(--public-text-muted);
+  font-size: var(--text-xs-size);
+  line-height: var(--text-xs-leading);
+}
+
+.journeyFacts dd {
+  margin: 2px 0 0;
+  font-size: var(--text-sm-size);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--text-sm-leading);
+}
+
+.journeyAhead {
+  padding: var(--space-1) var(--space-2);
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) 0;
+  border-radius: var(--radius-sm);
+  transition:
+    background-color var(--motion-compose) var(--motion-ease-standard),
+    transform var(--motion-compose) var(--motion-ease-enter);
+}
+
+.journey[data-ahead] .journeyAhead {
+  background: var(--public-surface-sage-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-public-js] .journey:not([data-ahead]) .journeyAhead {
+    transform: translateX(-6px);
+    opacity: 0.7;
+  }
+
+  html[data-public-js] .journey[data-ahead] .journeyAhead {
+    transform: none;
+    opacity: 1;
+  }
+}

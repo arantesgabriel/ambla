@@ -6,7 +6,7 @@ const requiredWidths = [320, 360, 390, 430, 768, 1024, 1280, 1440, 1600] as cons
 test("shell reflows without overflow at every canonical breakpoint", async ({ page }) => {
   for (const width of requiredWidths) {
     await page.setViewportSize({ height: 900, width });
-    await page.goto("/");
+    await page.goto("/home");
 
     const dimensions = await page.evaluate(() => ({
       clientWidth: document.documentElement.clientWidth,
@@ -21,7 +21,7 @@ test("shell reflows without overflow at every canonical breakpoint", async ({ pa
 
 test("visible shell navigation is keyboard operable and named", async ({ page }) => {
   await page.setViewportSize({ height: 844, width: 390 });
-  await page.goto("/");
+  await page.goto("/home");
 
   await page.keyboard.press("Tab");
   const skipLink = page.getByRole("link", { name: "Skip to main content" });
@@ -46,7 +46,7 @@ test("visible shell navigation is keyboard operable and named", async ({ page })
 
 test("shell has no serious detectable accessibility violations", async ({ page }) => {
   await page.setViewportSize({ height: 900, width: 1280 });
-  await page.goto("/");
+  await page.goto("/home");
 
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
@@ -59,7 +59,7 @@ test("shell has no serious detectable accessibility violations", async ({ page }
 
 test("reduced motion and the product font are active", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await page.goto("/home");
 
   const foundations = await page.evaluate(() => {
     const root = getComputedStyle(document.documentElement);

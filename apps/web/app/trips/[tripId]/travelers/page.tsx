@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { requestJson } from "../../../../lib/api";
-import styles from "../../../page.module.css";
+import styles from "../../../home/page.module.css";
 
 interface Traveler {
   accessLevel: "VIEW" | "PARTICIPATE" | "EDIT";

@@ -12,7 +12,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en">
+    // suppressHydrationWarning: the public experience marks JS availability on
+    // <html> before hydration (see app/(public)/layout.tsx).
+    <html lang="en" suppressHydrationWarning>
       <body>
         <OfflineRoot>{children}</OfflineRoot>
       </body>

@@ -5,7 +5,7 @@ import type { TripSummary } from "@ambla/contracts";
 import { useEffect, useState } from "react";
 
 import { requestJson } from "../../lib/api";
-import styles from "../page.module.css";
+import styles from "../home/page.module.css";
 
 export default function TripsPage() {
   const [trips, setTrips] = useState<TripSummary[]>([]);

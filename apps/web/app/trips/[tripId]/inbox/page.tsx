@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { requestJson } from "../../../../lib/api";
 import { readItineraryHref } from "../../../../lib/trip-nav";
-import styles from "../../../page.module.css";
+import styles from "../../../home/page.module.css";
 
 interface InboxEntryView {
   candidate?: { extractionFailed?: boolean; kind: string; title: string };

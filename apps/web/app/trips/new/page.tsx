@@ -2,9 +2,10 @@
 
 import { Button, Dialog, FormField, GlobalShell, Stack, StatusLabel, TextField } from "@ambla/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import { apiUrl, readJson, requestJson } from "../../../lib/api";
+import { AuthPanel } from "../../(public)/components/auth-panel";
+import { requestJson } from "../../../lib/api";
 import {
   clearPendingGuestClaim,
   readPendingGuestClaim,
@@ -18,12 +19,6 @@ import {
 } from "../../../lib/trip-draft";
 import styles from "./page.module.css";
 
-interface AuthMethods {
-  google: boolean;
-  magicLink: boolean;
-  password: boolean;
-}
-
 interface CurrentUser {
   displayName?: string;
   id?: string;
@@ -36,13 +31,6 @@ export default function NewTripPage() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [error, setError] = useState<string | undefined>();
-  const [email, setEmail] = useState("");
-  const [magicLinkStatus, setMagicLinkStatus] = useState<string | undefined>();
-  const [methods, setMethods] = useState<AuthMethods>({
-    google: false,
-    magicLink: true,
-    password: false,
-  });
   const [currentUser, setCurrentUser] = useState<CurrentUser | undefined>();
   const [intent, setIntent] = useState("");
   const [understanding, setUnderstanding] = useState<{
@@ -84,10 +72,8 @@ export default function NewTripPage() {
   }, [draft]);
 
   useEffect(() => {
-    void readJson<AuthMethods>("/v1/auth/methods")
-      .then(setMethods)
-      .catch(() => undefined);
-    void readJson<CurrentUser>("/v1/me")
+    void requestJson<CurrentUser>("/v1/me")
+      .then((result) => result.data)
       .then(async (user) => {
         if (user.id) {
           setCurrentUser(user);
@@ -129,21 +115,6 @@ export default function NewTripPage() {
     }
   }
 
-  async function requestMagicLink(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    persistDraft();
-    const response = await readJson<{ detail?: string }>("/v1/auth/magic-link", {
-      body: JSON.stringify({
-        callbackURL: `${window.location.origin}/trips/new`,
-        email,
-      }),
-      method: "POST",
-    });
-    setMagicLinkStatus(
-      response.detail ?? "If that email can receive mail, we sent a sign-in link.",
-    );
-  }
-
   async function saveSignedInTrip() {
     const next = persistDraft();
     if (!next) {
@@ -156,23 +127,6 @@ export default function NewTripPage() {
     if (result.ok && result.data.id) {
       clearTripDraft();
       router.push(`/trips/${result.data.id}/itinerary`);
-    }
-  }
-
-  async function continueWithGoogle() {
-    persistDraft();
-    const response = await fetch(apiUrl("/v1/auth/sign-in/social"), {
-      body: JSON.stringify({
-        callbackURL: `${window.location.origin}/trips/new`,
-        provider: "google",
-      }),
-      credentials: "include",
-      headers: { "content-type": "application/json" },
-      method: "POST",
-    });
-    const payload = (await response.json()) as { url?: string };
-    if (payload.url) {
-      window.location.assign(payload.url);
     }
   }
 
@@ -310,24 +264,9 @@ export default function NewTripPage() {
                 </Button>
               }
             >
-              <p>Use Google or a Magic Link. AMBLA does not use passwords.</p>
               <Stack gap={4}>
-                {methods.google ? (
-                  <Button onPress={() => void continueWithGoogle()} variant="secondary">
-                    Continue with Google
-                  </Button>
-                ) : null}
-                <form onSubmit={(event) => void requestMagicLink(event)}>
-                  <TextField
-                    label="Email"
-                    name="email"
-                    onChange={setEmail}
-                    type="email"
-                    value={email}
-                  />
-                  <Button type="submit">Email me a sign-in link</Button>
-                </form>
-                {magicLinkStatus ? <p role="status">{magicLinkStatus}</p> : null}
+                <p>Your draft stays right here — sign in and it becomes a private trip.</p>
+                <AuthPanel returnTo="/trips/new" />
               </Stack>
             </Dialog>
           )}

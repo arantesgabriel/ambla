@@ -7,7 +7,7 @@ import { useParams } from "next/navigation";
 
 import { requestJson } from "../../../lib/api";
 import { readItineraryHref } from "../../../lib/trip-nav";
-import styles from "../../page.module.css";
+import styles from "../../home/page.module.css";
 
 export default function TripOverviewPage() {
   const params = useParams<{ tripId: string }>();

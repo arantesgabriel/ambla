@@ -53,9 +53,10 @@ describe("new trip draft to account", () => {
     expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continue with Google" })).toBeVisible();
     await user.type(screen.getByLabelText("Email"), "ana@example.com");
-    await user.click(screen.getByRole("button", { name: "Email me a sign-in link" }));
+    await user.click(screen.getByRole("button", { name: "Continue with email" }));
+    expect(await screen.findByRole("heading", { name: "Check your email" })).toBeVisible();
     expect(
-      await screen.findByText("If that email can receive mail, we sent a sign-in link."),
+      screen.getByText("If that email can receive mail, we sent a sign-in link."),
     ).toBeVisible();
     expect(JSON.parse(sessionStorage.getItem("ambla.trip-draft.v1") ?? "{}")).toMatchObject({
       destination: "Lisbon",
