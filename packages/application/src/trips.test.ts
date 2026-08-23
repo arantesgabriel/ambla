@@ -159,6 +159,12 @@ describe("collaboration commands", () => {
       user: ana,
     });
     await trips.setPriority({
+      itemId: item.item.id,
+      level: "INTERESTED",
+      tripId: trip.id,
+      user: ana,
+    });
+    await trips.setPriority({
       actor: guestActor,
       itemId: item.item.id,
       level: "MUST_SEE",
@@ -167,6 +173,14 @@ describe("collaboration commands", () => {
     await expect(
       trips.createItem({ actor: guestActor, title: "Secret edit", tripId: trip.id, type: "PLACE" }),
     ).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(
+      trips.updateItem({
+        actor: guestActor,
+        itemId: item.item.id,
+        patch: { flexibility: { place: "FLEXIBLE" } },
+        tripId: trip.id,
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
     const claimed = await trips.claimGuest({
       guestIdentityId: joined.participant.guestIdentityId ?? "",
       user: leo,
@@ -174,7 +188,12 @@ describe("collaboration commands", () => {
     expect(claimed.claimedByUserId).toBe(leo.id);
     const asLeo = await trips.getTrip({ tripId: trip.id, user: leo });
     expect(asLeo.participant.id).toBe(joined.participant.id);
-    expect(asLeo.priorities[0]?.level).toBe("MUST_SEE");
+    expect(asLeo.priorities).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ level: "INTERESTED" }),
+        expect.objectContaining({ level: "MUST_SEE" }),
+      ]),
+    );
     expect(workspace.guestSessions[0]?.revokedAt).toBeDefined();
   });
 

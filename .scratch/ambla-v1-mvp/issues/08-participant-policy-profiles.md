@@ -1,6 +1,6 @@
 # 08 — Model participants, central Trip policies, preferences, and constraints
 
-**Status:** reopened
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ Every object policy server-side; negative outsider/cross-Trip tests; no mutable 
 
 ## Acceptance criteria
 
-- [ ] Central policy matrix returns consistent permissions for every access level and owner action.
-- [ ] Trip and participant preferences remain separately retrievable and group disagreement is visible.
-- [ ] Hard constraints outrank preferences.
-- [ ] Owner lifecycle commands cannot violate exactly-one-active-owner.
+- [x] Central policy matrix returns consistent permissions for every access level and owner action.
+- [x] Trip and participant preferences remain separately retrievable and group disagreement is visible.
+- [x] Hard constraints outrank preferences.
+- [x] Owner lifecycle commands cannot violate exactly-one-active-owner.
 
 ## Tests
 
@@ -66,3 +66,5 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 ## Comments
 
 2026-08-20 — Implemented with tickets 09–13 as M2. Domain `policy.ts` / `profile.ts`, application authorization, Prisma participants/profiles/constraints, travelers UI, and cross-Trip API negatives. Owner lifecycle still refuses leaving the only active owner.
+
+2026-08-23 — Revalidated through the Domain policy/context suite and retained API cross-Trip/PostgreSQL lifecycle coverage. All four acceptance criteria have executable assertions.

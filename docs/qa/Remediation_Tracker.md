@@ -64,7 +64,7 @@
 | AI-02 | complex job result has no completion UX/provider proof | 5 | 21 | done |
 | AI-03 | Fuel and live cross-currency FX adapters are absent | 5 | 16, 31 | done |
 | AR-01 | Application depends on concrete integration contracts | 2 | 01, 35 | done |
-| QA-01 | OpenAPI 3.1/client exist but are not generated from typed transport schemas | 3 | 35 | open |
+| QA-01 | OpenAPI 3.1/client exist but are not generated from typed transport schemas | 3 | 35 | done |
 | QA-02 | full-stack E2E and truthful release gate absent | 6 | 35 | in_progress |
 | QA-03 | root lint/typecheck/unit/format gates regress after remediation | 1 | 01, 35 | done |
 | OP-01 | PostgreSQL 18 compose mount is invalid | 7 | 01 | done |
@@ -92,6 +92,13 @@ Final independent rereviews on both Spec and Standards reported no remaining P1/
 isolating Vitest from the full-stack Playwright directory, fixing the generated client lint,
 typing the Resend boundary fixture, and making Worker health unit tests independent of a TCP bind.
 Application provider ports now depend only on Domain and the architecture gate enforces that rule.
+
+2026-08-23 phases 3–4: OpenAPI 3.1 now carries JSON Schemas generated from the exported Zod
+transport contracts, including real request/response/status metadata, and the route-keyed client no
+longer accepts a caller-selected response type. Generator drift and client serialization/type tests
+pass. Tickets 08, 10, 11 and 14 were reconciled against 34 focused Domain/Application/provider tests;
+their retained HTTP/PostgreSQL suite could not be rerun in this session because no container runtime
+was available, rather than because of an application failure.
 
 ## Closed Alpha gate
 

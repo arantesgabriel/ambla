@@ -1,6 +1,6 @@
 # 14 — Add a real place through provider-normalized search
 
-**Status:** reopened
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ Server key isolated, timeout/cancellation/retry policy, cost attribution without
 
 ## Acceptance criteria
 
-- [ ] Minimal search results normalize into AMBLA types and selected Place can back a TripItem.
-- [ ] Provider-specific types do not cross port boundary.
-- [ ] Places timeout/error returns manual path and preserves entered data.
-- [ ] Deep enrichment is not requested before candidate selection.
+- [x] Minimal search results normalize into AMBLA types and selected Place can back a TripItem.
+- [x] Provider-specific types do not cross port boundary.
+- [x] Places timeout/error returns manual path and preserves entered data.
+- [x] Deep enrichment is not requested before candidate selection.
 
 ## Tests
 
@@ -66,3 +66,5 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 ## Comments
 
 2026-08-20 — Place ≠ TripItem. Google Places adapter uses a minimal Field Mask; search degrades to the always-visible manual title. Selected candidates become AMBLA Places with hashed Google ids kept as ExternalPlaceReference only.
+
+2026-08-23 — Revalidated adapter normalization/minimal Field Mask/degradation fixtures, Application provider-port boundary, and API persistence of a selected normalized Place onto a TripItem.

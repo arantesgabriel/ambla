@@ -435,6 +435,20 @@ describe("collaborative trip authorization", () => {
     expect(retry.json().bookingId).toBe(booking.json().bookingId);
     expect(stale.statusCode).toBe(409);
     expect(listed.json().bookings[0].components).toHaveLength(2);
+    expect(listed.json().bookings[0].components).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          startLocalDate: "2026-09-01",
+          startLocalTime: "08:10",
+          timezone: "Europe/Lisbon",
+        }),
+        expect.objectContaining({
+          startLocalDate: "2026-09-08",
+          startLocalTime: "19:40",
+          timezone: "Europe/Rome",
+        }),
+      ]),
+    );
   });
 
   it("allows exactly one of two clients writing the same revision without overwrite", async () => {

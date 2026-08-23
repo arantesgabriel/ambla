@@ -1,6 +1,6 @@
 # 10 — Express individual priorities and every Fixed/Flexible dimension
 
-**Status:** reopened
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ PARTICIPATE may set own priority but not edit official item; cross-participant/c
 
 ## Acceptance criteria
 
-- [ ] Guest and registered participant set independent priorities and see projection without lost attribution.
-- [ ] Every flexibility dimension round-trips independently.
-- [ ] Unspecified fields are not treated as permission; fixed participant set is preserved.
-- [ ] Permission matrix rejects unauthorized flexibility edits.
+- [x] Guest and registered participant set independent priorities and see projection without lost attribution.
+- [x] Every flexibility dimension round-trips independently.
+- [x] Unspecified fields are not treated as permission; fixed participant set is preserved.
+- [x] Permission matrix rejects unauthorized flexibility edits.
 
 ## Tests
 
@@ -66,3 +66,5 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 ## Comments
 
 2026-08-20 — Individual MUST_SEE / INTERESTED / IF_TIME plus per-dimension FIXED / FLEXIBLE / UNSPECIFIED. Itinerary exposes Must see and Place and date fixed. PARTICIPATE may set own priority; official flexibility requires EDIT.
+
+2026-08-23 — Application regression now proves registered and guest priorities coexist through claim and that a PARTICIPATE actor cannot mutate official flexibility. Domain coverage retains all six dimensions and fixed-participant semantics.

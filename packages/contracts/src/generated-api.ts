@@ -39,6 +39,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -70,6 +100,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -101,6 +161,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -132,6 +222,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -140,6 +260,16 @@ export const openApiDocument = {
       "post": {
         "operationId": "POST_v1_ambla_plan",
         "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/planWithAmblaRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful response"
@@ -163,6 +293,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -194,6 +354,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       },
@@ -223,6 +413,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -233,7 +453,14 @@ export const openApiDocument = {
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful response"
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/magicLinkAcceptedSchema"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -254,6 +481,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -264,7 +521,14 @@ export const openApiDocument = {
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful response"
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/authMethodsSchema"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -285,6 +549,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -316,6 +610,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -326,7 +650,14 @@ export const openApiDocument = {
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful response"
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/homeContextSchema"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -347,6 +678,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -355,8 +716,18 @@ export const openApiDocument = {
       "post": {
         "operationId": "POST_v1_join",
         "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/joinTripRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful response"
           },
           "400": {
@@ -378,6 +749,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -388,7 +789,14 @@ export const openApiDocument = {
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful response"
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/currentUserSchema"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -409,15 +817,62 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       },
       "patch": {
         "operationId": "PATCH_v1_me",
         "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/correctProfileRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
-            "description": "Successful response"
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/currentUserSchema"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -438,6 +893,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -469,6 +954,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -479,7 +994,14 @@ export const openApiDocument = {
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful response"
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/personalDataExportSchema"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -500,6 +1022,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -510,7 +1062,14 @@ export const openApiDocument = {
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful response"
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/privacyInventorySchema"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -531,6 +1090,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -541,7 +1130,14 @@ export const openApiDocument = {
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful response"
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tripListSchema"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -562,15 +1158,62 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       },
       "post": {
         "operationId": "POST_v1_trips",
         "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/tripDraftSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
-            "description": "Successful response"
+          "201": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tripSummarySchema"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -591,6 +1234,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -610,7 +1283,14 @@ export const openApiDocument = {
         ],
         "responses": {
           "200": {
-            "description": "Successful response"
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tripDetailSchema"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -631,6 +1311,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -648,6 +1358,16 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/askAmblaRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful response"
@@ -671,6 +1391,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -688,8 +1438,18 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/enqueueAmblaJobRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "202": {
             "description": "Successful response"
           },
           "400": {
@@ -711,6 +1471,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -759,6 +1549,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -799,6 +1619,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -816,6 +1666,16 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/askAmblaRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful response"
@@ -839,6 +1699,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -879,6 +1769,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -919,6 +1839,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       },
@@ -934,8 +1884,18 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/createBookingRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful response"
           },
           "400": {
@@ -957,6 +1917,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -997,6 +1987,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -1037,6 +2057,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -1054,8 +2104,18 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/createConstraintRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful response"
           },
           "400": {
@@ -1077,6 +2137,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -1094,8 +2184,18 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/createDayRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful response"
           },
           "400": {
@@ -1117,6 +2217,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -1134,8 +2264,18 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/createDestinationRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful response"
           },
           "400": {
@@ -1157,6 +2297,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -1197,6 +2367,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -1237,6 +2437,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       },
@@ -1252,8 +2482,18 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/createIdeaRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful response"
           },
           "400": {
@@ -1275,6 +2515,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -1315,6 +2585,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       },
@@ -1330,8 +2630,18 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/captureInboxRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful response"
           },
           "400": {
@@ -1353,6 +2663,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -1378,6 +2718,16 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/updateInboxCandidateRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful response"
@@ -1401,6 +2751,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -1426,6 +2806,16 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acceptInboxRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful response"
@@ -1449,6 +2839,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -1497,6 +2917,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -1514,8 +2964,18 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/pasteInboxLinkRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful response"
           },
           "400": {
@@ -1537,6 +2997,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -1554,8 +3044,18 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/createItemRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful response"
           },
           "400": {
@@ -1577,6 +3077,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -1625,6 +3155,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       },
@@ -1648,6 +3208,16 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/updateItemRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful response"
@@ -1671,6 +3241,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -1696,6 +3296,16 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/updateFlexibilityRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful response"
@@ -1719,6 +3329,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -1767,6 +3407,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -1792,6 +3462,16 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/moveItemRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful response"
@@ -1815,6 +3495,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -1840,6 +3550,16 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/setPriorityRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful response"
@@ -1863,6 +3583,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -1911,6 +3661,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -1930,7 +3710,14 @@ export const openApiDocument = {
         ],
         "responses": {
           "200": {
-            "description": "Successful response"
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/journeySchema"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -1951,6 +3738,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       },
@@ -1966,8 +3783,18 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/createRoadJourneyRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful response"
           },
           "400": {
@@ -1989,6 +3816,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -2037,6 +3894,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -2062,6 +3949,16 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/updateJourneyProfileRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful response"
@@ -2085,6 +3982,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -2133,6 +4060,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -2181,6 +4138,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -2206,6 +4193,16 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acceptSmartStopRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful response"
@@ -2229,6 +4226,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -2254,6 +4281,16 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acceptSmartStopRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful response"
@@ -2277,6 +4314,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -2317,6 +4384,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -2334,6 +4431,16 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/updateProfileRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful response"
@@ -2357,6 +4464,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -2397,6 +4534,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -2422,6 +4589,16 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/changeAccessRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful response"
@@ -2445,6 +4622,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -2462,6 +4669,16 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/searchPlacesRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful response"
@@ -2485,6 +4702,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -2502,6 +4749,16 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/updateProfileRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful response"
@@ -2525,6 +4782,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -2565,6 +4852,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       },
@@ -2580,8 +4897,18 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/createProposalRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful response"
           },
           "400": {
@@ -2603,6 +4930,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -2651,6 +5008,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -2676,6 +5063,16 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/adjustProposalRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful response"
@@ -2699,6 +5096,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -2747,6 +5174,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -2795,6 +5252,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -2843,6 +5330,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -2883,6 +5400,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       },
@@ -2898,8 +5445,18 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/createShareLinkRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful response"
           },
           "400": {
@@ -2921,6 +5478,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -2969,6 +5556,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -2988,7 +5605,14 @@ export const openApiDocument = {
         ],
         "responses": {
           "200": {
-            "description": "Successful response"
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/timelineSchema"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -3009,6 +5633,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -3028,7 +5682,14 @@ export const openApiDocument = {
         ],
         "responses": {
           "200": {
-            "description": "Successful response"
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/todaySchema"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -3049,6 +5710,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -3066,6 +5757,16 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/locationContextRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful response"
@@ -3089,6 +5790,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -3106,8 +5837,18 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/delayRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful response"
           },
           "400": {
@@ -3129,6 +5870,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -3146,8 +5917,18 @@ export const openApiDocument = {
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/createTravelLegRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful response"
           },
           "400": {
@@ -3169,6 +5950,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -3217,6 +6028,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -3257,6 +6098,36 @@ export const openApiDocument = {
               }
             },
             "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
           }
         }
       }
@@ -3287,6 +6158,3033 @@ export const openApiDocument = {
           "status"
         ],
         "type": "object"
+      },
+      "planWithAmblaRequestSchema": {
+        "type": "object",
+        "properties": {
+          "intent": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "intent"
+        ]
+      },
+      "magicLinkAcceptedSchema": {
+        "type": "object",
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "const": "accepted"
+          }
+        },
+        "required": [
+          "detail",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "authMethodsSchema": {
+        "type": "object",
+        "properties": {
+          "google": {
+            "type": "boolean"
+          },
+          "magicLink": {
+            "type": "boolean",
+            "const": true
+          },
+          "password": {
+            "type": "boolean",
+            "const": false
+          }
+        },
+        "required": [
+          "google",
+          "magicLink",
+          "password"
+        ],
+        "additionalProperties": false
+      },
+      "homeContextSchema": {
+        "type": "object",
+        "properties": {
+          "context": {
+            "type": "string",
+            "enum": [
+              "empty",
+              "planning",
+              "upcoming",
+              "active",
+              "past"
+            ]
+          },
+          "trip": {
+            "type": "object",
+            "properties": {
+              "administrativeState": {
+                "type": "string",
+                "enum": [
+                  "OPEN",
+                  "ARCHIVED",
+                  "CANCELLED"
+                ]
+              },
+              "defaultCurrency": {
+                "type": "string"
+              },
+              "destinationName": {
+                "type": "string"
+              },
+              "endDate": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "phase": {
+                "type": "string",
+                "enum": [
+                  "PLANNING",
+                  "UPCOMING",
+                  "ACTIVE",
+                  "PAST"
+                ]
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "startDate": {
+                "type": "string"
+              },
+              "travelerCount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "administrativeState",
+              "defaultCurrency",
+              "id",
+              "name",
+              "phase",
+              "revision",
+              "travelerCount"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "context"
+        ],
+        "additionalProperties": false
+      },
+      "joinTripRequestSchema": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 4
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "token": {
+            "type": "string",
+            "minLength": 16
+          }
+        }
+      },
+      "currentUserSchema": {
+        "type": "object",
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "displayName",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "correctProfileRequestSchema": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "displayName"
+        ]
+      },
+      "personalDataExportSchema": {
+        "type": "object",
+        "properties": {
+          "exportedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+          },
+          "inventory": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "legalBasis": {
+                  "type": "string"
+                },
+                "purpose": {
+                  "type": "string"
+                },
+                "retention": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "legalBasis",
+                "purpose",
+                "retention",
+                "title"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "trips": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "destinationName": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "user": {
+            "type": "object",
+            "properties": {
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              "displayName": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "createdAt",
+              "displayName",
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "exportedAt",
+          "inventory",
+          "trips",
+          "user"
+        ],
+        "additionalProperties": false
+      },
+      "privacyInventorySchema": {
+        "type": "object",
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "legalBasis": {
+                  "type": "string"
+                },
+                "purpose": {
+                  "type": "string"
+                },
+                "retention": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "legalBasis",
+                "purpose",
+                "retention",
+                "title"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "categories"
+        ],
+        "additionalProperties": false
+      },
+      "tripListSchema": {
+        "type": "object",
+        "properties": {
+          "trips": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "administrativeState": {
+                  "type": "string",
+                  "enum": [
+                    "OPEN",
+                    "ARCHIVED",
+                    "CANCELLED"
+                  ]
+                },
+                "defaultCurrency": {
+                  "type": "string"
+                },
+                "destinationName": {
+                  "type": "string"
+                },
+                "endDate": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "phase": {
+                  "type": "string",
+                  "enum": [
+                    "PLANNING",
+                    "UPCOMING",
+                    "ACTIVE",
+                    "PAST"
+                  ]
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "startDate": {
+                  "type": "string"
+                },
+                "travelerCount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "administrativeState",
+                "defaultCurrency",
+                "id",
+                "name",
+                "phase",
+                "revision",
+                "travelerCount"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "trips"
+        ],
+        "additionalProperties": false
+      },
+      "tripDraftSchema": {
+        "type": "object",
+        "properties": {
+          "defaultCurrency": {
+            "default": "USD",
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 1
+          },
+          "endDate": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "startDate": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "tripSummarySchema": {
+        "type": "object",
+        "properties": {
+          "administrativeState": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "ARCHIVED",
+              "CANCELLED"
+            ]
+          },
+          "defaultCurrency": {
+            "type": "string"
+          },
+          "destinationName": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "PLANNING",
+              "UPCOMING",
+              "ACTIVE",
+              "PAST"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "travelerCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "administrativeState",
+          "defaultCurrency",
+          "id",
+          "name",
+          "phase",
+          "revision",
+          "travelerCount"
+        ],
+        "additionalProperties": false
+      },
+      "tripDetailSchema": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "ordinal": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "primaryDestinationId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "ordinal"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "order": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "placeId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "order"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "assignedParticipantIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "dayId": {
+                  "type": "string"
+                },
+                "destinationId": {
+                  "type": "string"
+                },
+                "durationMinutes": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "endTime": {
+                  "type": "string"
+                },
+                "flexibility": {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "enum": [
+                        "FIXED",
+                        "FLEXIBLE",
+                        "UNSPECIFIED"
+                      ]
+                    },
+                    "duration": {
+                      "type": "string",
+                      "enum": [
+                        "FIXED",
+                        "FLEXIBLE",
+                        "UNSPECIFIED"
+                      ]
+                    },
+                    "endTime": {
+                      "type": "string",
+                      "enum": [
+                        "FIXED",
+                        "FLEXIBLE",
+                        "UNSPECIFIED"
+                      ]
+                    },
+                    "participants": {
+                      "type": "string",
+                      "enum": [
+                        "FIXED",
+                        "FLEXIBLE",
+                        "UNSPECIFIED"
+                      ]
+                    },
+                    "place": {
+                      "type": "string",
+                      "enum": [
+                        "FIXED",
+                        "FLEXIBLE",
+                        "UNSPECIFIED"
+                      ]
+                    },
+                    "startTime": {
+                      "type": "string",
+                      "enum": [
+                        "FIXED",
+                        "FLEXIBLE",
+                        "UNSPECIFIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "duration",
+                    "endTime",
+                    "participants",
+                    "place",
+                    "startTime"
+                  ],
+                  "additionalProperties": false
+                },
+                "id": {
+                  "type": "string"
+                },
+                "notes": {
+                  "type": "string"
+                },
+                "placeId": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "scheduledDate": {
+                  "type": "string"
+                },
+                "startTime": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "IDEA",
+                    "PLANNED",
+                    "CONFIRMED",
+                    "COMPLETED",
+                    "SKIPPED"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "PLACE",
+                    "RESTAURANT",
+                    "LODGING",
+                    "ACTIVITY",
+                    "EVENT",
+                    "TRANSPORT",
+                    "CUSTOM",
+                    "FREE_TIME"
+                  ]
+                }
+              },
+              "required": [
+                "flexibility",
+                "id",
+                "position",
+                "status",
+                "title",
+                "type"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "overview": {
+            "type": "object",
+            "properties": {
+              "costLines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "amount": {
+                      "type": "string"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "currency",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "ideaCount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "inboxOpenCount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "nextAction": {
+                "type": "object",
+                "properties": {
+                  "detail": {
+                    "type": "string"
+                  },
+                  "href": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "detail",
+                  "href",
+                  "label"
+                ],
+                "additionalProperties": false
+              },
+              "participantNames": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "signals": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "href": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "inbox",
+                        "idea",
+                        "booking",
+                        "change",
+                        "conflict"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "detail",
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "tripId": {
+                "type": "string"
+              },
+              "tripName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "costLines",
+              "ideaCount",
+              "inboxOpenCount",
+              "nextAction",
+              "participantNames",
+              "signals",
+              "tripId",
+              "tripName"
+            ],
+            "additionalProperties": false
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "PLANNING",
+              "UPCOMING",
+              "ACTIVE",
+              "PAST"
+            ]
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "address": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "latitude": {
+                  "type": "number"
+                },
+                "longitude": {
+                  "type": "number"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "timezone": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "timeline": {
+            "type": "object",
+            "properties": {
+              "rows": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "destinationName": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "const": "day"
+                        },
+                        "ordinal": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "kind",
+                        "ordinal",
+                        "title"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "dayId": {
+                          "type": "string"
+                        },
+                        "durationMinutes": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "endTime": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "const": "item"
+                        },
+                        "position": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "startTime": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "IDEA",
+                            "PLANNED",
+                            "CONFIRMED",
+                            "COMPLETED",
+                            "SKIPPED"
+                          ]
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "PLACE",
+                            "RESTAURANT",
+                            "LODGING",
+                            "ACTIVITY",
+                            "EVENT",
+                            "TRANSPORT",
+                            "CUSTOM",
+                            "FREE_TIME"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "kind",
+                        "position",
+                        "status",
+                        "title",
+                        "type"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "dayId": {
+                          "type": "string"
+                        },
+                        "distanceLabel": {
+                          "type": "string"
+                        },
+                        "durationLabel": {
+                          "type": "string"
+                        },
+                        "fromItemId": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "const": "travel"
+                        },
+                        "provenanceLabel": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string",
+                          "const": "Travel"
+                        },
+                        "toItemId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "fromItemId",
+                        "id",
+                        "kind",
+                        "provenanceLabel",
+                        "title",
+                        "toItemId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "const": "unplaced"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "const": "unplaced"
+                        },
+                        "title": {
+                          "type": "string",
+                          "const": "Unplaced"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "kind",
+                        "title"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            },
+            "required": [
+              "rows"
+            ],
+            "additionalProperties": false
+          },
+          "travelLegs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "destinationItemId": {
+                  "type": "string"
+                },
+                "distanceLabel": {
+                  "type": "string"
+                },
+                "durationLabel": {
+                  "type": "string"
+                },
+                "fxQuote": {
+                  "type": "object",
+                  "properties": {
+                    "amount": {
+                      "type": "string"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "observedAt": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "currency",
+                    "observedAt",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                },
+                "id": {
+                  "type": "string"
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "CAR",
+                    "TRAIN",
+                    "FLIGHT",
+                    "BUS",
+                    "FERRY",
+                    "WALK",
+                    "OTHER"
+                  ]
+                },
+                "originItemId": {
+                  "type": "string"
+                },
+                "originalCost": {
+                  "type": "object",
+                  "properties": {
+                    "amount": {
+                      "type": "string"
+                    },
+                    "currency": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "currency"
+                  ],
+                  "additionalProperties": false
+                },
+                "provenanceLabel": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "PLANNING",
+                    "READY",
+                    "ACTIVE",
+                    "ARRIVED",
+                    "CANCELLED"
+                  ]
+                }
+              },
+              "required": [
+                "destinationItemId",
+                "id",
+                "mode",
+                "originItemId",
+                "provenanceLabel",
+                "state"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "trip": {
+            "type": "object",
+            "properties": {
+              "administrativeState": {
+                "type": "string",
+                "enum": [
+                  "OPEN",
+                  "ARCHIVED",
+                  "CANCELLED"
+                ]
+              },
+              "defaultCurrency": {
+                "type": "string"
+              },
+              "destinationName": {
+                "type": "string"
+              },
+              "endDate": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "phase": {
+                "type": "string",
+                "enum": [
+                  "PLANNING",
+                  "UPCOMING",
+                  "ACTIVE",
+                  "PAST"
+                ]
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "startDate": {
+                "type": "string"
+              },
+              "travelerCount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "administrativeState",
+              "defaultCurrency",
+              "id",
+              "name",
+              "phase",
+              "revision",
+              "travelerCount"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "days",
+          "destinations",
+          "items",
+          "phase",
+          "revision",
+          "timeline",
+          "trip"
+        ],
+        "additionalProperties": false
+      },
+      "askAmblaRequestSchema": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "question"
+        ]
+      },
+      "enqueueAmblaJobRequestSchema": {
+        "type": "object",
+        "properties": {
+          "correlationId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "BUILD",
+              "REVIEW",
+              "REPLAN"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "createBookingRequestSchema": {
+        "type": "object",
+        "properties": {
+          "components": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "destinationPlaceId": {
+                  "type": "string"
+                },
+                "endLocalDate": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "endLocalTime": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "originPlaceId": {
+                  "type": "string"
+                },
+                "placeId": {
+                  "type": "string"
+                },
+                "startLocalDate": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "startLocalTime": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "timezone": {
+                  "type": "string"
+                },
+                "tripItemId": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "SEGMENT",
+                    "STAY",
+                    "SEAT",
+                    "TRANSFER",
+                    "OTHER"
+                  ]
+                }
+              }
+            }
+          },
+          "confirmationCode": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "CONFIRMED",
+              "CANCELLED",
+              "COMPLETED"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "FLIGHT",
+              "LODGING",
+              "TRAIN",
+              "RESTAURANT",
+              "ACTIVITY",
+              "RENTAL_CAR",
+              "OTHER"
+            ]
+          }
+        },
+        "required": [
+          "components",
+          "type"
+        ]
+      },
+      "createConstraintRequestSchema": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "TRIP",
+              "PARTICIPANT"
+            ]
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "scope",
+          "type",
+          "value"
+        ]
+      },
+      "createDayRequestSchema": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "createDestinationRequestSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "placeId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "createIdeaRequestSchema": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "PLACE",
+              "RESTAURANT",
+              "LODGING",
+              "ACTIVITY",
+              "EVENT",
+              "TRANSPORT",
+              "CUSTOM",
+              "FREE_TIME"
+            ]
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "captureInboxRequestSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "updateInboxCandidateRequestSchema": {
+        "type": "object",
+        "properties": {
+          "bookingType": {
+            "type": "string",
+            "enum": [
+              "FLIGHT",
+              "LODGING",
+              "TRAIN",
+              "RESTAURANT",
+              "ACTIVITY",
+              "RENTAL_CAR",
+              "OTHER"
+            ]
+          },
+          "itemType": {
+            "type": "string",
+            "enum": [
+              "PLACE",
+              "RESTAURANT",
+              "LODGING",
+              "ACTIVITY",
+              "EVENT",
+              "TRANSPORT",
+              "CUSTOM",
+              "FREE_TIME"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "IDEA",
+              "PLACE",
+              "BOOKING",
+              "UNKNOWN"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "acceptInboxRequestSchema": {
+        "type": "object",
+        "properties": {
+          "dayId": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "IDEA",
+              "ITINERARY",
+              "BOOKING"
+            ]
+          }
+        },
+        "required": [
+          "target"
+        ]
+      },
+      "pasteInboxLinkRequestSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "createItemRequestSchema": {
+        "type": "object",
+        "properties": {
+          "dayId": {
+            "type": "string"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "endTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "placeCandidate": {
+            "type": "object",
+            "properties": {
+              "address": {
+                "type": "string"
+              },
+              "category": {
+                "type": "string"
+              },
+              "confidence": {
+                "type": "string",
+                "enum": [
+                  "USER_CONFIRMED",
+                  "TRUSTED_SOURCE",
+                  "ESTIMATED",
+                  "UNVERIFIED"
+                ]
+              },
+              "externalId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "provider": {
+                "type": "string",
+                "const": "GOOGLE"
+              }
+            },
+            "required": [
+              "confidence",
+              "externalId",
+              "name",
+              "provider"
+            ]
+          },
+          "scheduledDate": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "startTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "PLACE",
+              "RESTAURANT",
+              "LODGING",
+              "ACTIVITY",
+              "EVENT",
+              "TRANSPORT",
+              "CUSTOM",
+              "FREE_TIME"
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "type"
+        ]
+      },
+      "updateItemRequestSchema": {
+        "type": "object",
+        "properties": {
+          "dayId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "durationMinutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endTime": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "placeCandidate": {
+            "type": "object",
+            "properties": {
+              "address": {
+                "type": "string"
+              },
+              "category": {
+                "type": "string"
+              },
+              "confidence": {
+                "type": "string",
+                "enum": [
+                  "USER_CONFIRMED",
+                  "TRUSTED_SOURCE",
+                  "ESTIMATED",
+                  "UNVERIFIED"
+                ]
+              },
+              "externalId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "provider": {
+                "type": "string",
+                "const": "GOOGLE"
+              }
+            },
+            "required": [
+              "confidence",
+              "externalId",
+              "name",
+              "provider"
+            ]
+          },
+          "scheduledDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startTime": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "PLACE",
+              "RESTAURANT",
+              "LODGING",
+              "ACTIVITY",
+              "EVENT",
+              "TRANSPORT",
+              "CUSTOM",
+              "FREE_TIME"
+            ]
+          },
+          "destinationId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "updateFlexibilityRequestSchema": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "FLEXIBLE",
+              "UNSPECIFIED"
+            ]
+          },
+          "duration": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "FLEXIBLE",
+              "UNSPECIFIED"
+            ]
+          },
+          "endTime": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "FLEXIBLE",
+              "UNSPECIFIED"
+            ]
+          },
+          "participants": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "FLEXIBLE",
+              "UNSPECIFIED"
+            ]
+          },
+          "place": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "FLEXIBLE",
+              "UNSPECIFIED"
+            ]
+          },
+          "startTime": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "FLEXIBLE",
+              "UNSPECIFIED"
+            ]
+          }
+        }
+      },
+      "moveItemRequestSchema": {
+        "type": "object",
+        "properties": {
+          "dayId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down"
+            ]
+          }
+        }
+      },
+      "setPriorityRequestSchema": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "MUST_SEE",
+              "INTERESTED",
+              "IF_TIME"
+            ]
+          }
+        },
+        "required": [
+          "level"
+        ]
+      },
+      "journeySchema": {
+        "type": "object",
+        "properties": {
+          "activePlanId": {
+            "type": "string"
+          },
+          "arrivalLabel": {
+            "type": "string"
+          },
+          "anchor": {
+            "type": "object",
+            "properties": {
+              "protected": {
+                "type": "boolean"
+              },
+              "timeLabel": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "protected",
+              "timeLabel",
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          "degraded": {
+            "type": "boolean"
+          },
+          "destinationTitle": {
+            "type": "string"
+          },
+          "distanceLabel": {
+            "type": "string"
+          },
+          "drivingTimeLabel": {
+            "type": "string"
+          },
+          "journeyTimeLabel": {
+            "type": "string"
+          },
+          "nextStop": {
+            "type": "object",
+            "properties": {
+              "protected": {
+                "type": "boolean"
+              },
+              "timeLabel": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "protected",
+              "timeLabel",
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          "originTitle": {
+            "type": "string"
+          },
+          "planVersion": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "profile": {
+            "type": "object",
+            "properties": {
+              "detourTolerance": {
+                "type": "string",
+                "enum": [
+                  "MINIMAL",
+                  "MODERATE",
+                  "FLEXIBLE"
+                ]
+              },
+              "interestingStopsPreference": {
+                "type": "string",
+                "enum": [
+                  "NONE",
+                  "OCCASIONAL",
+                  "OPEN"
+                ]
+              },
+              "nightDrivingPreference": {
+                "type": "string",
+                "enum": [
+                  "AVOID",
+                  "ACCEPT",
+                  "UNSPECIFIED"
+                ]
+              },
+              "stopPreference": {
+                "type": "string",
+                "enum": [
+                  "FEW",
+                  "BALANCED",
+                  "FREQUENT"
+                ]
+              },
+              "travelLegId": {
+                "type": "string"
+              },
+              "vehicleContext": {
+                "type": "object",
+                "properties": {
+                  "averageConsumption": {
+                    "type": "number"
+                  },
+                  "energyType": {
+                    "type": "string",
+                    "enum": [
+                      "GASOLINE",
+                      "ETHANOL",
+                      "DIESEL",
+                      "HYBRID",
+                      "ELECTRIC",
+                      "UNKNOWN"
+                    ]
+                  }
+                },
+                "required": [
+                  "energyType"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "detourTolerance",
+              "interestingStopsPreference",
+              "nightDrivingPreference",
+              "stopPreference",
+              "travelLegId",
+              "vehicleContext"
+            ],
+            "additionalProperties": false
+          },
+          "providersAvailable": {
+            "type": "object",
+            "properties": {
+              "routes": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "routes"
+            ],
+            "additionalProperties": false
+          },
+          "weather": {
+            "type": "object",
+            "properties": {
+              "confidence": {
+                "type": "string"
+              },
+              "observedAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {}
+                ]
+              },
+              "source": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "confidence",
+              "observedAt",
+              "source",
+              "summary"
+            ],
+            "additionalProperties": false
+          },
+          "fuel": {
+            "type": "object",
+            "properties": {
+              "available": {
+                "type": "boolean"
+              },
+              "label": {
+                "type": "string"
+              },
+              "observedAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {}
+                ]
+              },
+              "source": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "available",
+              "label"
+            ],
+            "additionalProperties": false
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PLANNING",
+              "READY",
+              "ACTIVE",
+              "ARRIVED",
+              "CANCELLED"
+            ]
+          },
+          "stops": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "purposes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "SUGGESTED",
+                    "PLANNED",
+                    "CONFIRMED",
+                    "SKIPPED",
+                    "COMPLETED"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "position",
+                "purposes",
+                "state",
+                "title"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "travelLegId": {
+            "type": "string"
+          },
+          "tripId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "activePlanId",
+          "arrivalLabel",
+          "degraded",
+          "destinationTitle",
+          "drivingTimeLabel",
+          "journeyTimeLabel",
+          "originTitle",
+          "planVersion",
+          "profile",
+          "providersAvailable",
+          "state",
+          "stops",
+          "travelLegId",
+          "tripId"
+        ],
+        "additionalProperties": false
+      },
+      "createRoadJourneyRequestSchema": {
+        "type": "object",
+        "properties": {
+          "activate": {
+            "type": "boolean"
+          },
+          "destinationItemId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "originItemId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "plannedDeparture": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "profile": {
+            "type": "object",
+            "properties": {
+              "detourTolerance": {
+                "type": "string",
+                "enum": [
+                  "MINIMAL",
+                  "MODERATE",
+                  "FLEXIBLE"
+                ]
+              },
+              "interestingStopsPreference": {
+                "type": "string",
+                "enum": [
+                  "NONE",
+                  "OCCASIONAL",
+                  "OPEN"
+                ]
+              },
+              "nightDrivingPreference": {
+                "type": "string",
+                "enum": [
+                  "AVOID",
+                  "ACCEPT",
+                  "UNSPECIFIED"
+                ]
+              },
+              "stopPreference": {
+                "type": "string",
+                "enum": [
+                  "FEW",
+                  "BALANCED",
+                  "FREQUENT"
+                ]
+              }
+            }
+          },
+          "stops": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "itemId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "purposes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "COFFEE",
+                      "MEAL",
+                      "REST",
+                      "FUEL",
+                      "CHARGE",
+                      "BATHROOM",
+                      "OVERNIGHT",
+                      "EXPERIENCE",
+                      "PICKUP",
+                      "CUSTOM"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "itemId"
+              ]
+            }
+          }
+        },
+        "required": [
+          "destinationItemId",
+          "originItemId"
+        ]
+      },
+      "updateJourneyProfileRequestSchema": {
+        "type": "object",
+        "properties": {
+          "detourTolerance": {
+            "type": "string",
+            "enum": [
+              "MINIMAL",
+              "MODERATE",
+              "FLEXIBLE"
+            ]
+          },
+          "interestingStopsPreference": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "OCCASIONAL",
+              "OPEN"
+            ]
+          },
+          "nightDrivingPreference": {
+            "type": "string",
+            "enum": [
+              "AVOID",
+              "ACCEPT",
+              "UNSPECIFIED"
+            ]
+          },
+          "stopPreference": {
+            "type": "string",
+            "enum": [
+              "FEW",
+              "BALANCED",
+              "FREQUENT"
+            ]
+          }
+        }
+      },
+      "acceptSmartStopRequestSchema": {
+        "type": "object",
+        "properties": {
+          "candidateId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "candidateId"
+        ]
+      },
+      "updateProfileRequestSchema": {
+        "type": "object",
+        "properties": {
+          "budgetSensitivity": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MODERATE",
+              "HIGH"
+            ]
+          },
+          "interests": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pace": {
+            "type": "string",
+            "enum": [
+              "RELAXED",
+              "BALANCED",
+              "PACKED"
+            ]
+          },
+          "transportPreferences": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "walkingPreference": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MODERATE",
+              "HIGH"
+            ]
+          }
+        }
+      },
+      "changeAccessRequestSchema": {
+        "type": "object",
+        "properties": {
+          "accessLevel": {
+            "type": "string",
+            "enum": [
+              "VIEW",
+              "PARTICIPATE",
+              "EDIT"
+            ]
+          }
+        },
+        "required": [
+          "accessLevel"
+        ]
+      },
+      "searchPlacesRequestSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "createProposalRequestSchema": {
+        "type": "object",
+        "properties": {
+          "changeSet": {
+            "type": "object",
+            "properties": {
+              "impact": {
+                "type": "string",
+                "minLength": 1
+              },
+              "operations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "itemId": {
+                      "type": "string"
+                    },
+                    "payload": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "summary": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "ADD_ITEM",
+                        "MOVE_ITEM",
+                        "UPDATE_ITEM",
+                        "UPDATE_SCHEDULE",
+                        "UPDATE_FLEXIBILITY",
+                        "REMOVE_FROM_PLAN",
+                        "ADD_ROUTE_STOP",
+                        "REMOVE_ROUTE_STOP",
+                        "REPLACE_ROUTE_STOP",
+                        "UPDATE_ROUTE_PLAN",
+                        "UPDATE_TRIP_PREFERENCE",
+                        "ADD_CONSTRAINT",
+                        "REMOVE_CONSTRAINT",
+                        "OTHER"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "summary",
+                    "type"
+                  ]
+                }
+              },
+              "summary": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "impact",
+              "operations",
+              "summary"
+            ]
+          }
+        },
+        "required": [
+          "changeSet"
+        ]
+      },
+      "adjustProposalRequestSchema": {
+        "type": "object",
+        "properties": {
+          "changeSet": {
+            "type": "object",
+            "properties": {
+              "impact": {
+                "type": "string",
+                "minLength": 1
+              },
+              "operations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "itemId": {
+                      "type": "string"
+                    },
+                    "payload": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "summary": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "ADD_ITEM",
+                        "MOVE_ITEM",
+                        "UPDATE_ITEM",
+                        "UPDATE_SCHEDULE",
+                        "UPDATE_FLEXIBILITY",
+                        "REMOVE_FROM_PLAN",
+                        "ADD_ROUTE_STOP",
+                        "REMOVE_ROUTE_STOP",
+                        "REPLACE_ROUTE_STOP",
+                        "UPDATE_ROUTE_PLAN",
+                        "UPDATE_TRIP_PREFERENCE",
+                        "ADD_CONSTRAINT",
+                        "REMOVE_CONSTRAINT",
+                        "OTHER"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "summary",
+                    "type"
+                  ]
+                }
+              },
+              "summary": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "impact",
+              "operations",
+              "summary"
+            ]
+          }
+        },
+        "required": [
+          "changeSet"
+        ]
+      },
+      "createShareLinkRequestSchema": {
+        "type": "object",
+        "properties": {
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+          }
+        }
+      },
+      "timelineSchema": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": "string"
+                    },
+                    "destinationName": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "const": "day"
+                    },
+                    "ordinal": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "ordinal",
+                    "title"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "dayId": {
+                      "type": "string"
+                    },
+                    "durationMinutes": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "endTime": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "const": "item"
+                    },
+                    "position": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "startTime": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "IDEA",
+                        "PLANNED",
+                        "CONFIRMED",
+                        "COMPLETED",
+                        "SKIPPED"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "PLACE",
+                        "RESTAURANT",
+                        "LODGING",
+                        "ACTIVITY",
+                        "EVENT",
+                        "TRANSPORT",
+                        "CUSTOM",
+                        "FREE_TIME"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "position",
+                    "status",
+                    "title",
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "dayId": {
+                      "type": "string"
+                    },
+                    "distanceLabel": {
+                      "type": "string"
+                    },
+                    "durationLabel": {
+                      "type": "string"
+                    },
+                    "fromItemId": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "const": "travel"
+                    },
+                    "provenanceLabel": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string",
+                      "const": "Travel"
+                    },
+                    "toItemId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "fromItemId",
+                    "id",
+                    "kind",
+                    "provenanceLabel",
+                    "title",
+                    "toItemId"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "unplaced"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "const": "unplaced"
+                    },
+                    "title": {
+                      "type": "string",
+                      "const": "Unplaced"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "title"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "additionalProperties": false
+      },
+      "todaySchema": {
+        "type": "object",
+        "properties": {
+          "civilDate": {
+            "type": "string"
+          },
+          "clockTime": {
+            "type": "string"
+          },
+          "dayId": {
+            "type": "string"
+          },
+          "importantChange": {
+            "type": "object",
+            "properties": {
+              "detail": {
+                "type": "string"
+              },
+              "href": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "detail",
+              "href",
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          "next": {
+            "type": "object",
+            "properties": {
+              "address": {
+                "type": "string"
+              },
+              "bookingHref": {
+                "type": "string"
+              },
+              "bookingLabel": {
+                "type": "string"
+              },
+              "directions": {
+                "type": "object",
+                "properties": {
+                  "appleMapsUrl": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "googleMapsUrl": {
+                    "type": "string",
+                    "format": "uri"
+                  }
+                },
+                "required": [
+                  "appleMapsUrl",
+                  "googleMapsUrl"
+                ],
+                "additionalProperties": false
+              },
+              "itemId": {
+                "type": "string"
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "leaveAroundLabel": {
+                "type": "string"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "timeLabel": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "travelLabel": {
+                "type": "string"
+              },
+              "whenLabel": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "itemId",
+              "timeLabel",
+              "title",
+              "whenLabel"
+            ],
+            "additionalProperties": false
+          },
+          "now": {
+            "type": "object",
+            "properties": {
+              "address": {
+                "type": "string"
+              },
+              "askAmblaHref": {
+                "type": "string"
+              },
+              "detailsHref": {
+                "type": "string"
+              },
+              "directions": {
+                "type": "object",
+                "properties": {
+                  "appleMapsUrl": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "googleMapsUrl": {
+                    "type": "string",
+                    "format": "uri"
+                  }
+                },
+                "required": [
+                  "appleMapsUrl",
+                  "googleMapsUrl"
+                ],
+                "additionalProperties": false
+              },
+              "itemId": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "free_time",
+                  "item"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "IDEA",
+                  "PLANNED",
+                  "CONFIRMED",
+                  "COMPLETED",
+                  "SKIPPED"
+                ]
+              },
+              "timeLabel": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "askAmblaHref",
+              "kind",
+              "timeLabel",
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "PLANNING",
+              "UPCOMING",
+              "ACTIVE",
+              "PAST"
+            ]
+          },
+          "providersAvailable": {
+            "type": "object",
+            "properties": {
+              "ambla": {
+                "type": "boolean"
+              },
+              "location": {
+                "type": "boolean"
+              },
+              "maps": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "ambla",
+              "location",
+              "maps"
+            ],
+            "additionalProperties": false
+          },
+          "weather": {
+            "type": "object",
+            "properties": {
+              "confidence": {
+                "type": "string"
+              },
+              "observedAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {}
+                ]
+              },
+              "source": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "confidence",
+              "observedAt",
+              "source",
+              "summary"
+            ],
+            "additionalProperties": false
+          },
+          "restOfDay": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "bookingConfirmed": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "reduced": {
+                  "type": "boolean"
+                },
+                "skipped": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "IDEA",
+                    "PLANNED",
+                    "CONFIRMED",
+                    "COMPLETED",
+                    "SKIPPED"
+                  ]
+                },
+                "timeLabel": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "PLACE",
+                    "RESTAURANT",
+                    "LODGING",
+                    "ACTIVITY",
+                    "EVENT",
+                    "TRANSPORT",
+                    "CUSTOM",
+                    "FREE_TIME"
+                  ]
+                }
+              },
+              "required": [
+                "bookingConfirmed",
+                "id",
+                "reduced",
+                "skipped",
+                "status",
+                "timeLabel",
+                "title",
+                "type"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "tripId": {
+            "type": "string"
+          },
+          "tripName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "civilDate",
+          "clockTime",
+          "now",
+          "phase",
+          "providersAvailable",
+          "restOfDay",
+          "timeZone",
+          "tripId",
+          "tripName"
+        ],
+        "additionalProperties": false
+      },
+      "locationContextRequestSchema": {
+        "type": "object",
+        "properties": {
+          "accuracyMeters": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+          }
+        },
+        "required": [
+          "accuracyMeters",
+          "latitude",
+          "longitude"
+        ]
+      },
+      "delayRequestSchema": {
+        "type": "object",
+        "properties": {
+          "delayMinutes": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 720
+          }
+        },
+        "required": [
+          "delayMinutes"
+        ]
+      },
+      "createTravelLegRequestSchema": {
+        "type": "object",
+        "properties": {
+          "destinationItemId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "CAR",
+              "TRAIN",
+              "FLIGHT",
+              "BUS",
+              "FERRY",
+              "WALK",
+              "OTHER"
+            ]
+          },
+          "originItemId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "originalCost": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "amount",
+              "currency"
+            ]
+          }
+        },
+        "required": [
+          "destinationItemId",
+          "originItemId"
+        ]
       }
     }
   }
@@ -3295,329 +9193,543 @@ export const openApiDocument = {
 export const apiEndpoints = [
   {
     "method": "GET",
-    "path": "/"
+    "path": "/",
+    "successStatus": 200
   },
   {
     "method": "GET",
-    "path": "/health/live"
+    "path": "/health/live",
+    "successStatus": 200
   },
   {
     "method": "GET",
-    "path": "/health/ready"
+    "path": "/health/ready",
+    "successStatus": 200
   },
   {
     "method": "GET",
-    "path": "/openapi.json"
+    "path": "/openapi.json",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/ambla/plan"
+    "path": "/v1/ambla/plan",
+    "requestSchema": "planWithAmblaRequestSchema",
+    "successStatus": 200
   },
   {
     "method": "GET",
-    "path": "/v1/auth/*"
+    "path": "/v1/auth/*",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/auth/*"
+    "path": "/v1/auth/*",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/auth/magic-link"
+    "path": "/v1/auth/magic-link",
+    "responseSchema": "magicLinkAcceptedSchema",
+    "successStatus": 200
   },
   {
     "method": "GET",
-    "path": "/v1/auth/methods"
+    "path": "/v1/auth/methods",
+    "responseSchema": "authMethodsSchema",
+    "successStatus": 200
   },
   {
     "method": "GET",
-    "path": "/v1/dev/mailbox"
+    "path": "/v1/dev/mailbox",
+    "successStatus": 200
   },
   {
     "method": "GET",
-    "path": "/v1/home"
+    "path": "/v1/home",
+    "responseSchema": "homeContextSchema",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/join"
+    "path": "/v1/join",
+    "requestSchema": "joinTripRequestSchema",
+    "successStatus": 201
   },
   {
     "method": "GET",
-    "path": "/v1/me"
+    "path": "/v1/me",
+    "responseSchema": "currentUserSchema",
+    "successStatus": 200
   },
   {
     "method": "PATCH",
-    "path": "/v1/me"
+    "path": "/v1/me",
+    "requestSchema": "correctProfileRequestSchema",
+    "responseSchema": "currentUserSchema",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/me/deletion-requests"
+    "path": "/v1/me/deletion-requests",
+    "successStatus": 200
   },
   {
     "method": "GET",
-    "path": "/v1/me/export"
+    "path": "/v1/me/export",
+    "responseSchema": "personalDataExportSchema",
+    "successStatus": 200
   },
   {
     "method": "GET",
-    "path": "/v1/privacy/inventory"
+    "path": "/v1/privacy/inventory",
+    "responseSchema": "privacyInventorySchema",
+    "successStatus": 200
   },
   {
     "method": "GET",
-    "path": "/v1/trips"
+    "path": "/v1/trips",
+    "responseSchema": "tripListSchema",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips"
+    "path": "/v1/trips",
+    "requestSchema": "tripDraftSchema",
+    "responseSchema": "tripSummarySchema",
+    "successStatus": 201
   },
   {
     "method": "GET",
-    "path": "/v1/trips/:tripId"
+    "path": "/v1/trips/:tripId",
+    "responseSchema": "tripDetailSchema",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/ambla/ask"
+    "path": "/v1/trips/:tripId/ambla/ask",
+    "requestSchema": "askAmblaRequestSchema",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/ambla/jobs"
+    "path": "/v1/trips/:tripId/ambla/jobs",
+    "requestSchema": "enqueueAmblaJobRequestSchema",
+    "successStatus": 202
   },
   {
     "method": "GET",
-    "path": "/v1/trips/:tripId/ambla/jobs/:jobId"
+    "path": "/v1/trips/:tripId/ambla/jobs/:jobId",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/ambla/review"
+    "path": "/v1/trips/:tripId/ambla/review",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/ambla/suggest"
+    "path": "/v1/trips/:tripId/ambla/suggest",
+    "requestSchema": "askAmblaRequestSchema",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/archive"
+    "path": "/v1/trips/:tripId/archive",
+    "successStatus": 200
   },
   {
     "method": "GET",
-    "path": "/v1/trips/:tripId/bookings"
+    "path": "/v1/trips/:tripId/bookings",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/bookings"
+    "path": "/v1/trips/:tripId/bookings",
+    "requestSchema": "createBookingRequestSchema",
+    "successStatus": 201
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/cancel"
+    "path": "/v1/trips/:tripId/cancel",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/claim"
+    "path": "/v1/trips/:tripId/claim",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/constraints"
+    "path": "/v1/trips/:tripId/constraints",
+    "requestSchema": "createConstraintRequestSchema",
+    "successStatus": 201
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/days"
+    "path": "/v1/trips/:tripId/days",
+    "requestSchema": "createDayRequestSchema",
+    "successStatus": 201
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/destinations"
+    "path": "/v1/trips/:tripId/destinations",
+    "requestSchema": "createDestinationRequestSchema",
+    "successStatus": 201
   },
   {
     "method": "GET",
-    "path": "/v1/trips/:tripId/history"
+    "path": "/v1/trips/:tripId/history",
+    "successStatus": 200
   },
   {
     "method": "GET",
-    "path": "/v1/trips/:tripId/ideas"
+    "path": "/v1/trips/:tripId/ideas",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/ideas"
+    "path": "/v1/trips/:tripId/ideas",
+    "requestSchema": "createIdeaRequestSchema",
+    "successStatus": 201
   },
   {
     "method": "GET",
-    "path": "/v1/trips/:tripId/inbox"
+    "path": "/v1/trips/:tripId/inbox",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/inbox"
+    "path": "/v1/trips/:tripId/inbox",
+    "requestSchema": "captureInboxRequestSchema",
+    "successStatus": 201
   },
   {
     "method": "PATCH",
-    "path": "/v1/trips/:tripId/inbox/:entryId"
+    "path": "/v1/trips/:tripId/inbox/:entryId",
+    "requestSchema": "updateInboxCandidateRequestSchema",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/inbox/:entryId/accept"
+    "path": "/v1/trips/:tripId/inbox/:entryId/accept",
+    "requestSchema": "acceptInboxRequestSchema",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/inbox/:entryId/dismiss"
+    "path": "/v1/trips/:tripId/inbox/:entryId/dismiss",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/inbox/paste-link"
+    "path": "/v1/trips/:tripId/inbox/paste-link",
+    "requestSchema": "pasteInboxLinkRequestSchema",
+    "successStatus": 201
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/items"
+    "path": "/v1/trips/:tripId/items",
+    "requestSchema": "createItemRequestSchema",
+    "successStatus": 201
   },
   {
     "method": "DELETE",
-    "path": "/v1/trips/:tripId/items/:itemId"
+    "path": "/v1/trips/:tripId/items/:itemId",
+    "successStatus": 200
   },
   {
     "method": "PATCH",
-    "path": "/v1/trips/:tripId/items/:itemId"
+    "path": "/v1/trips/:tripId/items/:itemId",
+    "requestSchema": "updateItemRequestSchema",
+    "successStatus": 200
   },
   {
     "method": "PATCH",
-    "path": "/v1/trips/:tripId/items/:itemId/flexibility"
+    "path": "/v1/trips/:tripId/items/:itemId/flexibility",
+    "requestSchema": "updateFlexibilityRequestSchema",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/items/:itemId/ideas"
+    "path": "/v1/trips/:tripId/items/:itemId/ideas",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/items/:itemId/move"
+    "path": "/v1/trips/:tripId/items/:itemId/move",
+    "requestSchema": "moveItemRequestSchema",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/items/:itemId/priority"
+    "path": "/v1/trips/:tripId/items/:itemId/priority",
+    "requestSchema": "setPriorityRequestSchema",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/items/:itemId/skip"
+    "path": "/v1/trips/:tripId/items/:itemId/skip",
+    "successStatus": 200
   },
   {
     "method": "GET",
-    "path": "/v1/trips/:tripId/journey"
+    "path": "/v1/trips/:tripId/journey",
+    "responseSchema": "journeySchema",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/journey"
+    "path": "/v1/trips/:tripId/journey",
+    "requestSchema": "createRoadJourneyRequestSchema",
+    "successStatus": 201
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/journey/:legId/activate"
+    "path": "/v1/trips/:tripId/journey/:legId/activate",
+    "successStatus": 200
   },
   {
     "method": "PATCH",
-    "path": "/v1/trips/:tripId/journey/:legId/profile"
+    "path": "/v1/trips/:tripId/journey/:legId/profile",
+    "requestSchema": "updateJourneyProfileRequestSchema",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/journey/:legId/replan"
+    "path": "/v1/trips/:tripId/journey/:legId/replan",
+    "successStatus": 200
   },
   {
     "method": "GET",
-    "path": "/v1/trips/:tripId/journey/:legId/stops"
+    "path": "/v1/trips/:tripId/journey/:legId/stops",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/journey/:legId/stops/accept"
+    "path": "/v1/trips/:tripId/journey/:legId/stops/accept",
+    "requestSchema": "acceptSmartStopRequestSchema",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/journey/:legId/stops/preview"
+    "path": "/v1/trips/:tripId/journey/:legId/stops/preview",
+    "requestSchema": "acceptSmartStopRequestSchema",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/leave"
+    "path": "/v1/trips/:tripId/leave",
+    "successStatus": 200
   },
   {
     "method": "PATCH",
-    "path": "/v1/trips/:tripId/me/profile"
+    "path": "/v1/trips/:tripId/me/profile",
+    "requestSchema": "updateProfileRequestSchema",
+    "successStatus": 200
   },
   {
     "method": "GET",
-    "path": "/v1/trips/:tripId/overview"
+    "path": "/v1/trips/:tripId/overview",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/participants/:participantId/access"
+    "path": "/v1/trips/:tripId/participants/:participantId/access",
+    "requestSchema": "changeAccessRequestSchema",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/places/search"
+    "path": "/v1/trips/:tripId/places/search",
+    "requestSchema": "searchPlacesRequestSchema",
+    "successStatus": 200
   },
   {
     "method": "PATCH",
-    "path": "/v1/trips/:tripId/profile"
+    "path": "/v1/trips/:tripId/profile",
+    "requestSchema": "updateProfileRequestSchema",
+    "successStatus": 200
   },
   {
     "method": "GET",
-    "path": "/v1/trips/:tripId/proposals"
+    "path": "/v1/trips/:tripId/proposals",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/proposals"
+    "path": "/v1/trips/:tripId/proposals",
+    "requestSchema": "createProposalRequestSchema",
+    "successStatus": 201
   },
   {
     "method": "GET",
-    "path": "/v1/trips/:tripId/proposals/:proposalId"
+    "path": "/v1/trips/:tripId/proposals/:proposalId",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/proposals/:proposalId/adjust"
+    "path": "/v1/trips/:tripId/proposals/:proposalId/adjust",
+    "requestSchema": "adjustProposalRequestSchema",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/proposals/:proposalId/apply"
+    "path": "/v1/trips/:tripId/proposals/:proposalId/apply",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/proposals/:proposalId/dismiss"
+    "path": "/v1/trips/:tripId/proposals/:proposalId/dismiss",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/proposals/:proposalId/undo"
+    "path": "/v1/trips/:tripId/proposals/:proposalId/undo",
+    "successStatus": 200
   },
   {
     "method": "GET",
-    "path": "/v1/trips/:tripId/share-links"
+    "path": "/v1/trips/:tripId/share-links",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/share-links"
+    "path": "/v1/trips/:tripId/share-links",
+    "requestSchema": "createShareLinkRequestSchema",
+    "successStatus": 201
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/share-links/:shareLinkId/revoke"
+    "path": "/v1/trips/:tripId/share-links/:shareLinkId/revoke",
+    "successStatus": 200
   },
   {
     "method": "GET",
-    "path": "/v1/trips/:tripId/timeline"
+    "path": "/v1/trips/:tripId/timeline",
+    "responseSchema": "timelineSchema",
+    "successStatus": 200
   },
   {
     "method": "GET",
-    "path": "/v1/trips/:tripId/today"
+    "path": "/v1/trips/:tripId/today",
+    "responseSchema": "todaySchema",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/today/context"
+    "path": "/v1/trips/:tripId/today/context",
+    "requestSchema": "locationContextRequestSchema",
+    "successStatus": 200
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/today/delay"
+    "path": "/v1/trips/:tripId/today/delay",
+    "requestSchema": "delayRequestSchema",
+    "successStatus": 201
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/travel-legs"
+    "path": "/v1/trips/:tripId/travel-legs",
+    "requestSchema": "createTravelLegRequestSchema",
+    "successStatus": 201
   },
   {
     "method": "POST",
-    "path": "/v1/trips/:tripId/travel-legs/:legId/estimate"
+    "path": "/v1/trips/:tripId/travel-legs/:legId/estimate",
+    "successStatus": 200
   },
   {
     "method": "GET",
-    "path": "/v1/trips/:tripId/travelers"
+    "path": "/v1/trips/:tripId/travelers",
+    "successStatus": 200
   }
 ] as const;
 export type ApiEndpoint = (typeof apiEndpoints)[number];
-export type ApiMethod = ApiEndpoint["method"];
-export type ApiPath<M extends ApiMethod> = Extract<ApiEndpoint, { method: M }>["path"];
+export interface ApiContractMap {
+  "GET /": { request: never; response: unknown };
+  "GET /health/live": { request: never; response: unknown };
+  "GET /health/ready": { request: never; response: unknown };
+  "GET /openapi.json": { request: never; response: unknown };
+  "POST /v1/ambla/plan": { request: import("zod").input<typeof import("./index.js").planWithAmblaRequestSchema>; response: unknown };
+  "GET /v1/auth/*": { request: never; response: unknown };
+  "POST /v1/auth/*": { request: never; response: unknown };
+  "POST /v1/auth/magic-link": { request: never; response: import("zod").output<typeof import("./index.js").magicLinkAcceptedSchema> };
+  "GET /v1/auth/methods": { request: never; response: import("zod").output<typeof import("./index.js").authMethodsSchema> };
+  "GET /v1/dev/mailbox": { request: never; response: unknown };
+  "GET /v1/home": { request: never; response: import("zod").output<typeof import("./index.js").homeContextSchema> };
+  "POST /v1/join": { request: import("zod").input<typeof import("./index.js").joinTripRequestSchema>; response: unknown };
+  "GET /v1/me": { request: never; response: import("zod").output<typeof import("./index.js").currentUserSchema> };
+  "PATCH /v1/me": { request: import("zod").input<typeof import("./index.js").correctProfileRequestSchema>; response: import("zod").output<typeof import("./index.js").currentUserSchema> };
+  "POST /v1/me/deletion-requests": { request: never; response: unknown };
+  "GET /v1/me/export": { request: never; response: import("zod").output<typeof import("./index.js").personalDataExportSchema> };
+  "GET /v1/privacy/inventory": { request: never; response: import("zod").output<typeof import("./index.js").privacyInventorySchema> };
+  "GET /v1/trips": { request: never; response: import("zod").output<typeof import("./index.js").tripListSchema> };
+  "POST /v1/trips": { request: import("zod").input<typeof import("./index.js").tripDraftSchema>; response: import("zod").output<typeof import("./index.js").tripSummarySchema> };
+  "GET /v1/trips/:tripId": { request: never; response: import("zod").output<typeof import("./index.js").tripDetailSchema> };
+  "POST /v1/trips/:tripId/ambla/ask": { request: import("zod").input<typeof import("./index.js").askAmblaRequestSchema>; response: unknown };
+  "POST /v1/trips/:tripId/ambla/jobs": { request: import("zod").input<typeof import("./index.js").enqueueAmblaJobRequestSchema>; response: unknown };
+  "GET /v1/trips/:tripId/ambla/jobs/:jobId": { request: never; response: unknown };
+  "POST /v1/trips/:tripId/ambla/review": { request: never; response: unknown };
+  "POST /v1/trips/:tripId/ambla/suggest": { request: import("zod").input<typeof import("./index.js").askAmblaRequestSchema>; response: unknown };
+  "POST /v1/trips/:tripId/archive": { request: never; response: unknown };
+  "GET /v1/trips/:tripId/bookings": { request: never; response: unknown };
+  "POST /v1/trips/:tripId/bookings": { request: import("zod").input<typeof import("./index.js").createBookingRequestSchema>; response: unknown };
+  "POST /v1/trips/:tripId/cancel": { request: never; response: unknown };
+  "POST /v1/trips/:tripId/claim": { request: never; response: unknown };
+  "POST /v1/trips/:tripId/constraints": { request: import("zod").input<typeof import("./index.js").createConstraintRequestSchema>; response: unknown };
+  "POST /v1/trips/:tripId/days": { request: import("zod").input<typeof import("./index.js").createDayRequestSchema>; response: unknown };
+  "POST /v1/trips/:tripId/destinations": { request: import("zod").input<typeof import("./index.js").createDestinationRequestSchema>; response: unknown };
+  "GET /v1/trips/:tripId/history": { request: never; response: unknown };
+  "GET /v1/trips/:tripId/ideas": { request: never; response: unknown };
+  "POST /v1/trips/:tripId/ideas": { request: import("zod").input<typeof import("./index.js").createIdeaRequestSchema>; response: unknown };
+  "GET /v1/trips/:tripId/inbox": { request: never; response: unknown };
+  "POST /v1/trips/:tripId/inbox": { request: import("zod").input<typeof import("./index.js").captureInboxRequestSchema>; response: unknown };
+  "PATCH /v1/trips/:tripId/inbox/:entryId": { request: import("zod").input<typeof import("./index.js").updateInboxCandidateRequestSchema>; response: unknown };
+  "POST /v1/trips/:tripId/inbox/:entryId/accept": { request: import("zod").input<typeof import("./index.js").acceptInboxRequestSchema>; response: unknown };
+  "POST /v1/trips/:tripId/inbox/:entryId/dismiss": { request: never; response: unknown };
+  "POST /v1/trips/:tripId/inbox/paste-link": { request: import("zod").input<typeof import("./index.js").pasteInboxLinkRequestSchema>; response: unknown };
+  "POST /v1/trips/:tripId/items": { request: import("zod").input<typeof import("./index.js").createItemRequestSchema>; response: unknown };
+  "DELETE /v1/trips/:tripId/items/:itemId": { request: never; response: unknown };
+  "PATCH /v1/trips/:tripId/items/:itemId": { request: import("zod").input<typeof import("./index.js").updateItemRequestSchema>; response: unknown };
+  "PATCH /v1/trips/:tripId/items/:itemId/flexibility": { request: import("zod").input<typeof import("./index.js").updateFlexibilityRequestSchema>; response: unknown };
+  "POST /v1/trips/:tripId/items/:itemId/ideas": { request: never; response: unknown };
+  "POST /v1/trips/:tripId/items/:itemId/move": { request: import("zod").input<typeof import("./index.js").moveItemRequestSchema>; response: unknown };
+  "POST /v1/trips/:tripId/items/:itemId/priority": { request: import("zod").input<typeof import("./index.js").setPriorityRequestSchema>; response: unknown };
+  "POST /v1/trips/:tripId/items/:itemId/skip": { request: never; response: unknown };
+  "GET /v1/trips/:tripId/journey": { request: never; response: import("zod").output<typeof import("./index.js").journeySchema> };
+  "POST /v1/trips/:tripId/journey": { request: import("zod").input<typeof import("./index.js").createRoadJourneyRequestSchema>; response: unknown };
+  "POST /v1/trips/:tripId/journey/:legId/activate": { request: never; response: unknown };
+  "PATCH /v1/trips/:tripId/journey/:legId/profile": { request: import("zod").input<typeof import("./index.js").updateJourneyProfileRequestSchema>; response: unknown };
+  "POST /v1/trips/:tripId/journey/:legId/replan": { request: never; response: unknown };
+  "GET /v1/trips/:tripId/journey/:legId/stops": { request: never; response: unknown };
+  "POST /v1/trips/:tripId/journey/:legId/stops/accept": { request: import("zod").input<typeof import("./index.js").acceptSmartStopRequestSchema>; response: unknown };
+  "POST /v1/trips/:tripId/journey/:legId/stops/preview": { request: import("zod").input<typeof import("./index.js").acceptSmartStopRequestSchema>; response: unknown };
+  "POST /v1/trips/:tripId/leave": { request: never; response: unknown };
+  "PATCH /v1/trips/:tripId/me/profile": { request: import("zod").input<typeof import("./index.js").updateProfileRequestSchema>; response: unknown };
+  "GET /v1/trips/:tripId/overview": { request: never; response: unknown };
+  "POST /v1/trips/:tripId/participants/:participantId/access": { request: import("zod").input<typeof import("./index.js").changeAccessRequestSchema>; response: unknown };
+  "POST /v1/trips/:tripId/places/search": { request: import("zod").input<typeof import("./index.js").searchPlacesRequestSchema>; response: unknown };
+  "PATCH /v1/trips/:tripId/profile": { request: import("zod").input<typeof import("./index.js").updateProfileRequestSchema>; response: unknown };
+  "GET /v1/trips/:tripId/proposals": { request: never; response: unknown };
+  "POST /v1/trips/:tripId/proposals": { request: import("zod").input<typeof import("./index.js").createProposalRequestSchema>; response: unknown };
+  "GET /v1/trips/:tripId/proposals/:proposalId": { request: never; response: unknown };
+  "POST /v1/trips/:tripId/proposals/:proposalId/adjust": { request: import("zod").input<typeof import("./index.js").adjustProposalRequestSchema>; response: unknown };
+  "POST /v1/trips/:tripId/proposals/:proposalId/apply": { request: never; response: unknown };
+  "POST /v1/trips/:tripId/proposals/:proposalId/dismiss": { request: never; response: unknown };
+  "POST /v1/trips/:tripId/proposals/:proposalId/undo": { request: never; response: unknown };
+  "GET /v1/trips/:tripId/share-links": { request: never; response: unknown };
+  "POST /v1/trips/:tripId/share-links": { request: import("zod").input<typeof import("./index.js").createShareLinkRequestSchema>; response: unknown };
+  "POST /v1/trips/:tripId/share-links/:shareLinkId/revoke": { request: never; response: unknown };
+  "GET /v1/trips/:tripId/timeline": { request: never; response: import("zod").output<typeof import("./index.js").timelineSchema> };
+  "GET /v1/trips/:tripId/today": { request: never; response: import("zod").output<typeof import("./index.js").todaySchema> };
+  "POST /v1/trips/:tripId/today/context": { request: import("zod").input<typeof import("./index.js").locationContextRequestSchema>; response: unknown };
+  "POST /v1/trips/:tripId/today/delay": { request: import("zod").input<typeof import("./index.js").delayRequestSchema>; response: unknown };
+  "POST /v1/trips/:tripId/travel-legs": { request: import("zod").input<typeof import("./index.js").createTravelLegRequestSchema>; response: unknown };
+  "POST /v1/trips/:tripId/travel-legs/:legId/estimate": { request: never; response: unknown };
+  "GET /v1/trips/:tripId/travelers": { request: never; response: unknown };
+}
+export type ApiRouteKey = keyof ApiContractMap;
+export type ApiMethod = ApiRouteKey extends `${infer M} ${string}` ? M : never;
+export type ApiPath<M extends ApiMethod> = { [K in ApiRouteKey]: K extends `${M} ${infer P}` ? P : never }[ApiRouteKey];
+export type ApiContract<M extends ApiMethod, P extends ApiPath<M>> = ApiContractMap[`${M} ${P}` & ApiRouteKey];

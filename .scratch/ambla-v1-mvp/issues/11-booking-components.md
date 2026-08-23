@@ -1,6 +1,6 @@
 # 11 — Store complex Bookings without collapsing them into itinerary items
 
-**Status:** reopened
+**Status:** done
 
 ## Milestone
 
@@ -42,10 +42,10 @@ Sensitive confirmation codes never log; object authorization; NUMERIC persistenc
 
 ## Acceptance criteria
 
-- [ ] Multi-segment Booking persists components with distinct schedules/timezones.
-- [ ] Editing linked TripItem does not mutate Booking facts.
-- [ ] Confirmed Booking may retain flexible dimensions and mismatch is surfaced.
-- [ ] Unauthorized and cross-Trip access fails.
+- [x] Multi-segment Booking persists components with distinct schedules/timezones.
+- [x] Editing linked TripItem does not mutate Booking facts.
+- [x] Confirmed Booking may retain flexible dimensions and mismatch is surfaced.
+- [x] Unauthorized and cross-Trip access fails.
 
 ## Tests
 
@@ -66,3 +66,5 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 ## Comments
 
 2026-08-20 — Bookings persist independently of TripItems. Confirmed + flexible plan mismatch is signaled. Confirmation codes are stored and redacted from logs; never returned as a log field.
+
+2026-08-23 — HTTP/PostgreSQL regression explicitly asserts both schedules and timezones after reload; application coverage proves linked-item edits leave Booking facts unchanged and surfaces confirmed-versus-flexible mismatch. Cross-Trip read remains denied.
