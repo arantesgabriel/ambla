@@ -1,6 +1,7 @@
 import {
   ConflictError,
   decideParticipantCollision,
+  EntryIntentExpiredError,
   NotFoundError,
   UnauthenticatedError,
   type IdentityUpgradePort,
@@ -205,6 +206,12 @@ interface IdentityUpgradeObserver {
 }
 
 interface StoredUpgradeResult {
+  readonly continuation?: {
+    readonly action: "CREATE_TRIP";
+    readonly destination: string;
+    readonly entryIntentId: string;
+    readonly tripId: string;
+  };
   readonly guestIdentityId: string;
   readonly participants: ReadonlyArray<{
     readonly participantId: string;
@@ -226,6 +233,34 @@ function restoreResult(
     participants: stored.participants,
     upgradedAt: new Date(stored.upgradedAt),
     userId: stored.userId,
+    ...(stored.continuation ? { continuation: stored.continuation } : {}),
+  };
+}
+
+function draftFromJson(value: Prisma.JsonValue): {
+  defaultCurrency: string;
+  destination?: string;
+  endDate?: string;
+  name: string;
+  startDate?: string;
+} {
+  if (!value || Array.isArray(value) || typeof value !== "object") {
+    throw new ConflictError("The preserved Trip draft is invalid.");
+  }
+  const draft = value as Record<string, Prisma.JsonValue>;
+  if (
+    typeof draft.name !== "string" ||
+    typeof draft.defaultCurrency !== "string" ||
+    !/^[A-Z]{3}$/.test(draft.defaultCurrency)
+  ) {
+    throw new ConflictError("The preserved Trip draft is invalid.");
+  }
+  return {
+    defaultCurrency: draft.defaultCurrency,
+    name: draft.name,
+    ...(typeof draft.destination === "string" ? { destination: draft.destination } : {}),
+    ...(typeof draft.endDate === "string" ? { endDate: draft.endDate } : {}),
+    ...(typeof draft.startDate === "string" ? { startDate: draft.startDate } : {}),
   };
 }
 
@@ -340,6 +375,31 @@ export function createPrismaIdentityUpgradePort(
             `;
               if (!sessions[0]) {
                 throw new UnauthenticatedError("An active GuestSession is required to register.");
+              }
+
+              const entryIntent = input.entryIntentBindingHash
+                ? await tx.resumableEntryIntent.findUnique({
+                    where: { browserBindingHash: input.entryIntentBindingHash },
+                  })
+                : null;
+              if (entryIntent) {
+                if (
+                  entryIntent.guestIdentityId !== input.guestIdentityId ||
+                  entryIntent.cancelledAt ||
+                  entryIntent.consumedAt
+                ) {
+                  throw new ConflictError("The preserved continuation cannot be used.");
+                }
+                if (entryIntent.expiresAt.getTime() <= now.getTime()) {
+                  throw new EntryIntentExpiredError();
+                }
+                if (
+                  entryIntent.kind !== "plan-trip" ||
+                  entryIntent.action !== "CREATE_TRIP" ||
+                  entryIntent.destination !== "/trips/new"
+                ) {
+                  throw new ConflictError("The preserved continuation is invalid.");
+                }
               }
 
               const participants = await tx.$queryRaw<LockedParticipant[]>`
@@ -514,6 +574,85 @@ export function createPrismaIdentityUpgradePort(
                 data: { claimedAt: now, claimedByUserId: input.userId },
                 where: { id: input.guestIdentityId },
               });
+
+              let continuation: StoredUpgradeResult["continuation"];
+              if (entryIntent) {
+                const draft = draftFromJson(entryIntent.draft);
+                const tripId = createOpaqueId(now.getTime() + 10_000);
+                const ownerId = createOpaqueId(now.getTime() + 10_001);
+                const user = await tx.user.findUniqueOrThrow({
+                  select: { displayName: true },
+                  where: { id: input.userId },
+                });
+                await tx.trip.create({
+                  data: {
+                    administrativeState: "OPEN",
+                    createdAt: now,
+                    creationOrigin: "REGISTERED",
+                    defaultCurrency: draft.defaultCurrency,
+                    id: tripId,
+                    name: draft.name,
+                    ownerParticipantId: ownerId,
+                    revision: 0,
+                    updatedAt: now,
+                    ...(draft.endDate
+                      ? { endDate: new Date(`${draft.endDate}T00:00:00.000Z`) }
+                      : {}),
+                    ...(draft.startDate
+                      ? { startDate: new Date(`${draft.startDate}T00:00:00.000Z`) }
+                      : {}),
+                  },
+                });
+                await tx.tripParticipant.create({
+                  data: {
+                    accessLevel: "EDIT",
+                    displayName: user.displayName,
+                    id: ownerId,
+                    isOwner: true,
+                    joinedAt: now,
+                    state: "ACTIVE",
+                    tripId,
+                    userId: input.userId,
+                  },
+                });
+                await tx.tripProfile.create({
+                  data: { interests: [], transportPreferences: [], tripId },
+                });
+                if (draft.destination) {
+                  await tx.tripDestination.create({
+                    data: {
+                      id: createOpaqueId(now.getTime() + 10_002),
+                      name: draft.destination,
+                      order: 1,
+                      tripId,
+                    },
+                  });
+                }
+                await tx.changeRecord.create({
+                  data: {
+                    actorParticipantId: ownerId,
+                    createdAt: now,
+                    executionSource: "MANUAL",
+                    id: createOpaqueId(now.getTime() + 10_003),
+                    revision: 0,
+                    summary: "Created the trip",
+                    tripId,
+                  },
+                });
+                const consumed = await tx.resumableEntryIntent.updateMany({
+                  data: { consumedAt: now, updatedAt: now },
+                  where: { consumedAt: null, id: entryIntent.id },
+                });
+                if (consumed.count !== 1) {
+                  throw new ConflictError("The continuation was already consumed.");
+                }
+                continuation = {
+                  action: "CREATE_TRIP",
+                  destination: `/trips/${tripId}/itinerary`,
+                  entryIntentId: entryIntent.id,
+                  tripId,
+                };
+              }
               await tx.guestSession.updateMany({
                 data: { revokedAt: now },
                 where: { guestIdentityId: input.guestIdentityId, revokedAt: null },
@@ -524,6 +663,7 @@ export function createPrismaIdentityUpgradePort(
                 participants: affected,
                 upgradedAt: now.toISOString(),
                 userId: input.userId,
+                ...(continuation ? { continuation } : {}),
               };
               await tx.identityUpgrade.create({
                 data: {

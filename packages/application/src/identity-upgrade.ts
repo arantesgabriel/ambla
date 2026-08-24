@@ -10,6 +10,12 @@ export interface IdentityUpgradeResult {
   readonly participants: readonly IdentityUpgradeParticipantResult[];
   readonly upgradedAt: Date;
   readonly userId: string;
+  readonly continuation?: {
+    readonly action: "CREATE_TRIP";
+    readonly destination: string;
+    readonly entryIntentId: string;
+    readonly tripId: string;
+  };
 }
 
 export interface IdentityUpgradeInput {
@@ -17,6 +23,8 @@ export interface IdentityUpgradeInput {
   readonly guestSessionId: string;
   readonly idempotencyKey: string;
   readonly userId: string;
+  /** Hash of the active GuestSession token, used only to bind a resumable EntryIntent. */
+  readonly entryIntentBindingHash?: string;
 }
 
 /**

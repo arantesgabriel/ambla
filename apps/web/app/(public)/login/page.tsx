@@ -32,6 +32,7 @@ function LoginPage() {
   const returnTo = sanitizeReturnTo(searchParams.get("returnTo"));
   const linkError = searchParams.get("error");
   const [session, setSession] = useState<SessionState>("checking");
+  const [restoreError, setRestoreError] = useState<string>();
   const restoringRef = useRef(false);
 
   useEffect(() => {
@@ -45,8 +46,16 @@ function LoginPage() {
       }
       restoringRef.current = true;
       setSession("restoring");
-      const claimedTripId = await completePendingGuestClaim();
-      router.replace(claimedTripId ? `/trips/${claimedTripId}` : returnTo);
+      try {
+        const restored = await completePendingGuestClaim();
+        router.replace(
+          restored?.startsWith("/") ? restored : restored ? `/trips/${restored}` : returnTo,
+        );
+      } catch (error) {
+        restoringRef.current = false;
+        setSession("anonymous");
+        setRestoreError(error instanceof Error ? error.message : "We couldn't restore your trip.");
+      }
     });
   }, [returnTo, router]);
 
@@ -70,6 +79,11 @@ function LoginPage() {
             <p className={styles.linkError} role="alert">
               That sign-in link is no longer valid — it may have expired or already been used.
               Request a fresh one below.
+            </p>
+          ) : null}
+          {restoreError ? (
+            <p className={styles.linkError} role="alert">
+              {restoreError} Try again to continue.
             </p>
           ) : null}
 

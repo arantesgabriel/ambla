@@ -152,6 +152,22 @@ export const additionalTripIntentSchema = preserveAdditionalTripIntentRequestSch
 
 export type AdditionalTripIntentContract = z.infer<typeof additionalTripIntentSchema>;
 
+export const completeProgressiveRegistrationSchema = z.object({
+  affectedTripIds: z.array(z.string()),
+  continuation: z
+    .object({
+      action: z.literal("CREATE_TRIP"),
+      destination: z.string(),
+      tripId: z.string(),
+    })
+    .optional(),
+  outcome: z.enum(["upgraded", "already-upgraded"]),
+  status: z.literal("registered"),
+});
+export type CompleteProgressiveRegistrationContract = z.infer<
+  typeof completeProgressiveRegistrationSchema
+>;
+
 export const createFirstGuestTripRequestSchema = z.intersection(
   tripDraftSchema,
   z.object({ displayName: z.string().trim().min(1).max(80) }),

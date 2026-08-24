@@ -1,7 +1,7 @@
 # 12 — Complete Guest → Registered journey
 
 **Blocked by:** 09 — Resume additional-Trip intent after registration; 11 — Reconcile participant collisions with provenance  
-**Status:** ready-for-agent
+**Status:** done
 
 **Goal:** Wire Google and Magic Link completion to IdentityUpgrade and resume the exact Guest context
 as a Registered User.
@@ -53,11 +53,11 @@ E2E exact URL/Trip/draft/action, callbacks/tabs/failure retry, onboarding preser
 
 **Acceptance criteria:**
 
-- [ ] Google and Magic Link both produce the same identity-wide upgrade semantics.
-- [ ] URL, Trip, draft, action and applicable onboarding survive.
-- [ ] Guest cookie is expired and all sessions revoked after commit.
-- [ ] Concurrent callbacks/tabs create no duplicate Trip/User/participant/upgrade.
-- [ ] Failed upgrade leaves the Guest experience intact and retryable.
+- [x] Google and Magic Link both produce the same identity-wide upgrade semantics.
+- [x] URL, Trip, draft, action and applicable onboarding survive.
+- [x] Guest cookie is expired and all sessions revoked after commit.
+- [x] Concurrent callbacks/tabs create no duplicate Trip/User/participant/upgrade.
+- [x] Failed upgrade leaves the Guest experience intact and retryable.
 
 **Rollback / rollout:** Keep journey behind feature flag and legacy adapters. Disable callbacks to new
 upgrade on rollback; never attempt destructive reversal of successfully upgraded identities.
@@ -65,4 +65,23 @@ upgrade on rollback; never attempt destructive reversal of successfully upgraded
 **Definition of Done:** Complete gated journey and all provider/concurrency tests green; contracts,
 observability/docs, lint/typecheck/build, accessibility and security review complete.
 
-**Status:** ready-for-agent
+**Status:** done
+
+**Implementation evidence (2026-08-24):** Added the feature-gated
+`POST /v1/identity/upgrade` orchestration used after either Google or Magic Link authentication.
+It requires simultaneous User and Guest possession proofs, delegates domain conversion to
+`IdentityUpgrade`, expires the Guest cookie only after commit, emits safe provider/outcome telemetry,
+and retains the legacy per-Trip claim adapter while the flag is disabled. IdentityUpgrade now consumes
+the browser-bound additional-Trip EntryIntent and creates its Registered Trip inside the same
+serializable transaction, storing the stable continuation in the immutable upgrade result. Replays can
+use the revoked session only as an upgrade-result possession proof; it remains invalid for ordinary
+Guest authorization. The login continuation consumes the stable destination, clears browser draft and
+legacy claim state only after success, refreshes ExperienceContext, and displays a retryable accessible
+error without navigating away on failure.
+
+Evidence: application unit 77/77; API boundary 25/25 including Google, Magic Link, post-revocation
+replay and cookie failure semantics; web auth 14/14 plus a Chromium exact-resume journey; PostgreSQL IdentityUpgrade 11/11 including
+concurrent callbacks, exactly-one EntryIntent/Trip continuation and rollback after a resumed-Trip
+failure; repository lint, typecheck, architecture, OpenAPI check and build green. The aggregate web
+suite remains affected by the pre-existing Node localStorage runtime warning
+(`--localstorage-file` without a valid path); the T12 web seam and build are green.

@@ -22,6 +22,7 @@ const responseSchemaByKey = {
   "PUT /v1/entry-intents/additional-trip": "additionalTripIntentSchema",
   "POST /v1/auth/magic-link": "magicLinkAcceptedSchema",
   "GET /v1/home": "homeContextSchema",
+  "POST /v1/identity/upgrade": "completeProgressiveRegistrationSchema",
   "GET /v1/me": "currentUserSchema",
   "POST /v1/join": "joinTripResponseSchema",
   "PATCH /v1/me": "currentUserSchema",

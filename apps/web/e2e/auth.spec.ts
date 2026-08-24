@@ -153,6 +153,45 @@ test("an occupied Guest preserves the exact additional-Trip intent before passwo
   await expect(page.getByLabel("Destination")).toHaveValue("Osaka");
 });
 
+test("passwordless completion resumes the exact additional Trip after atomic upgrade", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem(
+      "ambla.trip-draft.v1",
+      JSON.stringify({ defaultCurrency: "USD", destination: "Osaka", name: "Japan together" }),
+    );
+  });
+  await page.route("**/v1/me", (route) =>
+    route.fulfill({
+      body: JSON.stringify({ displayName: "Ana", id: "user-1" }),
+      contentType: "application/json",
+    }),
+  );
+  await page.route("**/v1/identity/upgrade", (route) =>
+    route.fulfill({
+      body: JSON.stringify({
+        affectedTripIds: ["trip-existing"],
+        continuation: {
+          action: "CREATE_TRIP",
+          destination: "/trips/trip-resumed/itinerary",
+          tripId: "trip-resumed",
+        },
+        outcome: "upgraded",
+        status: "registered",
+      }),
+      contentType: "application/json",
+    }),
+  );
+
+  await page.goto("/login?returnTo=%2Ftrips%2Fnew%3Fresume%3Dadditional-trip");
+
+  await expect(page).toHaveURL(/\/trips\/trip-resumed\/itinerary$/);
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem("ambla.trip-draft.v1")))
+    .toBeNull();
+});
+
 test("an expired product request preserves a safe destination in one recovery transition", async ({
   page,
 }) => {

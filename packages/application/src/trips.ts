@@ -2650,6 +2650,20 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
       };
     },
 
+    /**
+     * Explicit upgrade-only proof lookup. Unlike ordinary ActorContext resolution, a revoked
+     * session remains a valid possession proof for replaying its already-committed upgrade; the
+     * IdentityUpgrade transaction remains authoritative about whether any mutation is allowed.
+     */
+    async resolveGuestUpgradeProof(
+      token: string,
+    ): Promise<{ guestIdentityId: string; sessionId: string } | undefined> {
+      const session = await workspace.findGuestSessionByTokenHash(hashSecret(token));
+      return session
+        ? { guestIdentityId: session.guestIdentityId, sessionId: session.id }
+        : undefined;
+    },
+
     async revokeShareLink(input: {
       actor?: Actor;
       expectedRevision?: number;

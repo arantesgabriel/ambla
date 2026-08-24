@@ -12,6 +12,9 @@ import {
   type EntryIntentCommands,
   type IdentityUpgradePort,
   type TripCommands,
+  GUEST_SESSION_COOKIE,
+  hashSecret,
+  UnauthenticatedError,
 } from "@ambla/application";
 import {
   SpanStatusCode,
@@ -42,8 +45,13 @@ import {
   type CredentialValidationRateLimiter,
 } from "./security.js";
 import { registerTripRoutes } from "./trips.js";
-import { readCookie, resolveRequestActorContext, sendApplicationError } from "./http.js";
-import { GUEST_SESSION_COOKIE } from "@ambla/application";
+import {
+  expiredGuestSessionCookie,
+  idempotencyKey,
+  readCookie,
+  resolveRequestActorContext,
+  sendApplicationError,
+} from "./http.js";
 
 const safeCorrelationId = /^[A-Za-z0-9._:-]{1,128}$/;
 // This is a coarse DB-amplification ceiling, not the user's API budget. Keeping
@@ -342,7 +350,11 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
           onboarding: { currentVersion: 1, required: false, requiredSteps: [] as string[] },
         };
         if (context.kind === "visitor") {
-          return { ...common, actor: { kind: "visitor" as const }, registration: "VISITOR" as const };
+          return {
+            ...common,
+            actor: { kind: "visitor" as const },
+            registration: "VISITOR" as const,
+          };
         }
         if (context.kind === "guest") {
           const guestTrips = await options.trips!.listTrips({ actor: context.actor });
@@ -372,6 +384,76 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
           registration: "REGISTERED" as const,
           onboarding,
         };
+      });
+      api.post("/v1/identity/upgrade", async (request, reply) => {
+        if (!options.enableProgressiveIdentity || !options.identityUpgrade) {
+          return reply.status(404).send(
+            problemDetails({
+              detail: "This route is not available.",
+              status: 404,
+              title: "Not Found",
+              type: "https://ambla.app/problems/not-found",
+            }),
+          );
+        }
+        try {
+          const token = readCookie(request, GUEST_SESSION_COOKIE);
+          if (!token) {
+            throw new UnauthenticatedError("Missing simultaneous Guest credential.");
+          }
+          const context = await resolveRequestActorContext(options.auth!, options.trips!, request);
+          const proof = await options.trips!.resolveGuestUpgradeProof(token);
+          if (
+            context.kind !== "user" ||
+            !proof ||
+            (context.guestActor && context.guestActor.guestIdentityId !== proof.guestIdentityId)
+          ) {
+            throw new UnauthenticatedError(
+              "Registration requires both User and Guest credentials.",
+            );
+          }
+          const current = await options.auth!.currentUser(request);
+          if (!current.ok) throw new UnauthenticatedError("Registered session is unavailable.");
+          const result = await options.identityUpgrade({
+            entryIntentBindingHash: hashSecret(token),
+            guestIdentityId: proof.guestIdentityId,
+            guestSessionId: proof.sessionId,
+            idempotencyKey:
+              idempotencyKey(request) ??
+              `registration:${proof.guestIdentityId}:${context.actor.user.id}`,
+            userId: context.actor.user.id,
+          });
+          void reply.header("set-cookie", expiredGuestSessionCookie(options.auth!.secureCookies));
+          request.log.info(
+            {
+              event: "progressive_registration_completed",
+              outcome: result.outcome,
+              provider: current.provider,
+              resumed: Boolean(result.continuation),
+            },
+            "Progressive registration completed",
+          );
+          return {
+            affectedTripIds: result.participants.map((participant) => participant.tripId),
+            ...(result.continuation
+              ? {
+                  continuation: {
+                    action: result.continuation.action,
+                    destination: result.continuation.destination,
+                    tripId: result.continuation.tripId,
+                  },
+                }
+              : {}),
+            outcome: result.outcome,
+            status: "registered",
+          };
+        } catch (error) {
+          request.log.warn(
+            { event: "progressive_registration_failed" },
+            "Progressive registration failed",
+          );
+          return sendApplicationError(reply, error);
+        }
       });
       api.post("/v1/onboarding/complete", async (request, reply) => {
         const parsed = completeOnboardingRequestSchema.safeParse(request.body ?? {});

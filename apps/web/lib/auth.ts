@@ -1,6 +1,7 @@
 import { apiUrl, readJson, requestJson } from "./api";
 import {
   additionalTripIntentSchema,
+  type CompleteProgressiveRegistrationContract,
   type AdditionalTripIntentContract,
   type EntryIntentContract,
   type ExperienceContextContract,
@@ -11,6 +12,7 @@ import {
   readPendingGuestClaim,
   rememberPendingGuestClaim,
 } from "./guest-claim";
+import { clearTripDraft } from "./trip-draft";
 
 export interface AuthMethods {
   google: boolean;
@@ -87,9 +89,7 @@ export function fetchExperienceContext(
 ): Promise<ExperienceContextContract | undefined> {
   return requestJson<ExperienceContextContract>(
     `/v1/experience?intent=${encodeURIComponent(intent)}`,
-  ).then((result) =>
-    result.ok ? result.data : undefined,
-  );
+  ).then((result) => (result.ok ? result.data : undefined));
 }
 
 export async function preserveAdditionalTripIntent(
@@ -223,6 +223,20 @@ export async function beginGoogleSignIn(returnToPath: string): Promise<boolean> 
  * remained), so callers can send the traveler back to that trip.
  */
 export async function completePendingGuestClaim(): Promise<string | undefined> {
+  const progressive = await requestJson("/v1/identity/upgrade", { method: "POST" });
+  const registration = progressive.data as Partial<CompleteProgressiveRegistrationContract>;
+  if (progressive.ok && registration.status === "registered") {
+    clearPendingGuestClaim();
+    clearTripDraft();
+    window.dispatchEvent(
+      new CustomEvent("ambla:identity-established", { detail: { intent: "plan-trip" } }),
+    );
+    return registration.continuation?.destination;
+  }
+  // A disabled route or an account without a Guest proof stays on the compatibility path.
+  if (progressive.status !== 404 && progressive.status !== 401) {
+    throw new Error("We couldn't finish upgrading this trip. Your Guest experience is unchanged.");
+  }
   const pendingTripId = readPendingGuestClaim();
   if (!pendingTripId) {
     return undefined;

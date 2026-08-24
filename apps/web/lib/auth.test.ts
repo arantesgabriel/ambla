@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requestJson } from "./api";
+import { clearPendingGuestClaim } from "./guest-claim";
+import { clearTripDraft } from "./trip-draft";
 import {
   DEFAULT_AUTHENTICATED_DESTINATION,
+  completePendingGuestClaim,
   fetchExperienceContext,
   preserveAdditionalTripIntent,
   requestMagicLink,
@@ -15,18 +18,24 @@ vi.mock("./api", async (importOriginal) => {
   const original = await importOriginal<typeof import("./api")>();
   return { ...original, requestJson: vi.fn() };
 });
+vi.mock("./guest-claim", () => ({
+  clearPendingGuestClaim: vi.fn(),
+  readPendingGuestClaim: vi.fn(),
+  rememberPendingGuestClaim: vi.fn(),
+}));
+vi.mock("./trip-draft", () => ({ clearTripDraft: vi.fn() }));
 
 beforeEach(() => {
   vi.mocked(requestJson).mockReset();
+  vi.mocked(clearPendingGuestClaim).mockReset();
+  vi.mocked(clearTripDraft).mockReset();
   vi.stubGlobal("window", { location: { origin: "https://ambla.test" } });
 });
 
 describe("sanitizeReturnTo", () => {
   it("keeps same-origin paths", () => {
     expect(sanitizeReturnTo("/trips/new")).toBe("/trips/new");
-    expect(sanitizeReturnTo("/trips/abc/itinerary?day=2")).toBe(
-      "/trips/abc/itinerary?day=2",
-    );
+    expect(sanitizeReturnTo("/trips/abc/itinerary?day=2")).toBe("/trips/abc/itinerary?day=2");
     expect(sanitizeReturnTo("/trips/abc/itinerary")).toBe("/trips/abc/itinerary");
   });
 
@@ -159,5 +168,44 @@ describe("additional-Trip continuation", () => {
     });
 
     await expect(restoreAdditionalTripIntent()).resolves.toBeUndefined();
+  });
+});
+
+describe("progressive registration completion", () => {
+  it("uses the atomic continuation result and clears browser draft state after commit", async () => {
+    const dispatchEvent = vi.fn();
+    vi.stubGlobal("window", {
+      dispatchEvent,
+      location: { origin: "https://ambla.test" },
+    });
+    vi.mocked(requestJson).mockResolvedValue({
+      data: {
+        affectedTripIds: ["trip-old"],
+        continuation: {
+          action: "CREATE_TRIP",
+          destination: "/trips/trip-new/itinerary",
+          tripId: "trip-new",
+        },
+        outcome: "upgraded",
+        status: "registered",
+      },
+      ok: true,
+      status: 200,
+    });
+
+    await expect(completePendingGuestClaim()).resolves.toBe("/trips/trip-new/itinerary");
+
+    expect(clearTripDraft).toHaveBeenCalledOnce();
+    expect(clearPendingGuestClaim).toHaveBeenCalledOnce();
+    expect(dispatchEvent).toHaveBeenCalledOnce();
+  });
+
+  it("keeps browser state and surfaces a retryable failure when the transaction fails", async () => {
+    vi.mocked(requestJson).mockResolvedValue({ data: {}, ok: false, status: 503 });
+
+    await expect(completePendingGuestClaim()).rejects.toThrow("Guest experience is unchanged");
+
+    expect(clearTripDraft).not.toHaveBeenCalled();
+    expect(clearPendingGuestClaim).not.toHaveBeenCalled();
   });
 });

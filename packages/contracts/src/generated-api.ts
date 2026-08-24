@@ -1064,6 +1064,74 @@ export const openApiDocument = {
         }
       }
     },
+    "/v1/identity/upgrade": {
+      "post": {
+        "operationId": "POST_v1_identity_upgrade",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/completeProgressiveRegistrationSchema"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
+          }
+        }
+      }
+    },
     "/v1/join": {
       "post": {
         "operationId": "POST_v1_join",
@@ -7227,6 +7295,55 @@ export const openApiDocument = {
         ],
         "additionalProperties": false
       },
+      "completeProgressiveRegistrationSchema": {
+        "type": "object",
+        "properties": {
+          "affectedTripIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "continuation": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "const": "CREATE_TRIP"
+              },
+              "destination": {
+                "type": "string"
+              },
+              "tripId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "destination",
+              "tripId"
+            ],
+            "additionalProperties": false
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "upgraded",
+              "already-upgraded"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "const": "registered"
+          }
+        },
+        "required": [
+          "affectedTripIds",
+          "outcome",
+          "status"
+        ],
+        "additionalProperties": false
+      },
       "joinTripRequestSchema": {
         "type": "object",
         "properties": {
@@ -10279,6 +10396,12 @@ export const apiEndpoints = [
   },
   {
     "method": "POST",
+    "path": "/v1/identity/upgrade",
+    "responseSchema": "completeProgressiveRegistrationSchema",
+    "successStatus": 200
+  },
+  {
+    "method": "POST",
     "path": "/v1/join",
     "requestSchema": "joinTripRequestSchema",
     "responseSchema": "joinTripResponseSchema",
@@ -10697,6 +10820,7 @@ export interface ApiContractMap {
   "GET /v1/experience": { request: import("zod").input<typeof import("./index.js").entryIntentSchema>; response: import("zod").output<typeof import("./index.js").experienceContextSchema> };
   "POST /v1/guest/trips": { request: import("zod").input<typeof import("./index.js").createFirstGuestTripRequestSchema>; response: unknown };
   "GET /v1/home": { request: never; response: import("zod").output<typeof import("./index.js").homeContextSchema> };
+  "POST /v1/identity/upgrade": { request: never; response: import("zod").output<typeof import("./index.js").completeProgressiveRegistrationSchema> };
   "POST /v1/join": { request: import("zod").input<typeof import("./index.js").joinTripRequestSchema>; response: import("zod").output<typeof import("./index.js").joinTripResponseSchema> };
   "GET /v1/me": { request: never; response: import("zod").output<typeof import("./index.js").currentUserSchema> };
   "PATCH /v1/me": { request: import("zod").input<typeof import("./index.js").correctProfileRequestSchema>; response: import("zod").output<typeof import("./index.js").currentUserSchema> };

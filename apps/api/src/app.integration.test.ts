@@ -22,6 +22,143 @@ function buildWithProbe(readiness: ReadinessProbe) {
 }
 
 describe("API health boundary", () => {
+  it.each(["google", "magic-link"] as const)(
+    "completes %s registration with both proofs and expires Guest cookie only after success",
+    async (provider) => {
+      const upgrade = vi.fn().mockResolvedValue({
+        continuation: {
+          action: "CREATE_TRIP" as const,
+          destination: "/trips/trip-new/itinerary",
+          entryIntentId: "intent-1",
+          tripId: "trip-new",
+        },
+        guestIdentityId: "guest-ana",
+        outcome: "upgraded" as const,
+        participants: [{ participantId: "participant-1", revision: 2, tripId: "trip-old" }],
+        upgradedAt: new Date("2026-08-24T12:00:00.000Z"),
+        userId: "user-ana",
+      });
+      const user = {
+        authUserId: "auth-user",
+        createdAt: new Date("2026-08-23T12:00:00.000Z"),
+        displayName: "Ana",
+        id: "user-ana",
+      };
+      const api = buildApi({
+        auth: {
+          auth: { handler: async () => new Response(null, { status: 404 }) },
+          currentUser: async () => ({ ok: true as const, provider, user }),
+          googleEnabled: true,
+          requestMagicLink: async () => ({ status: "accepted" as const }),
+          secureCookies: false,
+        } as never,
+        corsOrigins: ["https://allowed.example"],
+        enableProgressiveIdentity: true,
+        identityUpgrade: upgrade,
+        logger: false,
+        readiness: { check: async () => undefined },
+        trips: {
+          resolveGuestUpgradeProof: async () => ({
+            guestIdentityId: "guest-ana",
+            sessionId: "guest-session-1",
+          }),
+          resolveGuestSession: async () =>
+            provider === "magic-link"
+              ? ({ ok: false as const } as const)
+              : ({
+                  actor: { guestIdentityId: "guest-ana", kind: "guest" as const },
+                  ok: true as const,
+                  participant: {},
+                  session: { id: "guest-session-1" },
+                } as const),
+        } as never,
+      });
+      openApis.push(api);
+
+      const response = await api.inject({
+        headers: {
+          cookie: "ambla.guest_session=guest-secret",
+          "idempotency-key": "callback-1",
+          origin: "https://allowed.example",
+        },
+        method: "POST",
+        url: "/v1/identity/upgrade",
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.headers["set-cookie"]).toContain("Max-Age=0");
+      expect(response.json()).toEqual({
+        affectedTripIds: ["trip-old"],
+        continuation: {
+          action: "CREATE_TRIP",
+          destination: "/trips/trip-new/itinerary",
+          tripId: "trip-new",
+        },
+        outcome: "upgraded",
+        status: "registered",
+      });
+      expect(upgrade).toHaveBeenCalledWith(
+        expect.objectContaining({
+          guestIdentityId: "guest-ana",
+          guestSessionId: "guest-session-1",
+          idempotencyKey: "callback-1",
+          userId: "user-ana",
+        }),
+      );
+    },
+  );
+
+  it("keeps the Guest cookie when progressive registration fails", async () => {
+    const api = buildApi({
+      auth: {
+        auth: { handler: async () => new Response(null, { status: 404 }) },
+        currentUser: async () => ({
+          ok: true as const,
+          provider: "magic-link" as const,
+          user: {
+            authUserId: "auth-user",
+            createdAt: new Date(),
+            displayName: "Ana",
+            id: "user-ana",
+          },
+        }),
+        googleEnabled: false,
+        requestMagicLink: async () => ({ status: "accepted" as const }),
+        secureCookies: false,
+      } as never,
+      corsOrigins: ["https://allowed.example"],
+      enableProgressiveIdentity: true,
+      identityUpgrade: vi.fn().mockRejectedValue(new Error("transaction failed")),
+      logger: false,
+      readiness: { check: async () => undefined },
+      trips: {
+        resolveGuestUpgradeProof: async () => ({
+          guestIdentityId: "guest-ana",
+          sessionId: "guest-session-1",
+        }),
+        resolveGuestSession: async () => ({
+          actor: { guestIdentityId: "guest-ana", kind: "guest" as const },
+          ok: true as const,
+          participant: {},
+          session: { id: "guest-session-1" },
+        }),
+      } as never,
+    });
+    openApis.push(api);
+
+    const response = await api.inject({
+      headers: {
+        cookie: "ambla.guest_session=guest-secret",
+        origin: "https://allowed.example",
+      },
+      method: "POST",
+      url: "/v1/identity/upgrade",
+    });
+
+    expect(response.statusCode).toBe(500);
+    expect(response.headers["set-cookie"]).toBeUndefined();
+  });
+
   it("projects Visitor, Guest and User through one ExperienceContext endpoint", async () => {
     const resolvedKinds: string[] = [];
     const user = {
@@ -130,7 +267,7 @@ describe("API health boundary", () => {
         "/v1/trips/{tripId}/items/{itemId}": { patch: expect.any(Object) },
       },
     });
-    expect(Object.keys(response.json().paths)).toHaveLength(74);
+    expect(Object.keys(response.json().paths)).toHaveLength(76);
   });
 
   it("reports liveness without touching the database", async () => {

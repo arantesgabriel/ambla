@@ -598,4 +598,95 @@ describe("PostgreSQL IdentityUpgrade", () => {
       firstPort.upgrade({ ...input, guestSessionId: "session-from-another-browser" }),
     ).rejects.toThrow("does not prove this identity");
   });
+
+  it("atomically upgrades, consumes the browser-bound intent and creates one resumed Trip", async () => {
+    await database.client.resumableEntryIntent.create({
+      data: {
+        action: "CREATE_TRIP",
+        browserBindingHash: "one".repeat(64),
+        createdAt: at,
+        destination: "/trips/new",
+        draft: {
+          defaultCurrency: "BRL",
+          destination: "Recife",
+          name: "Northeast escape",
+          startDate: "2026-10-10",
+        },
+        expiresAt: new Date("2026-08-25T12:00:00.000Z"),
+        guestIdentityId: "guest-mia",
+        id: "intent-additional-trip",
+        kind: "plan-trip",
+        updatedAt: at,
+      },
+    });
+    const port = createPrismaIdentityUpgradePort(database.client, { clock: { now: () => at } });
+    const input = {
+      entryIntentBindingHash: "one".repeat(64),
+      guestIdentityId: "guest-mia",
+      guestSessionId: "session-one",
+      idempotencyKey: "registration-callback",
+      userId: "user-mia",
+    };
+
+    const results = await Promise.all([port.upgrade(input), port.upgrade(input)]);
+    const tripId = results[0]?.continuation?.tripId;
+
+    expect(tripId).toBeDefined();
+    if (!tripId) throw new Error("The resumed Trip id is required.");
+    expect(results[1]?.continuation).toEqual(results[0]?.continuation);
+    await expect(
+      database.client.trip.count({
+        where: { creationOrigin: "REGISTERED", name: "Northeast escape" },
+      }),
+    ).resolves.toBe(1);
+    await expect(database.client.trip.findUnique({ where: { id: tripId } })).resolves.toEqual(
+      expect.objectContaining({ defaultCurrency: "BRL", name: "Northeast escape" }),
+    );
+    await expect(
+      database.client.tripParticipant.findUnique({
+        where: { tripId_userId: { tripId, userId: "user-mia" } },
+      }),
+    ).resolves.toEqual(expect.objectContaining({ isOwner: true, userId: "user-mia" }));
+    await expect(
+      database.client.resumableEntryIntent.findUnique({ where: { id: "intent-additional-trip" } }),
+    ).resolves.toEqual(expect.objectContaining({ consumedAt: at }));
+  });
+
+  it("rolls back the upgrade when the preserved draft cannot be resumed", async () => {
+    await database.client.resumableEntryIntent.create({
+      data: {
+        action: "CREATE_TRIP",
+        browserBindingHash: "one".repeat(64),
+        createdAt: at,
+        destination: "/trips/new",
+        draft: { defaultCurrency: "BRL" },
+        expiresAt: new Date("2026-08-25T12:00:00.000Z"),
+        guestIdentityId: "guest-mia",
+        id: "intent-invalid-draft",
+        kind: "plan-trip",
+        updatedAt: at,
+      },
+    });
+
+    await expect(
+      createPrismaIdentityUpgradePort(database.client, { clock: { now: () => at } }).upgrade({
+        entryIntentBindingHash: "one".repeat(64),
+        guestIdentityId: "guest-mia",
+        guestSessionId: "session-one",
+        idempotencyKey: "registration-failure",
+        userId: "user-mia",
+      }),
+    ).rejects.toThrow("preserved Trip draft is invalid");
+
+    await expect(database.client.identityUpgrade.count()).resolves.toBe(0);
+    await expect(database.client.guestSession.count({ where: { revokedAt: null } })).resolves.toBe(
+      2,
+    );
+    await expect(
+      database.client.guestIdentity.findUnique({ where: { id: "guest-mia" } }),
+    ).resolves.toEqual(expect.objectContaining({ claimedByUserId: null }));
+    await expect(
+      database.client.resumableEntryIntent.findUnique({ where: { id: "intent-invalid-draft" } }),
+    ).resolves.toEqual(expect.objectContaining({ consumedAt: null }));
+  });
 });
