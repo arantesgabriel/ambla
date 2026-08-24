@@ -11,6 +11,7 @@ import {
   readPendingGuestClaim,
   rememberPendingGuestClaim,
 } from "../../../lib/guest-claim";
+import { rememberEntryIntent } from "../../../lib/auth";
 import {
   clearTripDraft,
   parseTripDraft,
@@ -127,7 +128,11 @@ export default function NewTripPage() {
       method: "POST",
     });
     if (result.ok && result.data.id) {
+      rememberEntryIntent("plan-trip");
       clearTripDraft();
+      window.dispatchEvent(
+        new CustomEvent("ambla:identity-established", { detail: { intent: "plan-trip" } }),
+      );
       router.push(`/trips/${result.data.id}/itinerary`);
     }
   }

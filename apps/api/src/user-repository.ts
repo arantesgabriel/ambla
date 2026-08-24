@@ -1,4 +1,4 @@
-import type { User } from "@ambla/domain";
+import { ENTRY_INTENTS, type EntryIntent, type User } from "@ambla/domain";
 import type { PrismaClient } from "@ambla/database";
 
 export function toDomainUser(record: {
@@ -7,6 +7,9 @@ export function toDomainUser(record: {
   displayName: string;
   id: string;
   locale: string | null;
+  onboardingCompletedAt: Date | null;
+  onboardingCompletedIntents: string[];
+  onboardingVersion: number | null;
   purgedAt?: Date | null;
 }): User {
   return {
@@ -15,6 +18,17 @@ export function toDomainUser(record: {
     displayName: record.displayName,
     id: record.id,
     ...(record.locale ? { locale: record.locale } : {}),
+    ...(record.onboardingVersion !== null && record.onboardingCompletedAt
+      ? {
+          onboardingProgress: {
+            completedAt: record.onboardingCompletedAt,
+            completedIntents: record.onboardingCompletedIntents.filter(
+              (intent): intent is EntryIntent => ENTRY_INTENTS.includes(intent as EntryIntent),
+            ),
+            completedVersion: record.onboardingVersion,
+          },
+        }
+      : {}),
     ...(record.purgedAt ? { purgedAt: record.purgedAt } : {}),
   };
 }

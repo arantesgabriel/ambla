@@ -6,6 +6,7 @@ export interface GuestIdentity {
   readonly createdAt: Date;
   readonly displayName: string;
   readonly id: string;
+  readonly onboardingProgress?: import("./onboarding.js").OnboardingProgress;
 }
 
 export function createGuestIdentity(input: {

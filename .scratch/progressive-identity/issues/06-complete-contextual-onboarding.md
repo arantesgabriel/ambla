@@ -1,7 +1,7 @@
 # 06 — Complete contextual onboarding
 
 **Blocked by:** 05 — Persist the first Trip as Guest  
-**Status:** ready-for-agent
+**Status:** done
 
 **Goal:** Deliver persistent, contextual, versioned onboarding with EntryIntent-specific deltas.
 
@@ -50,10 +50,10 @@ E2E first experience, reload, different intent, accessibility.
 
 **Acceptance criteria:**
 
-- [ ] First plan-trip and accept-invite journeys receive their required contextual steps.
-- [ ] Completion persists across reload and another intent runs only its delta.
-- [ ] Concurrent/repeated completion is monotonic and stable.
-- [ ] Onboarding completion grants no Trip permission.
+- [x] First plan-trip and accept-invite journeys receive their required contextual steps.
+- [x] Completion persists across reload and another intent runs only its delta.
+- [x] Concurrent/repeated completion is monotonic and stable.
+- [x] Onboarding completion grants no Trip permission.
 
 **Rollback / rollout:** Nullable expand and policy flag; disabling presentation keeps stored progress
 without blocking product access.
@@ -61,4 +61,12 @@ without blocking product access.
 **Definition of Done:** Behavior/tests/migration/contracts/observability/docs complete; lint,
 typecheck, build, accessibility, and regressions green.
 
-**Status:** ready-for-agent
+**Implementation evidence (2026-08-23):** Added a pure versioned `OnboardingPolicy`, canonical
+EntryIntent values, monotonic Guest/User progress with completed-intent deltas, ExperienceContext
+projection, and an idempotent completion command. The feature-gated shared UI presents only relevant
+guidance, moves focus into the dialog, preserves the destination, and never requests location or
+changes Trip permission. PostgreSQL Guest concurrency/reload and Registered User persistence pass;
+54 Application tests, 78 Domain tests, 48 web tests, Chromium E2E (4/4), OpenAPI/architecture, lint,
+typecheck, and production build are green.
+
+**Status:** done

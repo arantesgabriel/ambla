@@ -27,6 +27,8 @@ import {
   type TripParticipant,
   type TripProfile,
   type TripShareLink,
+  ENTRY_INTENTS,
+  type EntryIntent,
 } from "@ambla/domain";
 
 import { Prisma, PrismaClient } from "./generated/prisma/client.js";
@@ -238,11 +240,25 @@ function toGuest(record: {
   createdAt: Date;
   displayName: string;
   id: string;
+  onboardingCompletedAt: Date | null;
+  onboardingCompletedIntents: string[];
+  onboardingVersion: number | null;
 }): GuestIdentity {
   return {
     createdAt: record.createdAt,
     displayName: record.displayName,
     id: record.id,
+    ...(record.onboardingVersion !== null && record.onboardingCompletedAt
+      ? {
+          onboardingProgress: {
+            completedAt: record.onboardingCompletedAt,
+            completedIntents: record.onboardingCompletedIntents.filter(
+              (intent): intent is EntryIntent => ENTRY_INTENTS.includes(intent as EntryIntent),
+            ),
+            completedVersion: record.onboardingVersion,
+          },
+        }
+      : {}),
     ...(record.claimedAt ? { claimedAt: record.claimedAt } : {}),
     ...(record.claimedByUserId ? { claimedByUserId: record.claimedByUserId } : {}),
   };
@@ -394,6 +410,57 @@ export function createPrismaTripWorkspace(client: PrismaClient): TripWorkspace {
       if (!applied) {
         throw new ConflictError("The trip changed. Refresh and try again.");
       }
+    },
+    async completeOnboarding(input) {
+      const rows =
+        input.identityKind === "guest"
+          ? await client.$queryRaw<
+              Array<{
+                onboardingCompletedAt: Date;
+                onboardingCompletedIntents: string[];
+                onboardingVersion: number;
+              }>
+            >`
+              UPDATE "guest_identities"
+              SET
+                "onboardingVersion" = GREATEST(COALESCE("onboardingVersion", 0), ${input.version}),
+                "onboardingCompletedAt" = COALESCE("onboardingCompletedAt", ${input.completedAt}),
+                "onboardingCompletedIntents" = CASE
+                  WHEN ${input.intent} = ANY("onboardingCompletedIntents")
+                    THEN "onboardingCompletedIntents"
+                  ELSE array_append("onboardingCompletedIntents", ${input.intent})
+                END
+              WHERE "id" = ${input.identityId}
+              RETURNING "onboardingVersion", "onboardingCompletedAt", "onboardingCompletedIntents"
+            `
+          : await client.$queryRaw<
+              Array<{
+                onboardingCompletedAt: Date;
+                onboardingCompletedIntents: string[];
+                onboardingVersion: number;
+              }>
+            >`
+              UPDATE "users"
+              SET
+                "onboardingVersion" = GREATEST(COALESCE("onboardingVersion", 0), ${input.version}),
+                "onboardingCompletedAt" = COALESCE("onboardingCompletedAt", ${input.completedAt}),
+                "onboardingCompletedIntents" = CASE
+                  WHEN ${input.intent} = ANY("onboardingCompletedIntents")
+                    THEN "onboardingCompletedIntents"
+                  ELSE array_append("onboardingCompletedIntents", ${input.intent})
+                END
+              WHERE "id" = ${input.identityId}
+              RETURNING "onboardingVersion", "onboardingCompletedAt", "onboardingCompletedIntents"
+            `;
+      const progress = rows[0];
+      if (!progress) throw new Error("Onboarding identity not found.");
+      return {
+        completedAt: progress.onboardingCompletedAt,
+        completedIntents: progress.onboardingCompletedIntents.filter(
+          (intent): intent is EntryIntent => ENTRY_INTENTS.includes(intent as EntryIntent),
+        ),
+        completedVersion: progress.onboardingVersion,
+      };
     },
     async createFirstGuestTrip(graph) {
       const creationIntentHash = graph.session.creationIntentHash;

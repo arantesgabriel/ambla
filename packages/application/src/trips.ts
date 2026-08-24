@@ -88,6 +88,7 @@ import {
   type BookingComponent,
   type ChangeSet,
   type ExecutionSource,
+  type EntryIntent,
   type InboxAcceptTarget,
   type InboxCandidate,
   type InboxEntry,
@@ -161,6 +162,7 @@ import type {
   WeatherProvider,
 } from "./provider-ports.js";
 import { convertAmount, unavailableFuelPrice } from "./provider-ports.js";
+import { CURRENT_ONBOARDING_VERSION, resolveOnboarding } from "./onboarding-policy.js";
 
 export const JOIN_IP_LIMIT = JOIN_SHARE_LIMIT;
 export const JOIN_IP_WINDOW_MS = JOIN_SHARE_WINDOW_MS;
@@ -616,6 +618,30 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
   }
 
   return {
+    async getOnboarding(input: { actor: Actor; intent: EntryIntent }) {
+      const progress =
+        input.actor.kind === "user"
+          ? input.actor.user.onboardingProgress
+          : (await workspace.findGuestIdentity(input.actor.guestIdentityId))?.onboardingProgress;
+      return resolveOnboarding({
+        intent: input.intent,
+        ...(progress ? { progress } : {}),
+      });
+    },
+
+    async completeOnboarding(input: { actor: Actor; intent: EntryIntent; version: number }) {
+      if (input.version !== CURRENT_ONBOARDING_VERSION) {
+        throw new ConflictError("Only the current onboarding version can be completed.");
+      }
+      return workspace.completeOnboarding({
+        completedAt: clock.now(),
+        identityId: input.actor.kind === "user" ? input.actor.user.id : input.actor.guestIdentityId,
+        identityKind: input.actor.kind,
+        intent: input.intent,
+        version: input.version,
+      });
+    },
+
     async archive(input: {
       actor?: Actor;
       expectedRevision?: number;

@@ -17,7 +17,12 @@ import {
   type RuntimeSpan,
   type RuntimeTracer,
 } from "@ambla/config/observability";
-import { openApiDocument, problemDetails } from "@ambla/contracts";
+import {
+  completeOnboardingRequestSchema,
+  entryIntentSchema,
+  openApiDocument,
+  problemDetails,
+} from "@ambla/contracts";
 import cors from "@fastify/cors";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from "fastify";
 
@@ -34,7 +39,7 @@ import {
   type CredentialValidationRateLimiter,
 } from "./security.js";
 import { registerTripRoutes } from "./trips.js";
-import { readCookie, resolveRequestActorContext } from "./http.js";
+import { readCookie, resolveRequestActorContext, sendApplicationError } from "./http.js";
 import { GUEST_SESSION_COOKIE } from "@ambla/application";
 
 const safeCorrelationId = /^[A-Za-z0-9._:-]{1,128}$/;
@@ -300,6 +305,9 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
       api.get("/v1/experience", async (request) => {
         const context = await resolveRequestActorContext(options.auth!, options.trips!, request);
         options.onActorContextResolved?.(context.kind);
+        const query = request.query as { intent?: unknown };
+        const parsedIntent = entryIntentSchema.safeParse(query.intent);
+        const intent = parsedIntent.success ? parsedIntent.data : "return-to-product";
         const common = {
           capabilities: [] as string[],
           destination: "/home",
@@ -310,6 +318,7 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
         }
         if (context.kind === "guest") {
           const guestTrips = await options.trips!.listTrips({ actor: context.actor });
+          const onboarding = await options.trips!.getOnboarding({ actor: context.actor, intent });
           return {
             ...common,
             actor: {
@@ -317,9 +326,11 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
               kind: "guest" as const,
             },
             destination: guestTrips[0] ? `/trips/${guestTrips[0].id}/itinerary` : "/home",
+            onboarding,
             registration: "GUEST" as const,
           };
         }
+        const onboarding = await options.trips!.getOnboarding({ actor: context.actor, intent });
         return {
           ...common,
           actor: {
@@ -331,7 +342,50 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
             },
           },
           registration: "REGISTERED" as const,
+          onboarding,
         };
+      });
+      api.post("/v1/onboarding/complete", async (request, reply) => {
+        const parsed = completeOnboardingRequestSchema.safeParse(request.body ?? {});
+        if (!parsed.success) {
+          return reply.status(400).send(
+            problemDetails({
+              detail: parsed.error.issues[0]?.message ?? "The onboarding completion is invalid.",
+              status: 400,
+              title: "Bad Request",
+              type: "https://ambla.app/problems/invalid-command",
+            }),
+          );
+        }
+        try {
+          const context = await resolveRequestActorContext(options.auth!, options.trips!, request);
+          if (context.kind === "visitor") {
+            return reply.status(401).send(
+              problemDetails({
+                detail: "Sign in or continue as a guest first.",
+                status: 401,
+                title: "Unauthorized",
+                type: "https://ambla.app/problems/unauthenticated",
+              }),
+            );
+          }
+          const progress = await options.trips!.completeOnboarding({
+            actor: context.actor,
+            intent: parsed.data.intent,
+            version: parsed.data.version,
+          });
+          request.log.info(
+            {
+              event: "onboarding_completed",
+              intent: parsed.data.intent,
+              version: progress.completedVersion,
+            },
+            "Contextual onboarding completed",
+          );
+          return progress;
+        } catch (error) {
+          return sendApplicationError(reply, error);
+        }
       });
       registerTripRoutes(api, {
         auth: options.auth,

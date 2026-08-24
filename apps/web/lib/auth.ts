@@ -1,5 +1,5 @@
 import { apiUrl, readJson, requestJson } from "./api";
-import type { ExperienceContextContract } from "@ambla/contracts";
+import type { EntryIntentContract, ExperienceContextContract } from "@ambla/contracts";
 import {
   clearPendingGuestClaim,
   readPendingGuestClaim,
@@ -76,10 +76,37 @@ export function fetchCurrentUser(): Promise<CurrentUserSummary | undefined> {
   );
 }
 
-export function fetchExperienceContext(): Promise<ExperienceContextContract | undefined> {
-  return requestJson<ExperienceContextContract>("/v1/experience").then((result) =>
+export function fetchExperienceContext(
+  intent: EntryIntentContract = "return-to-product",
+): Promise<ExperienceContextContract | undefined> {
+  return requestJson<ExperienceContextContract>(
+    `/v1/experience?intent=${encodeURIComponent(intent)}`,
+  ).then((result) =>
     result.ok ? result.data : undefined,
   );
+}
+
+const ENTRY_INTENT_KEY = "ambla.entry-intent";
+
+export function rememberEntryIntent(intent: EntryIntentContract): void {
+  sessionStorage.setItem(ENTRY_INTENT_KEY, intent);
+}
+
+export function readEntryIntent(): EntryIntentContract {
+  const intent = sessionStorage.getItem(ENTRY_INTENT_KEY);
+  return intent === "plan-trip" || intent === "accept-invite" ? intent : "return-to-product";
+}
+
+export async function completeContextualOnboarding(
+  intent: EntryIntentContract,
+  version: number,
+): Promise<boolean> {
+  const result = await requestJson("/v1/onboarding/complete", {
+    body: JSON.stringify({ intent, version }),
+    method: "POST",
+  });
+  if (result.ok) sessionStorage.removeItem(ENTRY_INTENT_KEY);
+  return result.ok;
 }
 
 /** Builds the absolute URL auth providers should return the traveler to. */

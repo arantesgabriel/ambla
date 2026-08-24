@@ -66,6 +66,27 @@ describe("private trip workspace", () => {
     });
   });
 
+  it("completes Guest onboarding idempotently without changing Trip permission", async () => {
+    const { commands: trips, workspace } = commands();
+    const created = await trips.createFirstGuestTrip({
+      displayName: "Mia",
+      draft: { defaultCurrency: "USD", name: "Lisbon" },
+      idempotencyKey: "onboarding-guest-trip-intent",
+      sessionToken: "onboarding-guest-session-secret",
+    });
+    const actor = { guestIdentityId: created.guestIdentity.id, kind: "guest" as const };
+    const accessBefore = workspace.participants[0]?.accessLevel;
+
+    const [first, replay] = await Promise.all([
+      trips.completeOnboarding({ actor, intent: "plan-trip", version: 1 }),
+      trips.completeOnboarding({ actor, intent: "plan-trip", version: 1 }),
+    ]);
+
+    expect(replay).toEqual(first);
+    expect(first.completedIntents).toContain("plan-trip");
+    expect(workspace.participants[0]?.accessLevel).toBe(accessBefore);
+  });
+
   it("saves a draft as a private trip with exactly one active owner", async () => {
     const { commands: trips } = commands();
     const trip = await trips.createPrivateTrip({

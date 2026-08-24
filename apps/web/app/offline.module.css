@@ -57,3 +57,55 @@
     top: var(--space-3);
   }
 }
+
+.onboardingBackdrop {
+  position: fixed;
+  z-index: var(--z-modal);
+  display: grid;
+  padding: var(--page-gutter);
+  background: rgb(32 31 29 / 48%);
+  inset: 0;
+  place-items: center;
+}
+
+.onboardingDialog {
+  width: min(100%, 32rem);
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.onboardingDialog h2 {
+  margin: 0 0 var(--space-3);
+}
+
+.onboardingDialog p {
+  margin: var(--space-3) 0;
+  color: var(--text-secondary);
+}
+
+.onboardingDialog button {
+  min-height: var(--control-md);
+  margin-top: var(--space-3);
+  padding-inline: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--action-primary);
+  color: var(--text-inverse);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.onboardingDialog button:focus-visible,
+.onboardingDialog h2:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onboardingDialog {
+    scroll-behavior: auto;
+  }
+}

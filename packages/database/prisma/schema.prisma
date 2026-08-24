@@ -96,6 +96,9 @@ model User {
   guestIdentities GuestIdentity[]
   privacyRequests PrivacyRequest[]
   purgedAt     DateTime?         @db.Timestamptz(6)
+  onboardingVersion Int?
+  onboardingCompletedAt DateTime? @db.Timestamptz(6)
+  onboardingCompletedIntents String[] @default([])
 
   @@index([authUserId])
   @@map("users")
@@ -258,6 +261,9 @@ model GuestIdentity {
   claimedByUser  User?             @relation(fields: [claimedByUserId], references: [id], onDelete: SetNull)
   claimedAt      DateTime?         @db.Timestamptz(6)
   createdAt      DateTime          @db.Timestamptz(6)
+  onboardingVersion Int?
+  onboardingCompletedAt DateTime?  @db.Timestamptz(6)
+  onboardingCompletedIntents String[] @default([])
   participants   TripParticipant[]
   sessions       GuestSession[]
   createdTrips   Trip[]            @relation("GuestCreatedTrips")

@@ -6,6 +6,7 @@ export * from "./errors.js";
 export * from "./flexibility.js";
 export * from "./guest-identity.js";
 export * from "./guest-session.js";
+export * from "./onboarding.js";
 export * from "./home.js";
 export * from "./ids.js";
 export * from "./inbox.js";

@@ -61,7 +61,7 @@ test("draft value appears before account, then Magic Link stays generic", async 
 test("an expired product request preserves a safe destination in one recovery transition", async ({
   page,
 }) => {
-  await page.route("**/v1/experience", async (route) => {
+  await page.route("**/v1/experience**", async (route) => {
     await route.fulfill({
       body: JSON.stringify({
         actor: {
@@ -99,7 +99,7 @@ test("an expired product request preserves a safe destination in one recovery tr
 });
 
 test("a Registered User can sign out from the shared product root", async ({ page }) => {
-  await page.route("**/v1/experience", async (route) => {
+  await page.route("**/v1/experience**", async (route) => {
     await route.fulfill({
       body: JSON.stringify({
         actor: {
@@ -138,6 +138,7 @@ test("a Visitor persists the first Trip as Guest and reload sends the GuestSessi
   page,
 }) => {
   let reopenedWithGuestCookie = false;
+  let onboardingCompleted = false;
   await page.route("**/v1/me", async (route) => {
     await route.fulfill({ body: "{}", contentType: "application/json", status: 401 });
   });
@@ -147,14 +148,20 @@ test("a Visitor persists the first Trip as Guest and reload sends the GuestSessi
       contentType: "application/json",
     });
   });
-  await page.route("**/v1/experience", async (route) => {
+  await page.route("**/v1/experience**", async (route) => {
     const guest = (await route.request().headerValue("cookie"))?.includes("ambla.guest_session");
     await route.fulfill({
       body: JSON.stringify({
         actor: guest ? { guestIdentityId: "guest-1", kind: "guest" } : { kind: "visitor" },
         capabilities: [],
         destination: "/home",
-        onboarding: { currentVersion: 1, required: false, requiredSteps: [] },
+        onboarding: {
+          currentVersion: 1,
+          required: Boolean(guest && !onboardingCompleted),
+          requiredSteps: guest && !onboardingCompleted
+            ? ["identity-continuity", "guest-trip-basics"]
+            : [],
+        },
         registration: guest ? "GUEST" : "VISITOR",
       }),
       contentType: "application/json",
@@ -166,6 +173,17 @@ test("a Visitor persists the first Trip as Guest and reload sends the GuestSessi
       contentType: "application/json",
       headers: { "set-cookie": "ambla.guest_session=guest-secret; Path=/; HttpOnly; SameSite=Lax" },
       status: 201,
+    });
+  });
+  await page.route("**/v1/onboarding/complete", async (route) => {
+    onboardingCompleted = true;
+    await route.fulfill({
+      body: JSON.stringify({
+        completedAt: "2026-08-23T12:00:00.000Z",
+        completedIntents: ["plan-trip"],
+        completedVersion: 1,
+      }),
+      contentType: "application/json",
     });
   });
   await page.route("**/v1/trips/trip-guest-1", async (route) => {
@@ -183,4 +201,9 @@ test("a Visitor persists the first Trip as Guest and reload sends the GuestSessi
   await expect(page).toHaveURL(/\/trips\/trip-guest-1\/itinerary$/);
   await page.reload();
   await expect.poll(() => reopenedWithGuestCookie).toBe(true);
+  await expect(page.getByRole("heading", { name: "This trip stays with this browser" })).toBeFocused();
+  await page.getByRole("button", { name: "Continue to trip" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

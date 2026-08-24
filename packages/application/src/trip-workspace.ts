@@ -21,6 +21,8 @@ import type {
   TripParticipant,
   TripProfile,
   TripShareLink,
+  EntryIntent,
+  OnboardingProgress,
 } from "@ambla/domain";
 
 export interface IdempotencyRecord {
@@ -70,6 +72,13 @@ export interface FirstGuestTripGraph {
 
 export interface TripWorkspace {
   applyMutation(mutation: TripMutation): Promise<void>;
+  completeOnboarding(input: {
+    readonly completedAt: Date;
+    readonly identityId: string;
+    readonly identityKind: "guest" | "user";
+    readonly intent: EntryIntent;
+    readonly version: number;
+  }): Promise<OnboardingProgress>;
   createFirstGuestTrip(
     graph: FirstGuestTripGraph & {
       readonly change: ChangeRecord;

@@ -6,7 +6,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 
 import { requestJson } from "../../../lib/api";
-import { fetchCurrentUser, type CurrentUserSummary } from "../../../lib/auth";
+import {
+  fetchCurrentUser,
+  rememberEntryIntent,
+  type CurrentUserSummary,
+} from "../../../lib/auth";
 import { rememberPendingGuestClaim } from "../../../lib/guest-claim";
 import { PublicContainer } from "../components/public-shell";
 import { Reveal } from "../components/reveal";
@@ -64,6 +68,10 @@ function JoinPage() {
     // identity even when a session exists, and the server decides whether a
     // claim is actually needed.
     rememberPendingGuestClaim(result.data.tripId);
+    rememberEntryIntent("accept-invite");
+    window.dispatchEvent(
+      new CustomEvent("ambla:identity-established", { detail: { intent: "accept-invite" } }),
+    );
     router.replace(`/trips/${result.data.tripId}`);
   }
 

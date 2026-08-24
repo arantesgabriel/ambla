@@ -8,14 +8,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   fetchExperienceContext,
+  completeContextualOnboarding,
   navigateToIdentityRecovery,
   signOutRegisteredUser,
+  readEntryIntent,
 } from "../lib/auth";
 import { OfflineRoot } from "./offline-root";
 
 vi.mock("../lib/auth", () => ({
+  completeContextualOnboarding: vi.fn(),
   fetchExperienceContext: vi.fn(),
   navigateToIdentityRecovery: vi.fn(),
+  readEntryIntent: vi.fn(),
   signOutRegisteredUser: vi.fn(),
 }));
 
@@ -33,11 +37,14 @@ beforeEach(() => {
     registration: "VISITOR",
   });
   vi.mocked(signOutRegisteredUser).mockResolvedValue(true);
+  vi.mocked(readEntryIntent).mockReturnValue("return-to-product");
+  vi.mocked(completeContextualOnboarding).mockResolvedValue(true);
 });
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe("identity recovery root", () => {
@@ -84,5 +91,37 @@ describe("identity recovery root", () => {
     await waitFor(() =>
       expect(navigateToIdentityRecovery).toHaveBeenCalledWith("/trips/trip-1?day=2"),
     );
+  });
+
+  it("shows only the contextual delta and persists explicit continuation", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PROGRESSIVE_IDENTITY", "true");
+    vi.mocked(readEntryIntent).mockReturnValue("accept-invite");
+    vi.mocked(fetchExperienceContext).mockResolvedValue({
+      actor: { guestIdentityId: "guest-1", kind: "guest" },
+      capabilities: [],
+      destination: "/trips/trip-1",
+      onboarding: {
+        completedVersion: 1,
+        currentVersion: 1,
+        required: true,
+        requiredSteps: ["shared-trip-basics"],
+      },
+      registration: "GUEST",
+    });
+    render(
+      <OfflineRoot>
+        <main>Trip</main>
+      </OfflineRoot>,
+    );
+
+    const heading = await screen.findByRole("heading", { name: "Plan together, in the same trip" });
+    expect(heading).toHaveFocus();
+    expect(screen.queryByText(/one recoverable guest-created/i)).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Continue to trip" }));
+
+    await waitFor(() =>
+      expect(completeContextualOnboarding).toHaveBeenCalledWith("accept-invite", 1),
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

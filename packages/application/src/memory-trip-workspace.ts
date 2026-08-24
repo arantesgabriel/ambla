@@ -21,6 +21,8 @@ import type {
   TripParticipant,
   TripProfile,
   TripShareLink,
+  EntryIntent,
+  OnboardingProgress,
 } from "@ambla/domain";
 
 import type {
@@ -29,6 +31,7 @@ import type {
   TripMutation,
   TripWorkspace,
 } from "./trip-workspace.js";
+import { completeOnboardingProgress } from "./onboarding-policy.js";
 
 export class MemoryTripWorkspace implements TripWorkspace {
   public readonly bookings: Booking[] = [];
@@ -122,6 +125,28 @@ export class MemoryTripWorkspace implements TripWorkspace {
     if (graph.destination) this.destinations.push(graph.destination);
     this.replaceTripProfile({ interests: [], transportPreferences: [], tripId: graph.trip.id });
     return graph;
+  }
+
+  public async completeOnboarding(input: {
+    completedAt: Date;
+    identityId: string;
+    identityKind: "guest" | "user";
+    intent: EntryIntent;
+    version: number;
+  }): Promise<OnboardingProgress> {
+    if (input.identityKind !== "guest") {
+      throw new Error("The memory Trip workspace has no registered User repository.");
+    }
+    const guest = this.guestIdentities.find((entry) => entry.id === input.identityId);
+    if (!guest) throw new Error("GuestIdentity not found.");
+    const progress = completeOnboardingProgress(
+      guest.onboardingProgress,
+      input.intent,
+      input.version,
+      input.completedAt,
+    );
+    this.replace(this.guestIdentities, { ...guest, onboardingProgress: progress });
+    return progress;
   }
 
   public async findBooking(tripId: string, bookingId: string): Promise<Booking | undefined> {

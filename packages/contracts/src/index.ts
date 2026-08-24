@@ -30,9 +30,17 @@ export const currentUserSchema = z.object({
 export type CurrentUser = z.infer<typeof currentUserSchema>;
 
 const experienceOnboardingSchema = z.object({
+  completedVersion: z.number().int().nonnegative().optional(),
   currentVersion: z.number().int().nonnegative(),
   required: z.boolean(),
   requiredSteps: z.array(z.string()),
+});
+
+export const entryIntentSchema = z.enum(["plan-trip", "accept-invite", "return-to-product"]);
+export type EntryIntentContract = z.infer<typeof entryIntentSchema>;
+export const completeOnboardingRequestSchema = z.object({
+  intent: entryIntentSchema,
+  version: z.number().int().positive(),
 });
 
 export const experienceContextSchema = z.discriminatedUnion("registration", [

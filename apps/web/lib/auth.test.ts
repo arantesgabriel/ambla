@@ -121,6 +121,6 @@ describe("experience context", () => {
     });
 
     await expect(fetchExperienceContext()).resolves.toMatchObject({ registration: "GUEST" });
-    expect(requestJson).toHaveBeenCalledWith("/v1/experience");
+    expect(requestJson).toHaveBeenCalledWith("/v1/experience?intent=return-to-product");
   });
 });

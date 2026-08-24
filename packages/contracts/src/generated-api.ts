@@ -648,6 +648,16 @@ export const openApiDocument = {
       "get": {
         "operationId": "GET_v1_experience",
         "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/entryIntentSchema"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful response",
@@ -1141,6 +1151,77 @@ export const openApiDocument = {
                 }
               }
             }
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
+          }
+        }
+      }
+    },
+    "/v1/onboarding/complete": {
+      "post": {
+        "operationId": "POST_v1_onboarding_complete",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/completeOnboardingRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response"
           },
           "400": {
             "content": {
@@ -6349,6 +6430,14 @@ export const openApiDocument = {
         ],
         "additionalProperties": false
       },
+      "entryIntentSchema": {
+        "type": "string",
+        "enum": [
+          "plan-trip",
+          "accept-invite",
+          "return-to-product"
+        ]
+      },
       "experienceContextSchema": {
         "oneOf": [
           {
@@ -6379,6 +6468,11 @@ export const openApiDocument = {
               "onboarding": {
                 "type": "object",
                 "properties": {
+                  "completedVersion": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
                   "currentVersion": {
                     "type": "integer",
                     "minimum": 0,
@@ -6447,6 +6541,11 @@ export const openApiDocument = {
               "onboarding": {
                 "type": "object",
                 "properties": {
+                  "completedVersion": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
                   "currentVersion": {
                     "type": "integer",
                     "minimum": 0,
@@ -6534,6 +6633,11 @@ export const openApiDocument = {
               "onboarding": {
                 "type": "object",
                 "properties": {
+                  "completedVersion": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
                   "currentVersion": {
                     "type": "integer",
                     "minimum": 0,
@@ -6843,6 +6947,28 @@ export const openApiDocument = {
           "user"
         ],
         "additionalProperties": false
+      },
+      "completeOnboardingRequestSchema": {
+        "type": "object",
+        "properties": {
+          "intent": {
+            "type": "string",
+            "enum": [
+              "plan-trip",
+              "accept-invite",
+              "return-to-product"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "intent",
+          "version"
+        ]
       },
       "privacyInventorySchema": {
         "type": "object",
@@ -9655,6 +9781,7 @@ export const apiEndpoints = [
   {
     "method": "GET",
     "path": "/v1/experience",
+    "requestSchema": "entryIntentSchema",
     "responseSchema": "experienceContextSchema",
     "successStatus": 200
   },
@@ -9698,6 +9825,12 @@ export const apiEndpoints = [
     "method": "GET",
     "path": "/v1/me/export",
     "responseSchema": "personalDataExportSchema",
+    "successStatus": 200
+  },
+  {
+    "method": "POST",
+    "path": "/v1/onboarding/complete",
+    "requestSchema": "completeOnboardingRequestSchema",
     "successStatus": 200
   },
   {
@@ -10077,7 +10210,7 @@ export interface ApiContractMap {
   "POST /v1/auth/magic-link": { request: never; response: import("zod").output<typeof import("./index.js").magicLinkAcceptedSchema> };
   "GET /v1/auth/methods": { request: never; response: import("zod").output<typeof import("./index.js").authMethodsSchema> };
   "GET /v1/dev/mailbox": { request: never; response: unknown };
-  "GET /v1/experience": { request: never; response: import("zod").output<typeof import("./index.js").experienceContextSchema> };
+  "GET /v1/experience": { request: import("zod").input<typeof import("./index.js").entryIntentSchema>; response: import("zod").output<typeof import("./index.js").experienceContextSchema> };
   "POST /v1/guest/trips": { request: import("zod").input<typeof import("./index.js").createFirstGuestTripRequestSchema>; response: unknown };
   "GET /v1/home": { request: never; response: import("zod").output<typeof import("./index.js").homeContextSchema> };
   "POST /v1/join": { request: import("zod").input<typeof import("./index.js").joinTripRequestSchema>; response: unknown };
@@ -10085,6 +10218,7 @@ export interface ApiContractMap {
   "PATCH /v1/me": { request: import("zod").input<typeof import("./index.js").correctProfileRequestSchema>; response: import("zod").output<typeof import("./index.js").currentUserSchema> };
   "POST /v1/me/deletion-requests": { request: never; response: unknown };
   "GET /v1/me/export": { request: never; response: import("zod").output<typeof import("./index.js").personalDataExportSchema> };
+  "POST /v1/onboarding/complete": { request: import("zod").input<typeof import("./index.js").completeOnboardingRequestSchema>; response: unknown };
   "GET /v1/privacy/inventory": { request: never; response: import("zod").output<typeof import("./index.js").privacyInventorySchema> };
   "GET /v1/trips": { request: never; response: import("zod").output<typeof import("./index.js").tripListSchema> };
   "POST /v1/trips": { request: import("zod").input<typeof import("./index.js").tripDraftSchema>; response: import("zod").output<typeof import("./index.js").tripSummarySchema> };

@@ -169,6 +169,31 @@ async function signIn(
 }
 
 describe("private trip authorization", () => {
+  it("persists Registered User onboarding progress through the same policy", async () => {
+    const { api, database, mailbox } = await buildTripApi();
+    const cookie = await signIn(api, mailbox, `onboarding-user-${Date.now()}@example.com`);
+
+    const completed = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { intent: "plan-trip", version: 1 },
+      url: "/v1/onboarding/complete",
+    });
+    const context = await api.inject({
+      headers: { cookie },
+      method: "GET",
+      url: "/v1/experience?intent=plan-trip",
+    });
+
+    expect(completed.statusCode).toBe(200);
+    expect(context.json().onboarding.required).toBe(false);
+    expect(
+      await database.client.user.count({
+        where: { onboardingVersion: 1, onboardingCompletedIntents: { has: "plan-trip" } },
+      }),
+    ).toBe(1);
+  });
+
   it("creates one recoverable Guest Trip graph under concurrent replay and restores it", async () => {
     const { api, database } = await buildTripApi();
     const request = {
@@ -187,6 +212,30 @@ describe("private trip authorization", () => {
       method: "GET",
       url: `/v1/trips/${tripId}`,
     });
+    const [completed, completedReplay] = await Promise.all([
+      api.inject({
+        headers: { cookie },
+        method: "POST",
+        payload: { intent: "plan-trip", version: 1 },
+        url: "/v1/onboarding/complete",
+      }),
+      api.inject({
+        headers: { cookie },
+        method: "POST",
+        payload: { intent: "plan-trip", version: 1 },
+        url: "/v1/onboarding/complete",
+      }),
+    ]);
+    const planContext = await api.inject({
+      headers: { cookie },
+      method: "GET",
+      url: "/v1/experience?intent=plan-trip",
+    });
+    const inviteContext = await api.inject({
+      headers: { cookie },
+      method: "GET",
+      url: "/v1/experience?intent=accept-invite",
+    });
 
     expect(first.statusCode).toBe(201);
     expect(replay.statusCode).toBe(201);
@@ -195,6 +244,10 @@ describe("private trip authorization", () => {
     expect(experience.json().registration).toBe("GUEST");
     expect(experience.json().destination).toBe(`/trips/${tripId}/itinerary`);
     expect(reopened.statusCode).toBe(200);
+    expect(completed.statusCode).toBe(200);
+    expect(completedReplay.json()).toEqual(completed.json());
+    expect(planContext.json().onboarding.required).toBe(false);
+    expect(inviteContext.json().onboarding.requiredSteps).toEqual(["shared-trip-basics"]);
     expect(await database.client.guestIdentity.count()).toBe(1);
     expect(await database.client.guestSession.count()).toBe(1);
     expect(await database.client.tripParticipant.count()).toBe(1);
