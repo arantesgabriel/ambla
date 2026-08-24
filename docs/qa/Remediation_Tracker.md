@@ -2,7 +2,7 @@
 
 **Opened:** 2026-08-21  
 **Source audit:** `docs/qa/Implementation_Audit_2026-08-21.md`  
-**Release state:** blocked  
+**Release state:** implementation complete; external checkpoints pending
 **Rule:** a file, mock, checklist, or green static check is not behavioral evidence by itself.
 
 ## Status vocabulary
@@ -27,11 +27,11 @@
 
 | ID | Finding | Ticket(s) | Status | Evidence required |
 |---|---|---:|---|---|
-| RT-01 | ticket status contradicted acceptance criteria | 01, 08–16, 35 | in_progress | all affected tickets reopened; false criteria unchecked; close only after behavioral evidence |
+| RT-01 | ticket status contradicted acceptance criteria | 01, 08–16, 35 | done | affected tickets reconciled only after retained behavioral evidence and the full-stack release run |
 | RT-02 | release gate checks file presence/text | 35 | done | gate consumes executed full-stack journey results |
 | RT-03 | post-deploy smoke accepts unauthorized Trip operations | 33, 35 | done | authenticated read/write and persisted reopen required |
-| RT-04 | internal API is mocked by E2E | 35 | in_progress | eight full-stack journeys implemented; executed artifact pending Docker/browser access |
-| RT-05 | documented local PostgreSQL path fails | 01 | in_progress | PostgreSQL 18 mount/check corrected; clean compose execution pending Docker access |
+| RT-04 | internal API is mocked by E2E | 35 | done | eight Web → API → PostgreSQL journeys executed and consumed by the release gate |
+| RT-05 | documented local PostgreSQL path fails | 01 | done | PostgreSQL 18 compose starts healthy with the corrected parent-directory mount and migrations reconstruct an isolated database |
 
 ## Phase 1 — security, integrity and privacy
 
@@ -65,7 +65,7 @@
 | AI-03 | Fuel and live cross-currency FX adapters are absent | 5 | 16, 31 | done |
 | AR-01 | Application depends on concrete integration contracts | 2 | 01, 35 | done |
 | QA-01 | OpenAPI 3.1/client exist but are not generated from typed transport schemas | 3 | 35 | done |
-| QA-02 | full-stack E2E and truthful release gate absent | 6 | 35 | in_progress |
+| QA-02 | full-stack E2E and truthful release gate absent | 6 | 35 | done |
 | QA-03 | root lint/typecheck/unit/format gates regress after remediation | 1 | 01, 35 | done |
 | OP-01 | PostgreSQL 18 compose mount is invalid | 7 | 01 | done |
 | OP-02 | Maps/Sentry public vars are absent from Docker build args | 7 | 33 | done |
@@ -100,8 +100,16 @@ pass. Tickets 08, 10, 11 and 14 were reconciled against 34 focused Domain/Applic
 their retained HTTP/PostgreSQL suite could not be rerun in this session because no container runtime
 was available, rather than because of an application failure.
 
+2026-08-23 phases 5–7: Docker Desktop/PostgreSQL 18 became available and the retained database/API
+integration seams were exercised. The migration reconstruction test now uses the suite's existing
+30-second integration-test allowance under parallel CI load. The Web CSP now derives its API origin from validated configuration, and
+the full-stack harness uses explicit test environment plus isolated configurable ports. All eight
+release journeys passed against real Web, API and PostgreSQL; external providers remained disabled to
+prove the required manual/degraded core.
+
 ## Closed Alpha gate
 
-Ticket 35 remains `blocked` until every open row above is `done`, the eight release journeys pass
-full-stack, and the remaining work is genuinely limited to external account provisioning and human
-device/restore checkpoints.
+All in-repository remediation rows are done and the eight release journeys pass full-stack. Remaining
+release work is limited to the human checkpoints in `docs/ops/Closed_Alpha_Evidence.md`: external
+accounts/keys, provider policy and billing controls, deployment/DNS, device dogfood, and a real restore
+drill. These checkpoints prevent a production-ready claim but are not missing application code.

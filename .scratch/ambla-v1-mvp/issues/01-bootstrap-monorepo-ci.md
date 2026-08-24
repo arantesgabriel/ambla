@@ -1,6 +1,6 @@
 # 01 — Bootstrap the reproducible AMBLA monorepo and correctness gate
 
-**Status:** reopened
+**Status:** done
 
 ## Milestone
 
@@ -42,9 +42,9 @@ Deterministic installs, documented commands, cache-safe CI, and all mandatory PR
 
 ## Acceptance criteria
 
-- [ ] A clean checkout installs with the pinned package manager and builds all three apps.
-- [ ] CI runs lint, typecheck, unit, integration, build, vulnerability/secret scans, and architecture checks.
-- [ ] A deliberate forbidden Domain import fails the architecture test.
+- [x] A clean checkout installs with the pinned package manager and builds all three apps.
+- [x] CI runs lint, typecheck, unit, integration, build, vulnerability/secret scans, and architecture checks.
+- [x] A deliberate forbidden Domain import fails the architecture test.
 
 ## Tests
 
@@ -67,3 +67,4 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 - Implemented in `32f9a9c`; review findings resolved in `06523d8`.
 - Gates: `pnpm verify`, `pnpm scan:dependencies`, frozen offline install, formatting, 12 workspace smoke tests, Fastify integration, 3 architecture tests including cross-package relative import rejection, 11 workspace builds.
 - Two-axis code review rerun after fixes: 0 Standards findings, 0 Spec findings.
+- 2026-08-23 — PostgreSQL 18 compose starts healthy, migrations reconstruct an isolated database, and the root build/architecture gates pass. The migration reconstruction test uses the suite's existing 30-second integration-test allowance under parallel CI load.

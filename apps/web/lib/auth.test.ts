@@ -1,6 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_AUTHENTICATED_DESTINATION, sanitizeReturnTo } from "./auth";
+import { requestJson } from "./api";
+import { DEFAULT_AUTHENTICATED_DESTINATION, requestMagicLink, sanitizeReturnTo } from "./auth";
+
+vi.mock("./api", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./api")>();
+  return { ...original, requestJson: vi.fn() };
+});
+
+beforeEach(() => {
+  vi.mocked(requestJson).mockReset();
+  vi.stubGlobal("window", { location: { origin: "https://ambla.test" } });
+});
 
 describe("sanitizeReturnTo", () => {
   it("keeps same-origin paths", () => {
@@ -24,5 +35,35 @@ describe("sanitizeReturnTo", () => {
 
   it("honors an explicit fallback", () => {
     expect(sanitizeReturnTo(null, "/trips/new")).toBe("/trips/new");
+  });
+});
+
+describe("requestMagicLink", () => {
+  it("preserves the generic success response for accepted requests", async () => {
+    vi.mocked(requestJson).mockResolvedValue({ data: {}, ok: true, status: 202 });
+
+    await expect(requestMagicLink("traveler@example.com", "/home")).resolves.toEqual({
+      detail: "If that email can receive mail, we sent a sign-in link.",
+      ok: true,
+    });
+  });
+
+  it("surfaces retry guidance for rate limits and provider failures", async () => {
+    vi.mocked(requestJson)
+      .mockResolvedValueOnce({
+        data: { detail: "Too many requests. Try again later." },
+        ok: false,
+        status: 429,
+      })
+      .mockResolvedValueOnce({ data: {}, ok: false, status: 503 });
+
+    await expect(requestMagicLink("traveler@example.com", "/home")).resolves.toEqual({
+      detail: "Too many requests. Try again later.",
+      ok: false,
+    });
+    await expect(requestMagicLink("traveler@example.com", "/home")).resolves.toEqual({
+      detail: "We couldn't send a sign-in link right now. Please try again shortly.",
+      ok: false,
+    });
   });
 });

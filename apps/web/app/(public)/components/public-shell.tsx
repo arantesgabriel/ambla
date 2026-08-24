@@ -21,9 +21,7 @@ export interface PublicContainerProps {
 
 export function PublicContainer({ children, className, size = "standard" }: PublicContainerProps) {
   return (
-    <div
-      className={classes(styles.container, size === "readable" && styles.readable, className)}
-    >
+    <div className={classes(styles.container, size === "readable" && styles.readable, className)}>
       {children}
     </div>
   );

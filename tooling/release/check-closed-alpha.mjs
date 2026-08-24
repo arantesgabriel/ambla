@@ -54,7 +54,7 @@ async function exists(relativePath) {
   }
 }
 
-export async function assertClosedAlphaAudit() {
+export async function assertClosedAlphaAudit(options = {}) {
   const problems = [];
   const evidence = await readFile(path.join(root, "docs/ops/Closed_Alpha_Evidence.md"), "utf8");
   const knownIssues = await readFile(path.join(root, "docs/ops/Known_Issues.md"), "utf8");
@@ -62,10 +62,12 @@ export async function assertClosedAlphaAudit() {
   const audit = await readFile(path.join(root, "docs/qa/Closed_Alpha_Release_Audit.md"), "utf8");
   const dogfood = await readFile(path.join(root, "docs/qa/Dogfood.md"), "utf8");
   const remediation = await readFile(path.join(root, "docs/qa/Remediation_Tracker.md"), "utf8");
-  const fullStack = await readFullStackReport().catch(() => ({
-    passed: [],
-    problems: ["Executed full-stack result artifact is missing or invalid."],
-  }));
+  const fullStack =
+    options.fullStack ??
+    (await readFullStackReport().catch(() => ({
+      passed: [],
+      problems: ["Executed full-stack result artifact is missing or invalid."],
+    })));
   problems.push(...fullStack.problems);
 
   const openRemediationRows = remediation

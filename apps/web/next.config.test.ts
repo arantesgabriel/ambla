@@ -45,4 +45,16 @@ describe("Next startup configuration", () => {
       }),
     ]);
   });
+
+  it("allows browser connections to the configured API origin", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "http://127.0.0.1:3101/v1");
+
+    const loaded = await import("./next.config.js");
+    const definitions = await loaded.default.headers?.();
+    const policy = definitions?.[0]?.headers.find(
+      (header) => header.key === "Content-Security-Policy",
+    )?.value;
+
+    expect(policy).toContain("connect-src 'self' http://127.0.0.1:3101 https:");
+  });
 });

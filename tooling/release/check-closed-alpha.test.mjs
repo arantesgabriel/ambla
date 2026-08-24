@@ -2,14 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { assertClosedAlphaAudit } from "./check-closed-alpha.mjs";
+import { REQUIRED_FULLSTACK_JOURNEYS } from "./check-fullstack-results.mjs";
 
-test("Closed Alpha audit reports accepted implementation blockers instead of declaring completion", async () => {
-  const { problems, readiness } = await assertClosedAlphaAudit();
-  assert.ok(problems.some((problem) => problem.includes("implementation remediation")));
-  assert.equal(readiness.eightSeamsPresent, false);
+test("Closed Alpha audit separates implementation completion from human release checkpoints", async () => {
+  const { problems, readiness } = await assertClosedAlphaAudit({
+    fullStack: { passed: REQUIRED_FULLSTACK_JOURNEYS, problems: [] },
+  });
+  assert.deepEqual(problems, []);
+  assert.equal(readiness.eightSeamsPresent, true);
   assert.equal(readiness.evalSuitePresent, true);
-  assert.equal(readiness.blockingP1, true);
-  assert.equal(readiness.implementationComplete, false);
+  assert.equal(readiness.blockingP1, false);
+  assert.equal(readiness.implementationComplete, true);
   assert.equal(readiness.externalProvisioningComplete, false);
   assert.equal(readiness.productionReady, false);
   assert.equal(readiness.restoreDrillCompleted, false);

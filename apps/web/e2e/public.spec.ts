@@ -31,15 +31,15 @@ test("landing reflows without overflow at every canonical breakpoint", async ({ 
     );
     if (width === 390) {
       await expect(
-        page.getByRole("navigation", { name: "Public navigation" }).getByRole("link", { name: "Log in" }),
+        page
+          .getByRole("navigation", { name: "Public navigation" })
+          .getByRole("link", { name: "Log in" }),
       ).toBeVisible();
     }
   }
 });
 
-test("landing gives anonymous visitors public navigation and a working story", async ({
-  page,
-}) => {
+test("landing gives anonymous visitors public navigation and a working story", async ({ page }) => {
   await stubAnonymous(page);
   await page.setViewportSize({ height: 900, width: 1280 });
   await page.goto("/");
@@ -58,7 +58,10 @@ test("landing gives anonymous visitors public navigation and a working story", a
   await expect(page.getByRole("main")).toBeFocused();
 
   // Primary CTA reaches the draft flow.
-  await page.getByRole("navigation", { name: "Public navigation" }).getByRole("link", { name: "Plan a trip" }).click();
+  await page
+    .getByRole("navigation", { name: "Public navigation" })
+    .getByRole("link", { name: "Plan a trip" })
+    .click();
   await expect(page).toHaveURL(/\/trips\/new/);
   await expect(page.getByLabel("Trip name")).toBeVisible();
 });
@@ -73,7 +76,9 @@ test("landing has no serious accessibility violations, including reduced motion"
 
   // Reduced motion is an alternate presentation: content fully resolved.
   await expect(page.getByRole("heading", { name: /Travel better/ })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "One place where the trip holds together." })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "One place where the trip holds together." }),
+  ).toBeVisible();
 
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])

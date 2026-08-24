@@ -7,7 +7,7 @@ import path from "node:path";
 const PUBLIC_ENTRY_BUDGET = 180 * 1024;
 const AUTHENTICATED_SHELL_BUDGET = 250 * 1024;
 
-const PUBLIC_ROUTES = ["/page"];
+const PUBLIC_ROUTES = ["/(public)/page"];
 const AUTHENTICATED_ROUTES = [
   "/trips/new/page",
   "/trips/[tripId]/itinerary/page",

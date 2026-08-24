@@ -10,13 +10,13 @@ if (existsSync(rootEnv)) {
 
 // Next loads this module for both development startup and production builds.
 // Fail here before rendering a client with an unusable API boundary.
-parseWebConfig(process.env);
+const webConfig = parseWebConfig(process.env);
+const apiOrigin = new URL(webConfig.apiUrl).origin;
 
 const securityHeaders = [
   {
     key: "Content-Security-Policy",
-    value:
-      "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' http://localhost:3001 http://127.0.0.1:3001 https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+    value: `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ${apiOrigin} https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`,
   },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

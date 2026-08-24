@@ -204,7 +204,10 @@ export function SuggestionArtifact({ className, proposed = true }: SuggestionArt
               <dd>Miradouro sunset → Museu do Azulejo (indoors)</dd>
             </div>
           </dl>
-          <p aria-label="The decision stays with you: apply, adjust or dismiss" className={styles.decision}>
+          <p
+            aria-label="The decision stays with you: apply, adjust or dismiss"
+            className={styles.decision}
+          >
             <span className={styles.decisionChipPrimary}>Apply</span>
             <span className={styles.decisionChip}>Adjust</span>
             <span className={styles.decisionChip}>Dismiss</span>

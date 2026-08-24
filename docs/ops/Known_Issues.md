@@ -1,8 +1,8 @@
 # Known issues
 
-The 2026-08-21 implementation audit found release-blocking P1 work. The authoritative list and
-current status are `docs/qa/Remediation_Tracker.md`. Items below are not an exhaustive release list
-and do **not** authorize production.
+The 2026-08-21 implementation audit findings are closed in `docs/qa/Remediation_Tracker.md`.
+There is **no P1** remaining in the in-repository implementation. Items below are operational or
+human checkpoints and do **not** authorize production.
 
 ## Non-blocking
 

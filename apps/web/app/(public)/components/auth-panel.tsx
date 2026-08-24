@@ -4,7 +4,12 @@ import { Button, TextField } from "@ambla/ui";
 import { MailCheck } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { beginGoogleSignIn, fetchAuthMethods, requestMagicLink, type AuthMethods } from "../../../lib/auth";
+import {
+  beginGoogleSignIn,
+  fetchAuthMethods,
+  requestMagicLink,
+  type AuthMethods,
+} from "../../../lib/auth";
 import styles from "./auth-panel.module.css";
 
 type PanelState =
@@ -67,6 +72,10 @@ export function AuthPanel({ returnTo }: AuthPanelProps) {
     }
     setState({ ...state, resending: true });
     const result = await requestMagicLink(state.email, returnTo);
+    if (!result.ok) {
+      setState({ detail: result.detail, kind: "error" });
+      return;
+    }
     setState({ detail: result.detail, email: state.email, kind: "sent", resending: false });
   }
 
@@ -102,11 +111,7 @@ export function AuthPanel({ returnTo }: AuthPanelProps) {
           >
             {state.resending ? "Sending again…" : "Send it again"}
           </Button>
-          <Button
-            onPress={() => setState({ kind: "idle" })}
-            type="button"
-            variant="tertiary"
-          >
+          <Button onPress={() => setState({ kind: "idle" })} type="button" variant="tertiary">
             Use a different email
           </Button>
         </div>

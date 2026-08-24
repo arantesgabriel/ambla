@@ -1,6 +1,6 @@
 # 17 — Answer and explain with privacy-safe Ambla context
 
-**Status:** reopened
+**Status:** done
 
 ## Milestone
 
@@ -66,3 +66,5 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 ## Comments
 
 2026-08-20 — Ask Ambla uses assembled context only (no confirmation codes/coords). OpenRouter adapter fails closed without key/ZDR/allowlist. HTTP omits telemetry; `ambla_usage_events` stores metadata only. Invalid structured output is rejected. Manual plan remains usable.
+
+2026-08-23 — Revalidated through privacy/adapter fixtures, structured-output tests and the real full-stack Ambla fail-closed journey with the manual itinerary still available.

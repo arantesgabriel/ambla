@@ -1,6 +1,6 @@
 # 21 — Run complex Ambla work as idempotent jobs with quality evals
 
-**Status:** reopened
+**Status:** done
 
 ## Milestone
 
@@ -66,3 +66,5 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 ## Comments
 
 2026-08-20 — pg-boss queue `ambla.complex` carries `{ jobId }` only. Kill switch `ENABLE_AMBLA_COMPLEX=false` fails closed with retry guidance. `processAmblaJob` is idempotent. Nine fixture evals run in ordinary CI.
+
+2026-08-23 — Worker/application integration and the nine-fixture eval suite pass without live provider uptime; completion/failure/retry states remain observable through the public API/UI seams.

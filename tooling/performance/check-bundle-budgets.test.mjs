@@ -23,7 +23,7 @@ test("the public and authenticated budgets fail when a route exceeds them", () =
 
   const findings = evaluateBundleBudgets(directory, {
     pages: {
-      "/page": ["static/chunks/public.js"],
+      "/(public)/page": ["static/chunks/public.js"],
       "/trips/new/page": ["static/chunks/public.js"],
       "/trips/[tripId]/itinerary/page": ["static/chunks/auth.js"],
       "/trips/[tripId]/today/page": ["static/chunks/auth.js"],
@@ -32,7 +32,7 @@ test("the public and authenticated budgets fail when a route exceeds them", () =
   });
 
   assert.equal(
-    findings.some((finding) => finding.includes("/page")),
+    findings.some((finding) => finding.includes("/(public)/page")),
     true,
   );
   rmSync(directory, { force: true, recursive: true });
@@ -45,7 +45,7 @@ test("budgets pass when gzip first-load JS stays inside the directional limits",
 
   const findings = evaluateBundleBudgets(directory, {
     pages: {
-      "/page": ["static/chunks/ok.js"],
+      "/(public)/page": ["static/chunks/ok.js"],
       "/trips/new/page": ["static/chunks/ok.js"],
       "/trips/[tripId]/itinerary/page": ["static/chunks/ok.js"],
       "/trips/[tripId]/today/page": ["static/chunks/ok.js"],

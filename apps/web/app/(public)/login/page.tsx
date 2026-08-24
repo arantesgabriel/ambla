@@ -4,11 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 
-import {
-  completePendingGuestClaim,
-  fetchCurrentUser,
-  sanitizeReturnTo,
-} from "../../../lib/auth";
+import { completePendingGuestClaim, fetchCurrentUser, sanitizeReturnTo } from "../../../lib/auth";
 import { AuthPanel } from "../components/auth-panel";
 import { PublicContainer } from "../components/public-shell";
 import { Reveal } from "../components/reveal";

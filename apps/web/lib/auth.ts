@@ -1,5 +1,9 @@
 import { apiUrl, readJson, requestJson } from "./api";
-import { clearPendingGuestClaim, readPendingGuestClaim, rememberPendingGuestClaim } from "./guest-claim";
+import {
+  clearPendingGuestClaim,
+  readPendingGuestClaim,
+  rememberPendingGuestClaim,
+} from "./guest-claim";
 
 export interface AuthMethods {
   google: boolean;
@@ -65,6 +69,15 @@ export async function requestMagicLink(
   if (!result.ok && result.offline) {
     return {
       detail: "You appear to be offline. Try again when you have a connection.",
+      ok: false,
+    };
+  }
+  if (!result.ok) {
+    return {
+      detail:
+        typeof result.data.detail === "string"
+          ? result.data.detail
+          : "We couldn't send a sign-in link right now. Please try again shortly.",
       ok: false,
     };
   }

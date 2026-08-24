@@ -109,7 +109,13 @@ function Hero() {
 /* ------------------------------------------------------------------ */
 
 const fragments = [
-  { angle: "-5deg", label: "Flight confirmation", source: "somewhere in email", x: "-46%", y: "-32%" },
+  {
+    angle: "-5deg",
+    label: "Flight confirmation",
+    source: "somewhere in email",
+    x: "-46%",
+    y: "-32%",
+  },
   { angle: "4deg", label: "Saved places", source: "a maps list", x: "40%", y: "-40%" },
   { angle: "-3deg", label: "“Places we can't miss”", source: "a notes app", x: "-40%", y: "30%" },
   { angle: "6deg", label: "47 new messages", source: "the group chat", x: "42%", y: "26%" },
@@ -345,8 +351,8 @@ function FinalCTASection() {
           Start with what you already know.
         </h2>
         <p className={styles.closingLede}>
-          A name is enough. Add bookings, ideas and people as they come — you only create an
-          account when you want to keep it.
+          A name is enough. Add bookings, ideas and people as they come — you only create an account
+          when you want to keep it.
         </p>
         <PublicCTAGroup align="center">
           <PublicAction href="/trips/new" size="large" variant="primary">

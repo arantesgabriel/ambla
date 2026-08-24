@@ -1,15 +1,22 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const apiBase = "http://127.0.0.1:3001";
+const apiBase = `http://127.0.0.1:${process.env.AMBLA_FULLSTACK_API_PORT ?? "3101"}`;
 
 async function signIn(page: Page, email: string) {
-  await page.request.post(`${apiBase}/v1/auth/magic-link`, { data: { email } });
+  const requested = await page.request.post(`${apiBase}/v1/auth/magic-link`, { data: { email } });
+  expect(requested.status()).toBe(200);
   const mailbox = await page.request.get(
     `${apiBase}/v1/dev/mailbox?email=${encodeURIComponent(email)}`,
   );
+  expect(mailbox.status()).toBe(200);
   const message = (await mailbox.json()) as { url: string };
   await page.goto(message.url);
+  const currentUser = await page.request.get(`${apiBase}/v1/me`);
+  expect(currentUser.status()).toBe(200);
   await page.goto("/home");
+  const browserCurrentUser = await api<{ id?: string }>(page, "/v1/me");
+  expect(browserCurrentUser.status).toBe(200);
+  expect(browserCurrentUser.body.id).toBeTruthy();
 }
 
 async function api<T>(
@@ -61,11 +68,12 @@ test.describe.serial("Closed Alpha full-stack release journeys", () => {
   test("create-account: creates and reopens a persisted private Trip", async ({ page }) => {
     await signIn(page, "release-create@example.com");
     await page.goto("/trips/new");
+    await expect(page.getByText(/Signed in as/)).toBeVisible();
     await page.getByLabel("Trip name").fill("Persisted Lisbon");
     await page.getByRole("button", { name: "Save trip" }).click();
     await expect(page).toHaveURL(/\/trips\/[^/]+\/itinerary/);
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Persisted Lisbon" })).toBeVisible();
+    await expect(page.getByText("Persisted Lisbon", { exact: true })).toBeVisible();
   });
 
   test("structure-itinerary: edits a persisted timeline item", async ({ page }) => {
@@ -141,7 +149,7 @@ test.describe.serial("Closed Alpha full-stack release journeys", () => {
     await expect(page.getByText("Retiro picnic")).toBeVisible();
     await page.goto(`/trips/${trip.id}/inbox`);
     await page.getByLabel("Note").fill("Dinner near the museum");
-    await page.getByRole("button", { name: "Save note" }).click();
+    await page.getByRole("button", { name: "Add note" }).click();
     await expect(page.getByText(/Dinner near the museum/i)).toBeVisible();
   });
 
@@ -180,8 +188,8 @@ test.describe.serial("Closed Alpha full-stack release journeys", () => {
     await page.getByLabel("Journey origin").selectOption(origin.body.item.id);
     await page.getByLabel("Journey destination").selectOption(destination.body.item.id);
     await page.getByRole("button", { name: "Create Road Journey" }).click();
-    await expect(page.getByText(/Belo Horizonte/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Belo Horizonte → Tiradentes" })).toBeVisible();
     await page.reload();
-    await expect(page.getByText(/Tiradentes/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Belo Horizonte → Tiradentes" })).toBeVisible();
   });
 });

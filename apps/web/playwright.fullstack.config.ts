@@ -3,7 +3,11 @@ import { defineConfig, devices } from "@playwright/test";
 const databaseUrl =
   process.env.TEST_DATABASE_URL ??
   process.env.DATABASE_URL ??
-  "postgresql://ambla:ambla-local@127.0.0.1:5432/ambla_fullstack_test";
+  "postgresql://ambla:ambla-local-only@127.0.0.1:5432/ambla";
+const apiPort = process.env.AMBLA_FULLSTACK_API_PORT ?? "3101";
+const webPort = process.env.AMBLA_FULLSTACK_WEB_PORT ?? "3100";
+const apiUrl = `http://127.0.0.1:${apiPort}`;
+const webUrl = `http://127.0.0.1:${webPort}`;
 
 export default defineConfig({
   expect: { timeout: 10_000 },
@@ -12,30 +16,32 @@ export default defineConfig({
   reporter: [["line"], ["json", { outputFile: "test-results/fullstack-results.json" }]],
   testDir: "./e2e-fullstack",
   timeout: 45_000,
-  use: { baseURL: "http://127.0.0.1:3000", trace: "retain-on-failure" },
+  use: { baseURL: webUrl, trace: "retain-on-failure" },
   webServer: [
     {
-      command: "pnpm --filter @ambla/api dev",
+      command:
+        "pnpm --filter @ambla/api exec node --env-file-if-exists=../../.env --import tsx src/server.ts",
       env: {
         ...process.env,
-        API_PUBLIC_URL: "http://127.0.0.1:3001",
+        AMBLA_DEPLOYMENT_ENVIRONMENT: "test",
+        API_PUBLIC_URL: apiUrl,
         AUTH_SECRET: "closed-alpha-fullstack-auth-secret-32-chars",
-        CORS_ORIGINS: "http://127.0.0.1:3000",
+        CORS_ORIGINS: webUrl,
         DATABASE_URL: databaseUrl,
         NODE_ENV: "test",
-        PORT: "3001",
-        WEB_APP_URL: "http://127.0.0.1:3000",
+        PORT: apiPort,
+        WEB_APP_URL: webUrl,
       },
       reuseExistingServer: false,
       timeout: 120_000,
-      url: "http://127.0.0.1:3001/health/ready",
+      url: `${apiUrl}/health/ready`,
     },
     {
-      command: "pnpm --filter @ambla/web dev --hostname 127.0.0.1",
-      env: { ...process.env, NEXT_PUBLIC_API_URL: "http://127.0.0.1:3001" },
+      command: `pnpm --filter @ambla/web dev --hostname 127.0.0.1 --port ${webPort}`,
+      env: { ...process.env, NEXT_PUBLIC_API_URL: apiUrl },
       reuseExistingServer: false,
       timeout: 120_000,
-      url: "http://127.0.0.1:3000",
+      url: webUrl,
     },
   ],
   workers: 1,

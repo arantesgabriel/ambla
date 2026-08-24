@@ -1,6 +1,6 @@
 # 28 — Discover and explain Smart Stops ahead along the route
 
-**Status:** reopened
+**Status:** done
 
 ## Milestone
 
@@ -66,3 +66,5 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 ## Comments
 
 2026-08-20 — SmartStopCandidate stays provisional until accept. Ranking is ahead-not-nearby and eliminates behind/closed/excessive detour. Provider failure keeps the current RoutePlan and offers a manual stop path.
+
+2026-08-23 — Revalidated deterministic ranking/elimination, Search Along Route fixtures, low-attention UI and provider-failure preservation through unit, integration and release Journey seams.

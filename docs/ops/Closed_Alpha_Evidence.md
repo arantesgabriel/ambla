@@ -1,8 +1,9 @@
 # Closed Alpha evidence index
 
 This file distinguishes **implementation remediation** from **external provisioning**. The
-2026-08-21 audit superseded the prior implementation-complete claim; open work is tracked in
-`docs/qa/Remediation_Tracker.md`. The product is **not production ready**.
+2026-08-21 audit findings have been remediated and the in-repository implementation is **implementation complete**;
+the executed evidence is tracked in `docs/qa/Remediation_Tracker.md`. The product is **not production ready**
+until every human checkpoint below is completed.
 
 Do not treat green local CI as launch authorization.
 
@@ -52,9 +53,9 @@ The Closed Alpha checker consumes `apps/web/test-results/fullstack-results.json`
 
 ## Audit snapshot (implementation)
 
-The earlier self-assessment in `docs/qa/Closed_Alpha_Release_Audit.md` is superseded by
-`docs/qa/Implementation_Audit_2026-08-21.md`. Domain and architecture foundations remain useful,
-but security, privacy, integrity and journey evidence blockers are open in-repo.
+The earlier self-assessment in `docs/qa/Closed_Alpha_Release_Audit.md` was superseded by
+`docs/qa/Implementation_Audit_2026-08-21.md`. The findings from that audit are now closed in
+`docs/qa/Remediation_Tracker.md`; the eight real full-stack journeys passed on 2026-08-23.
 
 ## HUMAN CHECKPOINT — still pending
 

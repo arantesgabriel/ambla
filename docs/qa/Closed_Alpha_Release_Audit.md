@@ -53,4 +53,5 @@ below are not current release evidence. External provisioning remains **not prod
 - [x] VIEW / PARTICIPATE / EDIT matrix
 - [x] Outsider and cross-Trip requests fail closed
 
-In-repo P1 remediation is active. See `docs/qa/Remediation_Tracker.md`.
+In-repo P1 remediation is complete. See `docs/qa/Remediation_Tracker.md`. External provisioning,
+device dogfood, provider-policy verification and the real restore drill remain pending.

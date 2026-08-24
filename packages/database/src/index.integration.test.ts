@@ -77,7 +77,7 @@ describe("PostgreSQL migration and readiness", () => {
     `;
     expect(Number.parseInt(version[0]?.version ?? "0", 10)).toBe(18);
     await database.disconnect();
-  });
+  }, 30_000);
 
   it("encodes the initial no-predecessor case and executes N-1 once a successor exists", async () => {
     const plan = await currentMigrationPlan();

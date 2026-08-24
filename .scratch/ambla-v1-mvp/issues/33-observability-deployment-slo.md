@@ -1,6 +1,6 @@
 # 33 — Deploy observable services with SLO and release smoke controls
 
-**Status:** reopened
+**Status:** done
 
 ## Milestone
 
@@ -66,3 +66,5 @@ Acceptance criteria pass; applicable unit, real-PostgreSQL integration, API, E2E
 ## Comments
 
 2026-08-21 — Railway/Docker catalogs pin Node 24, US East, and API-only `prisma migrate deploy`. Worker and web images must not migrate. Sentry projects stay `ambla-web` / `ambla-api` / `ambla-worker` and remain no-op without DSNs. Correlation is `requestId`/`operationId`/`jobId`/`tripId`/`provider`/`capability` without prompts or tokens. SLO evaluator encodes 99.5%/99.5%/99% and 50/80/100 error-budget actions. Post-deploy smoke and rollback runbooks are in `docs/ops/` and `tooling/release/`. Residual: human Railway authorization, DNS, live Sentry DSNs, and backup drill (ticket 34).
+
+2026-08-23 — Deploy/observability checks, redaction/correlation suites and authenticated persisted-reopen smoke contracts pass. Railway, DNS and Sentry project creation remain human provisioning.
