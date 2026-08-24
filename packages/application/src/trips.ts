@@ -2664,6 +2664,17 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         : undefined;
     },
 
+    async signOutCurrentGuest(
+      token: string,
+    ): Promise<{ outcome: "already-unauthenticated" | "revoked" }> {
+      const session = await workspace.findGuestSessionByTokenHash(hashSecret(token));
+      if (!session || !isActiveGuestSession(session, clock.now())) {
+        return { outcome: "already-unauthenticated" };
+      }
+      await workspace.saveGuestSession(revokeGuestSession(session, clock.now()));
+      return { outcome: "revoked" };
+    },
+
     async revokeShareLink(input: {
       actor?: Actor;
       expectedRevision?: number;

@@ -268,6 +268,41 @@ test("a Registered User can sign out from the shared product root", async ({ pag
   await expect(page).toHaveURL("/");
 });
 
+test("a Guest signs out only this device and stale browser state is cleared", async ({ page }) => {
+  let logoutCalls = 0;
+  await page.addInitScript(() => {
+    if (location.pathname === "/") return;
+    sessionStorage.setItem("ambla.trip-draft.v1", JSON.stringify({ name: "Private draft" }));
+    sessionStorage.setItem("ambla.was-offline", "1");
+  });
+  await page.route("**/v1/experience**", (route) =>
+    route.fulfill({
+      body: JSON.stringify({
+        actor: { guestIdentityId: "guest-1", kind: "guest" },
+        capabilities: [],
+        destination: "/trips/trip-1",
+        onboarding: { currentVersion: 1, required: false, requiredSteps: [] },
+        registration: "GUEST",
+      }),
+      contentType: "application/json",
+    }),
+  );
+  await page.route("**/v1/home", (route) =>
+    route.fulfill({ body: JSON.stringify({ context: "empty" }), contentType: "application/json" }),
+  );
+  await page.route("**/v1/identity/guest/sign-out", (route) => {
+    logoutCalls += 1;
+    return route.fulfill({ body: "", status: 204 });
+  });
+
+  await page.goto("/home");
+  await page.getByRole("button", { name: "Sign out of this device" }).click();
+
+  await expect(page).toHaveURL("/");
+  expect(logoutCalls).toBe(1);
+  await expect.poll(() => page.evaluate(() => sessionStorage.length)).toBe(0);
+});
+
 test("a Visitor persists the first Trip as Guest and reload sends the GuestSession", async ({
   page,
 }) => {

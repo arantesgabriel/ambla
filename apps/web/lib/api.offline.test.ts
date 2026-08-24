@@ -228,6 +228,21 @@ describe("offline request seam", () => {
     );
   });
 
+  it("clears private snapshots before a Guest device logout reaches the network", async () => {
+    const storage = memoryStorage();
+    configureOfflineStorage(storage);
+    isolateOfflineUser("guest-browser");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ trip: "private" }))));
+    await requestJson("/v1/trips/trip-1");
+
+    vi.stubGlobal("navigator", { onLine: false });
+    await requestJson("/v1/identity/guest/sign-out", { method: "POST" });
+
+    expect(storage.getItem("ambla.offline.user")).toBeNull();
+    expect([...Array(storage.length)].map((_, index) => storage.key(index)).join(""))
+      .not.toContain("ambla.critical.");
+  });
+
   it("coalesces simultaneous product 401s into one recovery transition and ignores 403", async () => {
     const storage = memoryStorage();
     const dispatched: Event[] = [];

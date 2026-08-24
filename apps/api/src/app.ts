@@ -79,6 +79,7 @@ export interface BuildApiOptions {
   readonly logger?: false | FastifyBaseLogger;
   readonly maxWebSocketsPerUser?: number;
   readonly onActorContextResolved?: (kind: "guest" | "user" | "visitor") => void;
+  readonly onGuestLogout?: (outcome: "already-unauthenticated" | "revoked") => void;
   readonly onOperationalAlert?: (alert: {
     id: "core-5xx" | "db-unavailable";
     operationId: string;
@@ -384,6 +385,25 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
           registration: "REGISTERED" as const,
           onboarding,
         };
+      });
+      api.post("/v1/identity/guest/sign-out", async (request, reply) => {
+        if (!options.enableProgressiveIdentity) {
+          return reply.status(404).send(
+            problemDetails({
+              detail: "This route is not available.",
+              status: 404,
+              title: "Not Found",
+              type: "https://ambla.app/problems/not-found",
+            }),
+          );
+        }
+        const token = readCookie(request, GUEST_SESSION_COOKIE);
+        const result = token
+          ? await options.trips!.signOutCurrentGuest(token)
+          : { outcome: "already-unauthenticated" as const };
+        void reply.header("set-cookie", expiredGuestSessionCookie(options.auth!.secureCookies));
+        options.onGuestLogout?.(result.outcome);
+        return reply.status(204).send();
       });
       api.post("/v1/identity/upgrade", async (request, reply) => {
         if (!options.enableProgressiveIdentity || !options.identityUpgrade) {

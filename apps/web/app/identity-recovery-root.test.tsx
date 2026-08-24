@@ -10,6 +10,7 @@ import {
   fetchExperienceContext,
   completeContextualOnboarding,
   navigateToIdentityRecovery,
+  signOutCurrentGuestDevice,
   signOutRegisteredUser,
   readEntryIntent,
 } from "../lib/auth";
@@ -20,6 +21,7 @@ vi.mock("../lib/auth", () => ({
   fetchExperienceContext: vi.fn(),
   navigateToIdentityRecovery: vi.fn(),
   readEntryIntent: vi.fn(),
+  signOutCurrentGuestDevice: vi.fn(),
   signOutRegisteredUser: vi.fn(),
 }));
 
@@ -37,6 +39,7 @@ beforeEach(() => {
     registration: "VISITOR",
   });
   vi.mocked(signOutRegisteredUser).mockResolvedValue(true);
+  vi.mocked(signOutCurrentGuestDevice).mockResolvedValue(true);
   vi.mocked(readEntryIntent).mockReturnValue("return-to-product");
   vi.mocked(completeContextualOnboarding).mockResolvedValue(true);
 });
@@ -91,6 +94,29 @@ describe("identity recovery root", () => {
     await waitFor(() =>
       expect(navigateToIdentityRecovery).toHaveBeenCalledWith("/trips/trip-1?day=2"),
     );
+  });
+
+  it("offers device-scoped logout to a Guest without showing Registered copy", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PROGRESSIVE_IDENTITY", "true");
+    vi.mocked(fetchExperienceContext).mockResolvedValue({
+      actor: { guestIdentityId: "guest-1", kind: "guest" },
+      capabilities: [],
+      destination: "/trips/trip-1",
+      onboarding: { currentVersion: 1, required: false, requiredSteps: [] },
+      registration: "GUEST",
+    });
+    render(
+      <OfflineRoot>
+        <main>Trip</main>
+      </OfflineRoot>,
+    );
+
+    await userEvent.setup().click(
+      await screen.findByRole("button", { name: "Sign out of this device" }),
+    );
+
+    expect(signOutCurrentGuestDevice).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
   });
 
   it("shows only the contextual delta and persists explicit continuation", async () => {

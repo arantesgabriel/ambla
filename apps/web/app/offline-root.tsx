@@ -8,6 +8,7 @@ import {
   completeContextualOnboarding,
   navigateToIdentityRecovery,
   readEntryIntent,
+  signOutCurrentGuestDevice,
   signOutRegisteredUser,
 } from "../lib/auth";
 import {
@@ -21,6 +22,7 @@ export function OfflineRoot({ children }: { children: ReactNode }) {
   const [message, setMessage] = useState<string | undefined>();
   const [tripConflict, setTripConflict] = useState(false);
   const [registered, setRegistered] = useState(false);
+  const [guest, setGuest] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [onboarding, setOnboarding] = useState<
     | { intent: ReturnType<typeof readEntryIntent>; steps: readonly string[]; version: number }
@@ -35,6 +37,7 @@ export function OfflineRoot({ children }: { children: ReactNode }) {
     function refreshExperience(nextIntent: ReturnType<typeof readEntryIntent>) {
       void fetchExperienceContext(nextIntent).then((context) => {
         setRegistered(context?.registration === "REGISTERED");
+        setGuest(context?.registration === "GUEST");
         if (
           process.env.NEXT_PUBLIC_PROGRESSIVE_IDENTITY === "true" &&
           context?.registration !== "VISITOR" &&
@@ -132,6 +135,15 @@ export function OfflineRoot({ children }: { children: ReactNode }) {
     }
   }
 
+  async function signOutGuest() {
+    setSigningOut(true);
+    const signedOut = await signOutCurrentGuestDevice();
+    if (!signedOut) {
+      setMessage("We couldn't sign this device out. Check your connection and try again.");
+      setSigningOut(false);
+    }
+  }
+
   async function continueFromOnboarding() {
     if (!onboarding) return;
     const completed = await completeContextualOnboarding(onboarding.intent, onboarding.version);
@@ -158,6 +170,12 @@ export function OfflineRoot({ children }: { children: ReactNode }) {
         <div className={styles.sessionActions}>
           <button disabled={signingOut} onClick={() => void signOut()} type="button">
             {signingOut ? "Signing out…" : "Sign out"}
+          </button>
+        </div>
+      ) : guest && process.env.NEXT_PUBLIC_PROGRESSIVE_IDENTITY === "true" ? (
+        <div className={styles.sessionActions}>
+          <button disabled={signingOut} onClick={() => void signOutGuest()} type="button">
+            {signingOut ? "Signing out this device…" : "Sign out of this device"}
           </button>
         </div>
       ) : null}

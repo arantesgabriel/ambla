@@ -11,6 +11,7 @@ import {
   requestMagicLink,
   restoreAdditionalTripIntent,
   sanitizeReturnTo,
+  signOutCurrentGuestDevice,
   signOutRegisteredUser,
 } from "./auth";
 
@@ -84,6 +85,34 @@ describe("registered logout", () => {
 
     await expect(signOutRegisteredUser()).resolves.toBe(false);
     expect(assign).not.toHaveBeenCalled();
+  });
+});
+
+describe("Guest device logout", () => {
+  it("clears Guest browser state only after server revocation succeeds", async () => {
+    const assign = vi.fn();
+    const clear = vi.fn();
+    vi.stubGlobal("window", { location: { assign, origin: "https://ambla.test" } });
+    vi.stubGlobal("sessionStorage", { clear });
+    vi.mocked(requestJson).mockResolvedValue({ data: {}, ok: true, status: 204 });
+
+    await expect(signOutCurrentGuestDevice()).resolves.toBe(true);
+
+    expect(requestJson).toHaveBeenCalledWith("/v1/identity/guest/sign-out", { method: "POST" });
+    expect(clearPendingGuestClaim).toHaveBeenCalledOnce();
+    expect(clearTripDraft).toHaveBeenCalledOnce();
+    expect(clear).toHaveBeenCalledOnce();
+    expect(assign).toHaveBeenCalledWith("/");
+  });
+
+  it("keeps navigation retryable when Guest revocation fails", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("window", { location: { assign, origin: "https://ambla.test" } });
+    vi.mocked(requestJson).mockResolvedValue({ data: {}, ok: false, status: 503 });
+
+    await expect(signOutCurrentGuestDevice()).resolves.toBe(false);
+    expect(assign).not.toHaveBeenCalled();
+    expect(clearTripDraft).not.toHaveBeenCalled();
   });
 });
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { ConflictError, ForbiddenError } from "./errors.js";
 import { MemoryTripWorkspace } from "./memory-trip-workspace.js";
+import { hashSecret } from "./secrets.js";
 import {
   createFixtureAlongRouteAdapter,
   createFixtureRoutingAdapter,
@@ -250,6 +251,43 @@ describe("collaboration commands", () => {
     expect(resolved.ok).toBe(true);
     expect(workspace.changes).toHaveLength(changesBeforeResolution);
     expect(workspace.guestSessions[0]?.lastActiveAt).toEqual(now);
+  });
+
+  it("revokes only the presented GuestSession and is idempotent without Trip history", async () => {
+    const workspace = new MemoryTripWorkspace();
+    const now = new Date("2026-08-24T12:00:00.000Z");
+    const trips = createTripCommands({ clock: { now: () => now }, workspace });
+    const trip = await trips.createPrivateTrip({
+      draft: { defaultCurrency: "USD", name: "Lisbon together" },
+      user: ana,
+    });
+    const share = await trips.createShareLink({ tripId: trip.id, user: ana });
+    const joined = await trips.joinTrip({ code: share.code, displayName: "Mia", ip: "127.0.0.1" });
+    const current = workspace.guestSessions[0];
+    if (!current) throw new Error("Expected current GuestSession");
+    workspace.guestSessions.push({
+      ...current,
+      id: "guest-session-other",
+      tokenHash: hashSecret("other-device-secret"),
+    });
+    const changesBeforeLogout = workspace.changes.length;
+
+    await expect(trips.signOutCurrentGuest(joined.guestSessionToken ?? "")).resolves.toEqual({
+      outcome: "revoked",
+    });
+    await expect(trips.signOutCurrentGuest(joined.guestSessionToken ?? "")).resolves.toEqual({
+      outcome: "already-unauthenticated",
+    });
+
+    expect(workspace.guestSessions.find((session) => session.id === current.id)?.revokedAt).toEqual(
+      now,
+    );
+    expect(
+      workspace.guestSessions.find((session) => session.id === "guest-session-other")?.revokedAt,
+    ).toBeUndefined();
+    expect(workspace.guestIdentities).toHaveLength(1);
+    expect(workspace.participants.some((participant) => participant.guestIdentityId)).toBe(true);
+    expect(workspace.changes).toHaveLength(changesBeforeLogout);
   });
 
   it("reuses one browser GuestIdentity when accepting another Trip invitation", async () => {

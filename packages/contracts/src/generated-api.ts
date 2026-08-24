@@ -1064,6 +1064,67 @@ export const openApiDocument = {
         }
       }
     },
+    "/v1/identity/guest/sign-out": {
+      "post": {
+        "operationId": "POST_v1_identity_guest_sign_out",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Successful response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
+          }
+        }
+      }
+    },
     "/v1/identity/upgrade": {
       "post": {
         "operationId": "POST_v1_identity_upgrade",
@@ -10396,6 +10457,11 @@ export const apiEndpoints = [
   },
   {
     "method": "POST",
+    "path": "/v1/identity/guest/sign-out",
+    "successStatus": 204
+  },
+  {
+    "method": "POST",
     "path": "/v1/identity/upgrade",
     "responseSchema": "completeProgressiveRegistrationSchema",
     "successStatus": 200
@@ -10820,6 +10886,7 @@ export interface ApiContractMap {
   "GET /v1/experience": { request: import("zod").input<typeof import("./index.js").entryIntentSchema>; response: import("zod").output<typeof import("./index.js").experienceContextSchema> };
   "POST /v1/guest/trips": { request: import("zod").input<typeof import("./index.js").createFirstGuestTripRequestSchema>; response: unknown };
   "GET /v1/home": { request: never; response: import("zod").output<typeof import("./index.js").homeContextSchema> };
+  "POST /v1/identity/guest/sign-out": { request: never; response: unknown };
   "POST /v1/identity/upgrade": { request: never; response: import("zod").output<typeof import("./index.js").completeProgressiveRegistrationSchema> };
   "POST /v1/join": { request: import("zod").input<typeof import("./index.js").joinTripRequestSchema>; response: import("zod").output<typeof import("./index.js").joinTripResponseSchema> };
   "GET /v1/me": { request: never; response: import("zod").output<typeof import("./index.js").currentUserSchema> };

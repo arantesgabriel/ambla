@@ -22,6 +22,89 @@ function buildWithProbe(readiness: ReadinessProbe) {
 }
 
 describe("API health boundary", () => {
+  it("signs out only the presented Guest device, expires its cookie, and is replay-safe", async () => {
+    const signOutCurrentGuest = vi
+      .fn()
+      .mockResolvedValueOnce({ outcome: "revoked" as const })
+      .mockResolvedValueOnce({ outcome: "already-unauthenticated" as const });
+    const outcomes: string[] = [];
+    const api = buildApi({
+      auth: {
+        auth: { handler: async () => new Response(null, { status: 404 }) },
+        currentUser: async () => ({ ok: false as const }),
+        googleEnabled: false,
+        requestMagicLink: async () => ({ status: "accepted" as const }),
+        secureCookies: false,
+      } as never,
+      corsOrigins: ["https://allowed.example"],
+      enableProgressiveIdentity: true,
+      logger: false,
+      onGuestLogout: (outcome) => outcomes.push(outcome),
+      readiness: { check: async () => undefined },
+      trips: {
+        resolveGuestSession: async () => ({
+          actor: { guestIdentityId: "guest-ana", kind: "guest" as const },
+          ok: true as const,
+          participant: {},
+          session: {},
+        }),
+        signOutCurrentGuest,
+      } as never,
+    });
+    openApis.push(api);
+
+    for (const expectedOutcome of ["revoked", "already-unauthenticated"]) {
+      const response = await api.inject({
+        headers: {
+          cookie: "ambla.guest_session=guest-secret",
+          origin: "https://allowed.example",
+        },
+        method: "POST",
+        url: "/v1/identity/guest/sign-out",
+      });
+      expect(response.statusCode).toBe(204);
+      expect(response.headers["set-cookie"]).toContain("Max-Age=0");
+      expect(response.body).toBe("");
+      expect(outcomes.at(-1)).toBe(expectedOutcome);
+    }
+    expect(signOutCurrentGuest).toHaveBeenNthCalledWith(1, "guest-secret");
+  });
+
+  it("keeps Guest sign-out feature-gated and protected by trusted Origin", async () => {
+    const options = {
+      auth: {
+        auth: { handler: async () => new Response(null, { status: 404 }) },
+        currentUser: async () => ({ ok: false as const }),
+        googleEnabled: false,
+        requestMagicLink: async () => ({ status: "accepted" as const }),
+        secureCookies: false,
+      } as never,
+      corsOrigins: ["https://allowed.example"],
+      logger: false as const,
+      readiness: { check: async () => undefined },
+      trips: { resolveGuestSession: async () => ({ ok: false as const }) } as never,
+    };
+    const disabled = buildApi(options);
+    openApis.push(disabled);
+    expect(
+      await disabled.inject({
+        headers: { cookie: "ambla.guest_session=secret", origin: "https://allowed.example" },
+        method: "POST",
+        url: "/v1/identity/guest/sign-out",
+      }),
+    ).toMatchObject({ statusCode: 404 });
+
+    const enabled = buildApi({ ...options, enableProgressiveIdentity: true });
+    openApis.push(enabled);
+    expect(
+      await enabled.inject({
+        headers: { cookie: "ambla.guest_session=secret" },
+        method: "POST",
+        url: "/v1/identity/guest/sign-out",
+      }),
+    ).toMatchObject({ statusCode: 403 });
+  });
+
   it.each(["google", "magic-link"] as const)(
     "completes %s registration with both proofs and expires Guest cookie only after success",
     async (provider) => {

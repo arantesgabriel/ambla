@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { createIdentityUpgrade, createTripCommands } from "@ambla/application";
+import { createIdentityUpgrade, createTripCommands, hashSecret } from "@ambla/application";
 import { createDatabase, createPrismaIdentityUpgradePort } from "@ambla/database";
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -172,6 +172,67 @@ async function signIn(
 }
 
 describe("private trip authorization", () => {
+  it("revokes only the current Guest device without changing Trip truth", async () => {
+    const { api, database } = await buildTripApi();
+    const created = await api.inject({
+      headers: { "idempotency-key": `guest-logout-${Date.now()}` },
+      method: "POST",
+      payload: { displayName: "Mia", name: "Lisbon together" },
+      url: "/v1/guest/trips",
+    });
+    const cookie = String(created.headers["set-cookie"] ?? "").split(";")[0] ?? "";
+    const currentToken = decodeURIComponent(cookie.split("=").slice(1).join("="));
+    const current = await database.client.guestSession.findUniqueOrThrow({
+      where: { tokenHash: hashSecret(currentToken) },
+    });
+    await database.client.guestSession.create({
+      data: {
+        createdAt: current.createdAt,
+        expiresAt: current.expiresAt,
+        guestIdentityId: current.guestIdentityId,
+        id: `${current.id}-other`,
+        lastActiveAt: current.lastActiveAt,
+        participantId: current.participantId,
+        tokenHash: hashSecret(`other-device-${current.id}`),
+        tripId: current.tripId,
+      },
+    });
+    const before = {
+      changes: await database.client.changeRecord.count({ where: { tripId: current.tripId } }),
+      guests: await database.client.guestIdentity.count({ where: { id: current.guestIdentityId } }),
+      participants: await database.client.tripParticipant.count({ where: { tripId: current.tripId } }),
+      revision: (await database.client.trip.findUniqueOrThrow({ where: { id: current.tripId } })).revision,
+    };
+
+    const signedOut = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      url: "/v1/identity/guest/sign-out",
+    });
+    const replay = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      url: "/v1/identity/guest/sign-out",
+    });
+    const experience = await api.inject({ headers: { cookie }, method: "GET", url: "/v1/experience" });
+
+    expect(signedOut.statusCode, signedOut.body).toBe(204);
+    expect(signedOut.headers["set-cookie"]).toContain("Max-Age=0");
+    expect(replay.statusCode).toBe(204);
+    expect(experience.json().registration).toBe("VISITOR");
+    expect(await database.client.guestSession.findUniqueOrThrow({ where: { id: current.id } }))
+      .toEqual(expect.objectContaining({ revokedAt: expect.any(Date) }));
+    expect(
+      await database.client.guestSession.findUniqueOrThrow({ where: { id: `${current.id}-other` } }),
+    ).toEqual(expect.objectContaining({ revokedAt: null }));
+    expect({
+      changes: await database.client.changeRecord.count({ where: { tripId: current.tripId } }),
+      guests: await database.client.guestIdentity.count({ where: { id: current.guestIdentityId } }),
+      participants: await database.client.tripParticipant.count({ where: { tripId: current.tripId } }),
+      revision: (await database.client.trip.findUniqueOrThrow({ where: { id: current.tripId } })).revision,
+    }).toEqual(before);
+  });
+
   it("persists Registered User onboarding progress through the same policy", async () => {
     const { api, database, mailbox } = await buildTripApi();
     const cookie = await signIn(api, mailbox, `onboarding-user-${Date.now()}@example.com`);
@@ -257,12 +318,15 @@ describe("private trip authorization", () => {
       payload: { name: "Second guest trip" },
       url: "/v1/trips",
     });
-    const guestIdentity = await database.client.guestIdentity.findFirstOrThrow();
+    const guestToken = decodeURIComponent(cookie.split("=").slice(1).join("="));
+    const guestSession = await database.client.guestSession.findUniqueOrThrow({
+      where: { tokenHash: hashSecret(guestToken) },
+    });
     const aiWorkspace = createPrismaTripWorkspace(database.client);
     const aiDecisions = await Promise.all([
-      aiWorkspace.consumeGuestAi(guestIdentity.id, 2, new Date()),
-      aiWorkspace.consumeGuestAi(guestIdentity.id, 2, new Date()),
-      aiWorkspace.consumeGuestAi(guestIdentity.id, 2, new Date()),
+      aiWorkspace.consumeGuestAi(guestSession.guestIdentityId, 2, new Date()),
+      aiWorkspace.consumeGuestAi(guestSession.guestIdentityId, 2, new Date()),
+      aiWorkspace.consumeGuestAi(guestSession.guestIdentityId, 2, new Date()),
     ]);
     const exhaustedContext = await api.inject({
       headers: { cookie },

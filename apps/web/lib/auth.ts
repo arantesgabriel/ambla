@@ -69,6 +69,20 @@ export async function signOutRegisteredUser(): Promise<boolean> {
   return true;
 }
 
+export async function signOutCurrentGuestDevice(): Promise<boolean> {
+  const result = await requestJson("/v1/identity/guest/sign-out", { method: "POST" });
+  if (!result.ok) return false;
+  clearPendingGuestClaim();
+  clearTripDraft();
+  try {
+    sessionStorage.clear();
+  } catch {
+    // The server-side session is revoked even when browser privacy mode blocks storage access.
+  }
+  window.location.assign("/");
+  return true;
+}
+
 export function navigateToIdentityRecovery(returnTo: string): void {
   const safeDestination = sanitizeReturnTo(returnTo);
   window.location.assign(`/login?returnTo=${encodeURIComponent(safeDestination)}`);

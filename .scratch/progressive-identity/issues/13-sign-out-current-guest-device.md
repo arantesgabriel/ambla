@@ -1,7 +1,7 @@
 # 13 — Sign out the current Guest device
 
 **Blocked by:** 03 — Resolve identity through ActorContext; 05 — Persist the first Trip as Guest  
-**Status:** ready-for-agent
+**Status:** done
 
 **Goal:** Revoke only the GuestSession used by the current device and clear its local identity state.
 
@@ -49,10 +49,10 @@ E2E logout, reload, stale cache, other-session preservation.
 
 **Acceptance criteria:**
 
-- [ ] Current GuestSession is revoked and cookie/local private state cleared.
-- [ ] GuestIdentity, Trips, participants and another GuestSession remain unchanged.
-- [ ] Repeated logout is safe and creates no Trip history.
-- [ ] Subsequent current-browser request resolves as Visitor.
+- [x] Current GuestSession is revoked and cookie/local private state cleared.
+- [x] GuestIdentity, Trips, participants and another GuestSession remain unchanged.
+- [x] Repeated logout is safe and creates no Trip history.
+- [x] Subsequent current-browser request resolves as Visitor.
 
 **Rollback / rollout:** Additive endpoint/UI behind feature flag; revocations already performed remain
 valid on rollback.
@@ -60,4 +60,13 @@ valid on rollback.
 **Definition of Done:** Behavior/tests/telemetry/docs complete; lint/typecheck/build, accessibility and
 security checks green; no Registered logout regression.
 
-**Status:** ready-for-agent
+**Implementation evidence (2026-08-24):** Added an idempotent GuestSession lifecycle command and the
+feature-gated `POST /v1/identity/guest/sign-out` route. It revokes only the opaque credential
+presented by the browser, expires that cookie, and emits only a privacy-safe revoked/replay outcome;
+it never invokes Trip mutation/history. The shared product root exposes device-scoped Guest copy,
+clears offline/private browser snapshots before the network attempt, clears remaining Guest-local
+state after success, and navigates to Visitor. Application/API/web behavioral tests, PostgreSQL
+current-vs-other session integration, Chromium logout/reload coverage, Registered logout regression,
+OpenAPI, lint, typecheck and builds are green.
+
+**Status:** done

@@ -170,6 +170,9 @@ async function start(): Promise<void> {
     onActorContextResolved: (kind) => {
       logger.info({ event: "actor_context_resolved", kind }, "ActorContext resolved");
     },
+    onGuestLogout: (outcome) => {
+      logger.info({ event: "guest_device_logout", outcome }, "Guest device session ended");
+    },
     onOperationalAlert: (alert) => {
       telemetry.captureMessage(alert.id, "error", {
         operationId: alert.operationId,

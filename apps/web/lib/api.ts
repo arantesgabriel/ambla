@@ -238,7 +238,11 @@ function rememberIdentity(path: string, status: number, data: unknown): void {
 
 function isLogoutPath(path: string): boolean {
   const pathname = path.split("?")[0];
-  return pathname === "/v1/auth/sign-out" || pathname === "/api/auth/sign-out";
+  return (
+    pathname === "/v1/auth/sign-out" ||
+    pathname === "/api/auth/sign-out" ||
+    pathname === "/v1/identity/guest/sign-out"
+  );
 }
 
 function forgetOfflineIdentity(options?: { preserveRecoveryState?: boolean }): void {
