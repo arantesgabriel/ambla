@@ -107,6 +107,7 @@ export interface TripWorkspace {
   listTripsForGuest(guestIdentityId: string): Promise<Trip[]>;
   listTripsForUser(userId: string): Promise<Trip[]>;
   saveInboxEntry(entry: InboxEntry): Promise<void>;
+  saveGuestSession(session: GuestSession): Promise<void>;
   saveJob(job: AmblaJob): Promise<void>;
   savePrivateTrip(input: { owner: TripParticipant; trip: Trip }): Promise<void>;
   saveProposal(proposal: AmblaProposal): Promise<void>;

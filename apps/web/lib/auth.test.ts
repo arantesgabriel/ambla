@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requestJson } from "./api";
-import { DEFAULT_AUTHENTICATED_DESTINATION, requestMagicLink, sanitizeReturnTo } from "./auth";
+import {
+  DEFAULT_AUTHENTICATED_DESTINATION,
+  fetchExperienceContext,
+  requestMagicLink,
+  sanitizeReturnTo,
+} from "./auth";
 
 vi.mock("./api", async (importOriginal) => {
   const original = await importOriginal<typeof import("./api")>();
@@ -65,5 +70,24 @@ describe("requestMagicLink", () => {
       detail: "We couldn't send a sign-in link right now. Please try again shortly.",
       ok: false,
     });
+  });
+});
+
+describe("experience context", () => {
+  it("returns the Guest projection without requiring a CurrentUser", async () => {
+    vi.mocked(requestJson).mockResolvedValue({
+      data: {
+        actor: { guestIdentityId: "guest-ana", kind: "guest" },
+        capabilities: [],
+        destination: "/home",
+        onboarding: { currentVersion: 1, required: false, requiredSteps: [] },
+        registration: "GUEST",
+      },
+      ok: true,
+      status: 200,
+    });
+
+    await expect(fetchExperienceContext()).resolves.toMatchObject({ registration: "GUEST" });
+    expect(requestJson).toHaveBeenCalledWith("/v1/experience");
   });
 });

@@ -1,4 +1,5 @@
 export * from "./actor.js";
+export * from "./actor-context.js";
 export * from "./ambla.js";
 export * from "./ambla-context.js";
 export * from "./ambla-evals.js";

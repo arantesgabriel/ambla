@@ -1,4 +1,5 @@
 import { apiUrl, readJson, requestJson } from "./api";
+import type { ExperienceContextContract } from "@ambla/contracts";
 import {
   clearPendingGuestClaim,
   readPendingGuestClaim,
@@ -42,6 +43,12 @@ export function fetchAuthMethods(): Promise<AuthMethods> {
 export function fetchCurrentUser(): Promise<CurrentUserSummary | undefined> {
   return requestJson<CurrentUserSummary>("/v1/me").then((result) =>
     result.ok && result.data.id ? result.data : undefined,
+  );
+}
+
+export function fetchExperienceContext(): Promise<ExperienceContextContract | undefined> {
+  return requestJson<ExperienceContextContract>("/v1/experience").then((result) =>
+    result.ok ? result.data : undefined,
   );
 }
 

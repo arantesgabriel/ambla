@@ -1,7 +1,7 @@
 # 03 — Resolve identity through ActorContext
 
 **Blocked by:** 01 — Materialize Registered User safely  
-**Status:** ready-for-agent
+**Status:** done
 
 **Goal:** Provide one coherent Visitor, GuestActor, or UserActor resolution and expose it through
 ExperienceContext without changing Trip authorization.
@@ -57,10 +57,10 @@ test that refresh does not create ChangeRecord; web provider/reload tests.
 
 **Acceptance criteria:**
 
-- [ ] Visitor, Guest, and User receive distinct typed ExperienceContext responses.
-- [ ] Guest is not represented as `/v1/me` failure in the new shell seam.
-- [ ] Expired/revoked GuestSession grants no Actor or Trip access.
-- [ ] Context resolution creates no product change history.
+- [x] Visitor, Guest, and User receive distinct typed ExperienceContext responses.
+- [x] Guest is not represented as `/v1/me` failure in the new shell seam.
+- [x] Expired/revoked GuestSession grants no Actor or Trip access.
+- [x] Context resolution creates no product change history.
 
 **Rollback / rollout:** Additive endpoint and shell gate; retain old callers until migrated. Turning
 off the consumer restores prior navigation without changing identity data.
@@ -68,4 +68,10 @@ off the consumer restores prior navigation without changing identity data.
 **Definition of Done:** End-to-end projection implemented; tests/typecheck/lint/build green; contracts
 generated/verified; telemetry and docs updated; no TripPolicy or identity regression.
 
-**Status:** ready-for-agent
+**Implementation evidence (2026-08-23):** Added application-owned `ActorContext`, the additive
+`/v1/experience` contract and endpoint, a feature-gated web consumer, privacy-safe resolution
+telemetry, and bounded GuestSession activity refresh that bypasses Trip history. Verified application,
+domain, API, web, and isolated PostgreSQL behavior; monorepo typecheck, lint, architecture, OpenAPI,
+and production build are green. `/v1/me` remains available as the compatibility path.
+
+**Status:** done

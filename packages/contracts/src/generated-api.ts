@@ -644,6 +644,74 @@ export const openApiDocument = {
         }
       }
     },
+    "/v1/experience": {
+      "get": {
+        "operationId": "GET_v1_experience",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/experienceContextSchema"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
+          }
+        }
+      }
+    },
     "/v1/home": {
       "get": {
         "operationId": "GET_v1_home",
@@ -6210,6 +6278,229 @@ export const openApiDocument = {
         ],
         "additionalProperties": false
       },
+      "experienceContextSchema": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "actor": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "visitor"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              "capabilities": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "destination": {
+                "type": "string"
+              },
+              "onboarding": {
+                "type": "object",
+                "properties": {
+                  "currentVersion": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "requiredSteps": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "currentVersion",
+                  "required",
+                  "requiredSteps"
+                ],
+                "additionalProperties": false
+              },
+              "registration": {
+                "type": "string",
+                "const": "VISITOR"
+              }
+            },
+            "required": [
+              "actor",
+              "capabilities",
+              "destination",
+              "onboarding",
+              "registration"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "actor": {
+                "type": "object",
+                "properties": {
+                  "guestIdentityId": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "guest"
+                  }
+                },
+                "required": [
+                  "guestIdentityId",
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              "capabilities": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "destination": {
+                "type": "string"
+              },
+              "onboarding": {
+                "type": "object",
+                "properties": {
+                  "currentVersion": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "requiredSteps": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "currentVersion",
+                  "required",
+                  "requiredSteps"
+                ],
+                "additionalProperties": false
+              },
+              "registration": {
+                "type": "string",
+                "const": "GUEST"
+              }
+            },
+            "required": [
+              "actor",
+              "capabilities",
+              "destination",
+              "onboarding",
+              "registration"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "actor": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "user"
+                  },
+                  "user": {
+                    "type": "object",
+                    "properties": {
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                      },
+                      "displayName": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "createdAt",
+                      "displayName",
+                      "id"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "user"
+                ],
+                "additionalProperties": false
+              },
+              "capabilities": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "destination": {
+                "type": "string"
+              },
+              "onboarding": {
+                "type": "object",
+                "properties": {
+                  "currentVersion": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "requiredSteps": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "currentVersion",
+                  "required",
+                  "requiredSteps"
+                ],
+                "additionalProperties": false
+              },
+              "registration": {
+                "type": "string",
+                "const": "REGISTERED"
+              }
+            },
+            "required": [
+              "actor",
+              "capabilities",
+              "destination",
+              "onboarding",
+              "registration"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
       "homeContextSchema": {
         "type": "object",
         "properties": {
@@ -9246,6 +9537,12 @@ export const apiEndpoints = [
   },
   {
     "method": "GET",
+    "path": "/v1/experience",
+    "responseSchema": "experienceContextSchema",
+    "successStatus": 200
+  },
+  {
+    "method": "GET",
     "path": "/v1/home",
     "responseSchema": "homeContextSchema",
     "successStatus": 200
@@ -9657,6 +9954,7 @@ export interface ApiContractMap {
   "POST /v1/auth/magic-link": { request: never; response: import("zod").output<typeof import("./index.js").magicLinkAcceptedSchema> };
   "GET /v1/auth/methods": { request: never; response: import("zod").output<typeof import("./index.js").authMethodsSchema> };
   "GET /v1/dev/mailbox": { request: never; response: unknown };
+  "GET /v1/experience": { request: never; response: import("zod").output<typeof import("./index.js").experienceContextSchema> };
   "GET /v1/home": { request: never; response: import("zod").output<typeof import("./index.js").homeContextSchema> };
   "POST /v1/join": { request: import("zod").input<typeof import("./index.js").joinTripRequestSchema>; response: unknown };
   "GET /v1/me": { request: never; response: import("zod").output<typeof import("./index.js").currentUserSchema> };

@@ -34,7 +34,7 @@ import {
   type CredentialValidationRateLimiter,
 } from "./security.js";
 import { registerTripRoutes } from "./trips.js";
-import { readCookie } from "./http.js";
+import { readCookie, resolveRequestActorContext } from "./http.js";
 import { GUEST_SESSION_COOKIE } from "@ambla/application";
 
 const safeCorrelationId = /^[A-Za-z0-9._:-]{1,128}$/;
@@ -59,6 +59,7 @@ export interface BuildApiOptions {
   readonly enableRealtime?: boolean;
   readonly logger?: false | FastifyBaseLogger;
   readonly maxWebSocketsPerUser?: number;
+  readonly onActorContextResolved?: (kind: "guest" | "user" | "visitor") => void;
   readonly onOperationalAlert?: (alert: {
     id: "core-5xx" | "db-unavailable";
     operationId: string;
@@ -295,6 +296,40 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
       registerPrivacyRoutes(api, { auth: options.auth, privacy: options.privacy });
     }
     if (options.trips) {
+      api.get("/v1/experience", async (request) => {
+        const context = await resolveRequestActorContext(options.auth!, options.trips!, request);
+        options.onActorContextResolved?.(context.kind);
+        const common = {
+          capabilities: [] as string[],
+          destination: "/home",
+          onboarding: { currentVersion: 1, required: false, requiredSteps: [] as string[] },
+        };
+        if (context.kind === "visitor") {
+          return { ...common, actor: { kind: "visitor" as const }, registration: "VISITOR" as const };
+        }
+        if (context.kind === "guest") {
+          return {
+            ...common,
+            actor: {
+              guestIdentityId: context.actor.guestIdentityId,
+              kind: "guest" as const,
+            },
+            registration: "GUEST" as const,
+          };
+        }
+        return {
+          ...common,
+          actor: {
+            kind: "user" as const,
+            user: {
+              createdAt: context.actor.user.createdAt.toISOString(),
+              displayName: context.actor.user.displayName,
+              id: context.actor.user.id,
+            },
+          },
+          registration: "REGISTERED" as const,
+        };
+      });
       registerTripRoutes(api, { auth: options.auth, trips: options.trips });
       if (options.enableRealtime && options.subscribeTripChanges) {
         const realtime = registerRealtime({

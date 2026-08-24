@@ -129,6 +129,9 @@ async function start(): Promise<void> {
     enableRealtime: config.enableRealtime,
     logger,
     maxWebSocketsPerUser: config.maxWebSocketsPerUser,
+    onActorContextResolved: (kind) => {
+      logger.info({ event: "actor_context_resolved", kind }, "ActorContext resolved");
+    },
     onOperationalAlert: (alert) => {
       telemetry.captureMessage(alert.id, "error", {
         operationId: alert.operationId,

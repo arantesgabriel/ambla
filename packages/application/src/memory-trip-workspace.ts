@@ -302,6 +302,10 @@ export class MemoryTripWorkspace implements TripWorkspace {
     this.replace(this.inboxEntries, entry);
   }
 
+  public async saveGuestSession(session: GuestSession): Promise<void> {
+    this.replace(this.guestSessions, session);
+  }
+
   public async saveJob(job: AmblaJob): Promise<void> {
     this.replace(this.jobs, job);
   }

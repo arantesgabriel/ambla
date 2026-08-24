@@ -22,6 +22,68 @@ function buildWithProbe(readiness: ReadinessProbe) {
 }
 
 describe("API health boundary", () => {
+  it("projects Visitor, Guest and User through one ExperienceContext endpoint", async () => {
+    const resolvedKinds: string[] = [];
+    const user = {
+      authUserId: "auth-user",
+      createdAt: new Date("2026-08-23T12:00:00.000Z"),
+      displayName: "Ana",
+      id: "user-ana",
+    };
+    const api = buildApi({
+      auth: {
+        auth: { handler: async () => new Response(null, { status: 404 }) },
+        currentUser: async (request: { headers: Record<string, unknown> }) =>
+          request.headers["x-test-user"]
+            ? { ok: true as const, provider: "magic-link" as const, user }
+            : { ok: false as const },
+        googleEnabled: false,
+        requestMagicLink: async () => ({ status: "accepted" as const }),
+        secureCookies: false,
+      } as never,
+      corsOrigins: ["https://allowed.example"],
+      logger: false,
+      onActorContextResolved: (kind) => resolvedKinds.push(kind),
+      readiness: { check: async () => undefined },
+      trips: {
+        resolveGuestSession: async () => ({
+          actor: { guestIdentityId: "guest-ana", kind: "guest" as const },
+          ok: true as const,
+          participant: {},
+          session: {},
+        }),
+      } as never,
+    });
+    openApis.push(api);
+
+    const visitor = await api.inject({ method: "GET", url: "/v1/experience" });
+    const guest = await api.inject({
+      headers: { cookie: "ambla.guest_session=guest-secret" },
+      method: "GET",
+      url: "/v1/experience",
+    });
+    const registered = await api.inject({
+      headers: {
+        cookie: "ambla.guest_session=guest-secret",
+        "x-test-user": "yes",
+      },
+      method: "GET",
+      url: "/v1/experience",
+    });
+
+    expect(visitor.json()).toMatchObject({ actor: { kind: "visitor" }, registration: "VISITOR" });
+    expect(guest.json()).toMatchObject({
+      actor: { guestIdentityId: "guest-ana", kind: "guest" },
+      registration: "GUEST",
+    });
+    expect(registered.json()).toMatchObject({
+      actor: { kind: "user", user: { id: "user-ana" } },
+      registration: "REGISTERED",
+    });
+    expect(registered.body).not.toContain("guest-ana");
+    expect(resolvedKinds).toEqual(["visitor", "guest", "user"]);
+  });
+
   it("trusts forwarded client IP only from an explicitly configured proxy CIDR", async () => {
     const seenKeys: string[] = [];
     const api = buildApi({

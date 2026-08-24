@@ -29,6 +29,41 @@ export const currentUserSchema = z.object({
 
 export type CurrentUser = z.infer<typeof currentUserSchema>;
 
+const experienceOnboardingSchema = z.object({
+  currentVersion: z.number().int().nonnegative(),
+  required: z.boolean(),
+  requiredSteps: z.array(z.string()),
+});
+
+export const experienceContextSchema = z.discriminatedUnion("registration", [
+  z.object({
+    actor: z.object({ kind: z.literal("visitor") }),
+    capabilities: z.array(z.string()),
+    destination: z.string(),
+    onboarding: experienceOnboardingSchema,
+    registration: z.literal("VISITOR"),
+  }),
+  z.object({
+    actor: z.object({ guestIdentityId: z.string(), kind: z.literal("guest") }),
+    capabilities: z.array(z.string()),
+    destination: z.string(),
+    onboarding: experienceOnboardingSchema,
+    registration: z.literal("GUEST"),
+  }),
+  z.object({
+    actor: z.object({
+      kind: z.literal("user"),
+      user: currentUserSchema,
+    }),
+    capabilities: z.array(z.string()),
+    destination: z.string(),
+    onboarding: experienceOnboardingSchema,
+    registration: z.literal("REGISTERED"),
+  }),
+]);
+
+export type ExperienceContextContract = z.infer<typeof experienceContextSchema>;
+
 export const authMethodsSchema = z.object({
   google: z.boolean(),
   magicLink: z.literal(true),

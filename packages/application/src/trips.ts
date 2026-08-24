@@ -2329,23 +2329,8 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         return { ok: false };
       }
       const touched = touchGuestSession(session, clock.now());
-      if (touched.lastActiveAt !== session.lastActiveAt) {
-        const trip = await workspace.findTrip(session.tripId);
-        if (trip) {
-          await workspace.applyMutation({
-            change: createChangeRecord({
-              actorParticipantId: participant.id,
-              createdAt: clock.now(),
-              id: createOpaqueId(clock.now().getTime()),
-              revision: trip.revision,
-              summary: "Guest session renewed",
-              tripId: trip.id,
-            }),
-            guestSessions: [touched],
-            notify: false,
-            trip,
-          });
-        }
+      if (touched !== session) {
+        await workspace.saveGuestSession(touched);
       }
       return {
         actor: { guestIdentityId: session.guestIdentityId, kind: "guest" },

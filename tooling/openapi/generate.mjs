@@ -16,6 +16,7 @@ const builtContracts = path.join(root, "packages/contracts/dist/index.js");
 
 const responseSchemaByKey = {
   "GET /v1/auth/methods": "authMethodsSchema",
+  "GET /v1/experience": "experienceContextSchema",
   "POST /v1/auth/magic-link": "magicLinkAcceptedSchema",
   "GET /v1/home": "homeContextSchema",
   "GET /v1/me": "currentUserSchema",

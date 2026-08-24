@@ -2,6 +2,7 @@ import { DomainError } from "./errors.js";
 import { SESSION_ABSOLUTE_MS, SESSION_IDLE_MS } from "./session-policy.js";
 
 export const GUEST_SESSION_STATES = ["ACTIVE", "REVOKED", "EXPIRED"] as const;
+export const GUEST_SESSION_REFRESH_WINDOW_MS = 12 * 60 * 60 * 1000;
 export type GuestSessionState = (typeof GUEST_SESSION_STATES)[number];
 
 export interface GuestSession {
@@ -57,6 +58,9 @@ export function isActiveGuestSession(session: GuestSession, now: Date): boolean 
 
 export function touchGuestSession(session: GuestSession, at: Date): GuestSession {
   if (!isActiveGuestSession(session, at)) {
+    return session;
+  }
+  if (at.getTime() - session.lastActiveAt.getTime() < GUEST_SESSION_REFRESH_WINDOW_MS) {
     return session;
   }
   return { ...session, lastActiveAt: at };

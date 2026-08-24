@@ -7,7 +7,9 @@ import {
   RateLimitedError,
   UnauthenticatedError,
   type Actor,
+  type ActorContext,
   type TripCommands,
+  resolveActorContext,
 } from "@ambla/application";
 import { problemDetails } from "@ambla/contracts";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -34,18 +36,31 @@ export async function requireActor(
   trips: TripCommands,
   request: FastifyRequest,
 ): Promise<Actor> {
-  const current = await runtime.currentUser(request);
-  if (current.ok) {
-    return { kind: "user", user: current.user };
-  }
-  const token = readCookie(request, GUEST_SESSION_COOKIE);
-  if (token) {
-    const guest = await trips.resolveGuestSession(token);
-    if (guest.ok) {
-      return guest.actor;
-    }
+  const context = await resolveRequestActorContext(runtime, trips, request);
+  if (context.kind !== "visitor") {
+    return context.actor;
   }
   throw new UnauthenticatedError();
+}
+
+export async function resolveRequestActorContext(
+  runtime: AuthRuntime,
+  trips: TripCommands,
+  request: FastifyRequest,
+): Promise<ActorContext> {
+  const current = await runtime.currentUser(request);
+  const token = readCookie(request, GUEST_SESSION_COOKIE);
+  let guestActor: Extract<Actor, { kind: "guest" }> | undefined;
+  if (token) {
+    const guest = await trips.resolveGuestSession(token);
+    if (guest.ok && guest.actor.kind === "guest") {
+      guestActor = guest.actor;
+    }
+  }
+  return resolveActorContext({
+    ...(guestActor ? { guestActor } : {}),
+    ...(current.ok ? { user: current.user } : {}),
+  });
 }
 
 export function readCookie(request: FastifyRequest, name: string): string | undefined {

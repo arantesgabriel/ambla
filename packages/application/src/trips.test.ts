@@ -134,6 +134,26 @@ describe("manual itinerary commands", () => {
 });
 
 describe("collaboration commands", () => {
+  it("refreshes GuestSession activity without writing Trip change history", async () => {
+    const workspace = new MemoryTripWorkspace();
+    let now = new Date("2026-08-20T12:00:00.000Z");
+    const trips = createTripCommands({ clock: { now: () => now }, workspace });
+    const trip = await trips.createPrivateTrip({
+      draft: { defaultCurrency: "USD", name: "Lisbon together" },
+      user: ana,
+    });
+    const share = await trips.createShareLink({ tripId: trip.id, user: ana });
+    const joined = await trips.joinTrip({ code: share.code, displayName: "Mia", ip: "127.0.0.1" });
+    const changesBeforeResolution = workspace.changes.length;
+    now = new Date("2026-08-21T01:00:00.000Z");
+
+    const resolved = await trips.resolveGuestSession(joined.guestSessionToken ?? "");
+
+    expect(resolved.ok).toBe(true);
+    expect(workspace.changes).toHaveLength(changesBeforeResolution);
+    expect(workspace.guestSessions[0]?.lastActiveAt).toEqual(now);
+  });
+
   it("lets a guest join, set a priority, and claim the same participant", async () => {
     const { commands: trips, workspace } = commands();
     const trip = await trips.createPrivateTrip({

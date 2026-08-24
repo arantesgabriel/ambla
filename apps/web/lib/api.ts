@@ -17,7 +17,9 @@ export function apiUrl(path: string): string {
 }
 
 export function loadOfflineIdentity(): Promise<void> {
-  identityPromise ??= requestJson("/v1/me").then(
+  const identityPath =
+    process.env.NEXT_PUBLIC_PROGRESSIVE_IDENTITY === "true" ? "/v1/experience" : "/v1/me";
+  identityPromise ??= requestJson(identityPath).then(
     () => undefined,
     () => undefined,
   );

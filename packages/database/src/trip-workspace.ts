@@ -612,6 +612,12 @@ export function createPrismaTripWorkspace(client: PrismaClient): TripWorkspace {
     async saveInboxEntry(entry) {
       await persistInboxEntry(client, entry);
     },
+    async saveGuestSession(session) {
+      await client.guestSession.update({
+        data: { lastActiveAt: session.lastActiveAt, revokedAt: session.revokedAt ?? null },
+        where: { id: session.id },
+      });
+    },
     async saveJob(job) {
       await persistJob(client, job);
     },
