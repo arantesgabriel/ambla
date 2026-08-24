@@ -111,6 +111,7 @@ beforeAll(async () => {
 }, 120_000);
 
 beforeEach(async () => {
+  await database.client.$executeRawUnsafe('TRUNCATE TABLE "participant_merge_provenance"');
   await database.client.identityUpgrade.deleteMany();
   await database.client.guestSession.deleteMany();
   await database.client.changeRecord.deleteMany();
@@ -122,12 +123,347 @@ beforeEach(async () => {
   await seedNonCollidingIdentity();
 });
 
+async function seedUserCollision(
+  input: {
+    accessLevel?: "VIEW" | "PARTICIPATE" | "EDIT";
+    id?: string;
+    isOwner?: boolean;
+    joinedAt?: Date;
+    state?: "ACTIVE" | "LEFT" | "REMOVED";
+    tripId?: string;
+  } = {},
+) {
+  const tripId = input.tripId ?? "trip-one";
+  return database.client.tripParticipant.create({
+    data: {
+      accessLevel: input.accessLevel ?? "EDIT",
+      displayName: "Mia",
+      id: input.id ?? `participant-user-${tripId}`,
+      isOwner: input.isOwner ?? false,
+      joinedAt: input.joinedAt ?? new Date("2026-08-23T12:00:00.000Z"),
+      state: input.state ?? "ACTIVE",
+      tripId,
+      userId: "user-mia",
+    },
+  });
+}
+
 afterAll(async () => {
   await database?.disconnect();
   await container?.stop();
 });
 
 describe("PostgreSQL IdentityUpgrade", () => {
+  it("reconciles an Owner collision, contributions and immutable provenance without a third participant", async () => {
+    const userParticipant = await seedUserCollision({ accessLevel: "EDIT" });
+    await database.client.participantTripProfile.create({
+      data: {
+        interests: ["art"],
+        transportPreferences: ["walk"],
+        tripParticipantId: userParticipant.id,
+        walkingPreference: "HIGH",
+      },
+    });
+    await database.client.tripItem.create({
+      data: {
+        assignedParticipantIds: [userParticipant.id, "participant-one"],
+        createdAt: at,
+        createdByParticipantId: userParticipant.id,
+        flexibilityDate: "UNSPECIFIED",
+        flexibilityDuration: "UNSPECIFIED",
+        flexibilityEndTime: "UNSPECIFIED",
+        flexibilityParticipants: "UNSPECIFIED",
+        flexibilityPlace: "UNSPECIFIED",
+        flexibilityStartTime: "UNSPECIFIED",
+        id: "item-collision",
+        position: 0,
+        status: "IDEA",
+        title: "Museum",
+        tripId: "trip-one",
+        type: "PLACE",
+        updatedAt: at,
+      },
+    });
+    await database.client.participantItemPriority.createMany({
+      data: [
+        {
+          level: "INTERESTED",
+          tripItemId: "item-collision",
+          tripParticipantId: userParticipant.id,
+        },
+        { level: "MUST_SEE", tripItemId: "item-collision", tripParticipantId: "participant-one" },
+      ],
+    });
+    await database.client.inboxEntry.create({
+      data: {
+        contentType: "TEXT",
+        createdAt: at,
+        createdByParticipantId: userParticipant.id,
+        id: "inbox-collision",
+        rawContent: "Keep this",
+        status: "UNPROCESSED",
+        tripId: "trip-one",
+        updatedAt: at,
+      },
+    });
+    await database.client.amblaProposal.create({
+      data: {
+        baseRevision: 2,
+        changeSet: {},
+        createdAt: at,
+        createdByParticipantId: userParticipant.id,
+        evidence: {},
+        id: "proposal-collision",
+        reasons: {},
+        status: "DRAFT",
+        tripId: "trip-one",
+      },
+    });
+    await database.client.travelConstraint.create({
+      data: {
+        createdByParticipantId: userParticipant.id,
+        id: "constraint-collision",
+        scope: "PARTICIPANT",
+        targetId: userParticipant.id,
+        tripId: "trip-one",
+        type: "diet",
+        value: "vegetarian",
+      },
+    });
+
+    const result = await createPrismaIdentityUpgradePort(database.client, {
+      clock: { now: () => at },
+    }).upgrade({
+      guestIdentityId: "guest-mia",
+      guestSessionId: "session-one",
+      idempotencyKey: "owner-collision",
+      userId: "user-mia",
+    });
+
+    expect(result.participants).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ participantId: "participant-one", tripId: "trip-one" }),
+      ]),
+    );
+    await expect(
+      database.client.tripParticipant.count({ where: { tripId: "trip-one" } }),
+    ).resolves.toBe(1);
+    await expect(
+      database.client.tripParticipant.findUnique({ where: { id: "participant-one" } }),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        accessLevel: "EDIT",
+        guestIdentityId: null,
+        isOwner: true,
+        userId: "user-mia",
+      }),
+    );
+    await expect(database.client.participantItemPriority.findMany()).resolves.toEqual([
+      expect.objectContaining({ level: "MUST_SEE", tripParticipantId: "participant-one" }),
+    ]);
+    await expect(
+      database.client.tripItem.findUnique({ where: { id: "item-collision" } }),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        assignedParticipantIds: ["participant-one"],
+        createdByParticipantId: "participant-one",
+      }),
+    );
+    await expect(
+      database.client.inboxEntry.findUnique({ where: { id: "inbox-collision" } }),
+    ).resolves.toEqual(expect.objectContaining({ createdByParticipantId: "participant-one" }));
+    await expect(
+      database.client.amblaProposal.findUnique({ where: { id: "proposal-collision" } }),
+    ).resolves.toEqual(expect.objectContaining({ createdByParticipantId: "participant-one" }));
+    await expect(
+      database.client.travelConstraint.findUnique({ where: { id: "constraint-collision" } }),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        createdByParticipantId: "participant-one",
+        targetId: "participant-one",
+      }),
+    );
+    await expect(database.client.participantMergeProvenance.findFirst()).resolves.toEqual(
+      expect.objectContaining({
+        absorbedParticipantId: userParticipant.id,
+        resolution: "OWNER_WINS",
+        survivorParticipantId: "participant-one",
+        tripId: "trip-one",
+      }),
+    );
+    await expect(
+      database.client.participantTripProfile.findUnique({
+        where: { tripParticipantId: "participant-one" },
+      }),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        interests: ["food", "art"],
+        pace: "RELAXED",
+        transportPreferences: ["train", "walk"],
+        walkingPreference: "HIGH",
+      }),
+    );
+    const provenance = await database.client.participantMergeProvenance.findFirstOrThrow();
+    await expect(
+      database.client.participantMergeProvenance.update({
+        data: { resolution: "TAMPERED" },
+        where: { id: provenance.id },
+      }),
+    ).rejects.toThrow("participant merge provenance is immutable");
+  });
+
+  it("uses oldest joinedAt while restrictive state prevents silent reactivation", async () => {
+    await database.client.tripParticipant.update({
+      data: { accessLevel: "VIEW", isOwner: false },
+      where: { id: "participant-one" },
+    });
+    await seedUserCollision({
+      accessLevel: "EDIT",
+      id: "participant-a",
+      joinedAt: new Date("2026-08-24T13:00:00.000Z"),
+      state: "REMOVED",
+    });
+
+    await createPrismaIdentityUpgradePort(database.client, { clock: { now: () => at } }).upgrade({
+      guestIdentityId: "guest-mia",
+      guestSessionId: "session-one",
+      idempotencyKey: "oldest-collision",
+      userId: "user-mia",
+    });
+
+    await expect(
+      database.client.tripParticipant.findUnique({ where: { id: "participant-a" } }),
+    ).resolves.toBeNull();
+    await expect(
+      database.client.tripParticipant.findUnique({ where: { id: "participant-one" } }),
+    ).resolves.toEqual(
+      expect.objectContaining({ accessLevel: "VIEW", state: "REMOVED", userId: "user-mia" }),
+    );
+    await expect(database.client.participantMergeProvenance.findFirst()).resolves.toEqual(
+      expect.objectContaining({
+        absorbedParticipantId: "participant-a",
+        resolution: "OLDEST_WINS",
+      }),
+    );
+  });
+
+  it("rolls back both-Owner invariant violations without changing either participant", async () => {
+    await seedUserCollision({ isOwner: true, state: "REMOVED" });
+    const port = createPrismaIdentityUpgradePort(database.client, { clock: { now: () => at } });
+
+    await expect(
+      port.upgrade({
+        guestIdentityId: "guest-mia",
+        guestSessionId: "session-one",
+        idempotencyKey: "both-owner",
+        userId: "user-mia",
+      }),
+    ).rejects.toThrow("Both participants cannot own the same Trip");
+
+    await expect(
+      database.client.tripParticipant.count({ where: { tripId: "trip-one" } }),
+    ).resolves.toBe(2);
+    await expect(database.client.identityUpgrade.count()).resolves.toBe(0);
+    await expect(database.client.participantMergeProvenance.count()).resolves.toBe(0);
+    await expect(database.client.guestSession.count({ where: { revokedAt: null } })).resolves.toBe(
+      2,
+    );
+  });
+
+  it("does not silently overwrite conflicting singular profile facts", async () => {
+    const collision = await seedUserCollision();
+    await database.client.participantTripProfile.create({
+      data: {
+        interests: ["art"],
+        pace: "PACKED",
+        transportPreferences: [],
+        tripParticipantId: collision.id,
+      },
+    });
+
+    await expect(
+      createPrismaIdentityUpgradePort(database.client, { clock: { now: () => at } }).upgrade({
+        guestIdentityId: "guest-mia",
+        guestSessionId: "session-one",
+        idempotencyKey: "profile-conflict",
+        userId: "user-mia",
+      }),
+    ).rejects.toThrow("profiles conflict on pace");
+
+    await expect(database.client.participantTripProfile.count()).resolves.toBe(2);
+    await expect(
+      database.client.tripParticipant.count({ where: { tripId: "trip-one" } }),
+    ).resolves.toBe(2);
+    await expect(database.client.identityUpgrade.count()).resolves.toBe(0);
+  });
+
+  it("rolls back an already-reassociated collision when a later upgrade step fails", async () => {
+    const collision = await seedUserCollision();
+    await database.client.inboxEntry.create({
+      data: {
+        contentType: "TEXT",
+        createdAt: at,
+        createdByParticipantId: collision.id,
+        id: "inbox-rollback",
+        rawContent: "Still belongs to original participant",
+        status: "UNPROCESSED",
+        tripId: "trip-one",
+        updatedAt: at,
+      },
+    });
+    const port = createPrismaIdentityUpgradePort(database.client, {
+      clock: { now: () => at },
+      faultAfterParticipant(index) {
+        if (index === 0) throw new Error("after collision reassociation");
+      },
+    });
+
+    await expect(
+      port.upgrade({
+        guestIdentityId: "guest-mia",
+        guestSessionId: "session-one",
+        idempotencyKey: "collision-rollback",
+        userId: "user-mia",
+      }),
+    ).rejects.toThrow("after collision reassociation");
+
+    await expect(
+      database.client.tripParticipant.count({ where: { tripId: "trip-one" } }),
+    ).resolves.toBe(2);
+    await expect(
+      database.client.inboxEntry.findUnique({ where: { id: "inbox-rollback" } }),
+    ).resolves.toEqual(expect.objectContaining({ createdByParticipantId: collision.id }));
+    await expect(database.client.participantMergeProvenance.count()).resolves.toBe(0);
+    await expect(database.client.identityUpgrade.count()).resolves.toBe(0);
+  });
+
+  it("converges concurrent reconciliations and replay without duplicating provenance or changes", async () => {
+    await database.client.tripParticipant.update({
+      data: { isOwner: false },
+      where: { id: "participant-one" },
+    });
+    await seedUserCollision({ isOwner: true });
+    const port = createPrismaIdentityUpgradePort(database.client, { clock: { now: () => at } });
+    const input = {
+      guestIdentityId: "guest-mia",
+      guestSessionId: "session-one",
+      idempotencyKey: "collision-replay",
+      userId: "user-mia",
+    };
+
+    const concurrent = await Promise.all([port.upgrade(input), port.upgrade(input)]);
+    expect(concurrent.map((result) => result.outcome).sort()).toEqual([
+      "already-upgraded",
+      "upgraded",
+    ]);
+    const first = concurrent.find((result) => result.outcome === "upgraded")!;
+    const replay = await port.upgrade({ ...input, idempotencyKey: "collision-retry" });
+
+    expect(replay).toEqual({ ...first, outcome: "already-upgraded" });
+    await expect(database.client.participantMergeProvenance.count()).resolves.toBe(1);
+    await expect(database.client.changeRecord.count()).resolves.toBe(2);
+  });
+
   it("upgrades every non-colliding Trip in one identity-scoped commit", async () => {
     const port = createPrismaIdentityUpgradePort(database.client, { clock: { now: () => at } });
 

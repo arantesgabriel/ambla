@@ -2363,7 +2363,12 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         });
         if (decision === "REUSE_PARTICIPANT" && existing) {
           options.onInvitationAcceptance?.({ actorKind: "user", outcome: "reused" });
-          return { outcome: "reused" as const, participant: existing, trip };
+          return {
+            guestSessionToken: undefined,
+            outcome: "reused" as const,
+            participant: existing,
+            trip,
+          };
         }
         if (decision === "DENY_INACTIVE")
           throw new ConflictError("This traveler no longer has active access.");
@@ -2415,7 +2420,12 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         });
         if (decision === "REUSE_PARTICIPANT" && existing) {
           options.onInvitationAcceptance?.({ actorKind: "guest", outcome: "reused" });
-          return { outcome: "reused" as const, participant: existing, trip };
+          return {
+            guestSessionToken: undefined,
+            outcome: "reused" as const,
+            participant: existing,
+            trip,
+          };
         }
         if (decision === "DENY_INACTIVE")
           throw new ConflictError("This traveler no longer has active access.");

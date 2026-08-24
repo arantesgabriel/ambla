@@ -10,6 +10,7 @@ export * from "./ambla-evals.js";
 export * from "./errors.js";
 export * from "./identity.js";
 export * from "./identity-upgrade.js";
+export * from "./participant-collision.js";
 export * from "./magic-link.js";
 export * from "./privacy.js";
 export * from "./provider-ports.js";

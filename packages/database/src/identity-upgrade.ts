@@ -1,5 +1,6 @@
 import {
   ConflictError,
+  decideParticipantCollision,
   NotFoundError,
   UnauthenticatedError,
   type IdentityUpgradePort,
@@ -8,6 +9,193 @@ import {
 import { createOpaqueId, SESSION_IDLE_MS } from "@ambla/domain";
 
 import { Prisma, type PrismaClient } from "./generated/prisma/client.js";
+
+type Transaction = Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];
+
+interface LockedParticipant {
+  accessLevel: "VIEW" | "PARTICIPATE" | "EDIT";
+  guestIdentityId: string | null;
+  id: string;
+  isOwner: boolean;
+  joinedAt: Date;
+  leftAt: Date | null;
+  removedAt: Date | null;
+  state: "ACTIVE" | "LEFT" | "REMOVED";
+  tripId: string;
+  userId: string | null;
+}
+
+const priorityRank = { IF_TIME: 1, INTERESTED: 2, MUST_SEE: 3 } as const;
+
+function mergeScalar<T>(field: string, survivor: T | null, absorbed: T | null): T | null {
+  if (survivor !== null && absorbed !== null && survivor !== absorbed) {
+    throw new ConflictError(`Participant profiles conflict on ${field}.`);
+  }
+  return survivor ?? absorbed;
+}
+
+async function reassignParticipantFacts(
+  tx: Transaction,
+  input: { absorbedId: string; survivorId: string },
+): Promise<Record<string, number>> {
+  const [survivorProfile, absorbedProfile] = await Promise.all([
+    tx.participantTripProfile.findUnique({ where: { tripParticipantId: input.survivorId } }),
+    tx.participantTripProfile.findUnique({ where: { tripParticipantId: input.absorbedId } }),
+  ]);
+  if (absorbedProfile) {
+    const data = {
+      budgetSensitivity: mergeScalar(
+        "budgetSensitivity",
+        survivorProfile?.budgetSensitivity ?? null,
+        absorbedProfile.budgetSensitivity,
+      ),
+      interests: Array.from(
+        new Set([...(survivorProfile?.interests ?? []), ...absorbedProfile.interests]),
+      ),
+      pace: mergeScalar("pace", survivorProfile?.pace ?? null, absorbedProfile.pace),
+      transportPreferences: Array.from(
+        new Set([
+          ...(survivorProfile?.transportPreferences ?? []),
+          ...absorbedProfile.transportPreferences,
+        ]),
+      ),
+      walkingPreference: mergeScalar(
+        "walkingPreference",
+        survivorProfile?.walkingPreference ?? null,
+        absorbedProfile.walkingPreference,
+      ),
+    };
+    if (survivorProfile) {
+      await tx.participantTripProfile.update({
+        data,
+        where: { tripParticipantId: input.survivorId },
+      });
+    } else {
+      await tx.participantTripProfile.create({
+        data: { ...data, tripParticipantId: input.survivorId },
+      });
+    }
+    await tx.participantTripProfile.delete({ where: { tripParticipantId: input.absorbedId } });
+  }
+
+  const absorbedPriorities = await tx.participantItemPriority.findMany({
+    where: { tripParticipantId: input.absorbedId },
+  });
+  for (const priority of absorbedPriorities) {
+    const survivorPriority = await tx.participantItemPriority.findUnique({
+      where: {
+        tripParticipantId_tripItemId: {
+          tripItemId: priority.tripItemId,
+          tripParticipantId: input.survivorId,
+        },
+      },
+    });
+    if (!survivorPriority) {
+      await tx.participantItemPriority.update({
+        data: { tripParticipantId: input.survivorId },
+        where: {
+          tripParticipantId_tripItemId: {
+            tripItemId: priority.tripItemId,
+            tripParticipantId: input.absorbedId,
+          },
+        },
+      });
+    } else {
+      if (priorityRank[priority.level] > priorityRank[survivorPriority.level]) {
+        await tx.participantItemPriority.update({
+          data: { level: priority.level },
+          where: {
+            tripParticipantId_tripItemId: {
+              tripItemId: priority.tripItemId,
+              tripParticipantId: input.survivorId,
+            },
+          },
+        });
+      }
+      await tx.participantItemPriority.delete({
+        where: {
+          tripParticipantId_tripItemId: {
+            tripItemId: priority.tripItemId,
+            tripParticipantId: input.absorbedId,
+          },
+        },
+      });
+    }
+  }
+
+  const scalarTables = [
+    "trip_items",
+    "bookings",
+    "travel_legs",
+    "ambla_proposals",
+    "inbox_entries",
+    "trip_share_links",
+  ] as const;
+  const counts: Record<string, number> = {
+    priorities: absorbedPriorities.length,
+    profiles: absorbedProfile ? 1 : 0,
+  };
+  for (const table of scalarTables) {
+    const changed = await tx.$executeRawUnsafe(
+      `UPDATE "${table}" SET "createdByParticipantId" = $1 WHERE "createdByParticipantId" = $2`,
+      input.survivorId,
+      input.absorbedId,
+    );
+    counts[table] = changed;
+  }
+  counts.travelConstraints = await tx.$executeRaw`
+    UPDATE "travel_constraints" SET "createdByParticipantId" = ${input.survivorId}
+    WHERE "createdByParticipantId" = ${input.absorbedId}
+  `;
+  counts.participantConstraints = await tx.$executeRaw`
+    UPDATE "travel_constraints" SET "targetId" = ${input.survivorId}
+    WHERE "scope" = 'PARTICIPANT' AND "targetId" = ${input.absorbedId}
+  `;
+  counts.changeRecords = await tx.$executeRaw`
+    UPDATE "change_records" SET "actorParticipantId" = ${input.survivorId}
+    WHERE "actorParticipantId" = ${input.absorbedId}
+  `;
+  counts.amblaJobs = await tx.$executeRaw`
+    UPDATE "ambla_jobs" SET "actorParticipantId" = ${input.survivorId}
+    WHERE "actorParticipantId" = ${input.absorbedId}
+  `;
+  counts.invitationAcceptances = await tx.$executeRaw`
+    UPDATE "trip_invitation_acceptances" SET "participantId" = ${input.survivorId}
+    WHERE "participantId" = ${input.absorbedId}
+  `;
+  counts.guestSessions = await tx.$executeRaw`
+    UPDATE "guest_sessions" SET "participantId" = ${input.survivorId}
+    WHERE "participantId" = ${input.absorbedId}
+  `;
+  for (const [table, column] of [
+    ["trip_items", "assignedParticipantIds"],
+    ["booking_components", "participantIds"],
+    ["road_journey_profiles", "driverParticipantIds"],
+  ] as const) {
+    counts[`${table}.${column}`] = await tx.$executeRawUnsafe(
+      `UPDATE "${table}" SET "${column}" = ARRAY(SELECT DISTINCT value FROM unnest(array_replace("${column}", $1, $2)) AS value) WHERE $1 = ANY("${column}")`,
+      input.absorbedId,
+      input.survivorId,
+    );
+  }
+  const duplicateKeys = await tx.commandIdempotency.findMany({
+    select: { id: true, key: true },
+    where: { participantId: input.absorbedId },
+  });
+  for (const key of duplicateKeys) {
+    const existing = await tx.commandIdempotency.findUnique({
+      where: { participantId_key: { key: key.key, participantId: input.survivorId } },
+    });
+    if (existing) await tx.commandIdempotency.delete({ where: { id: key.id } });
+    else
+      await tx.commandIdempotency.update({
+        data: { participantId: input.survivorId },
+        where: { id: key.id },
+      });
+  }
+  counts.commandIdempotency = duplicateKeys.length;
+  return counts;
+}
 
 interface IdentityUpgradeObserver {
   attempt?(facts: { guestIdentityId: string; userId: string }): void;
@@ -154,8 +342,9 @@ export function createPrismaIdentityUpgradePort(
                 throw new UnauthenticatedError("An active GuestSession is required to register.");
               }
 
-              const participants = await tx.$queryRaw<Array<{ id: string; tripId: string }>>`
-              SELECT "id", "tripId"
+              const participants = await tx.$queryRaw<LockedParticipant[]>`
+              SELECT "id", "tripId", "userId", "guestIdentityId", "accessLevel", "isOwner",
+                     "joinedAt", "state", "leftAt", "removedAt"
               FROM "trip_participants"
               WHERE "guestIdentityId" = ${input.guestIdentityId}
               ORDER BY "tripId", "id"
@@ -166,12 +355,17 @@ export function createPrismaIdentityUpgradePort(
               }
 
               const tripIds = participants.map((participant) => participant.tripId);
-              const collisions = await tx.tripParticipant.count({
-                where: { tripId: { in: tripIds }, userId: input.userId },
-              });
-              if (collisions > 0) {
-                throw new ConflictError("Participant collision requires reconciliation.");
-              }
+              const userParticipants = await tx.$queryRaw<LockedParticipant[]>`
+                SELECT "id", "tripId", "userId", "guestIdentityId", "accessLevel", "isOwner",
+                       "joinedAt", "state", "leftAt", "removedAt"
+                FROM "trip_participants"
+                WHERE "tripId" IN (${Prisma.join(tripIds)}) AND "userId" = ${input.userId}
+                ORDER BY "tripId", "id"
+                FOR UPDATE
+              `;
+              const userByTrip = new Map(
+                userParticipants.map((participant) => [participant.tripId, participant]),
+              );
 
               await tx.$queryRaw<Array<{ id: string }>>`
               SELECT "id" FROM "trips"
@@ -182,11 +376,60 @@ export function createPrismaIdentityUpgradePort(
 
               const affected: Array<{ participantId: string; revision: number; tripId: string }> =
                 [];
+              const upgradeId = createOpaqueId(now.getTime());
+              const merges: Array<{
+                absorbedParticipantId: string;
+                counts: Record<string, number>;
+                resolution: string;
+                survivorParticipantId: string;
+                tripId: string;
+              }> = [];
               for (const [index, participant] of participants.entries()) {
-                await tx.tripParticipant.update({
-                  data: { guestIdentityId: null, userId: input.userId },
-                  where: { id: participant.id },
-                });
+                const collision = userByTrip.get(participant.tripId);
+                let survivorId = participant.id;
+                if (collision) {
+                  const decision = decideParticipantCollision({
+                    guest: participant,
+                    user: collision,
+                  });
+                  const survivor = decision.survivorId === participant.id ? participant : collision;
+                  const absorbed = decision.absorbedId === participant.id ? participant : collision;
+                  const counts = await reassignParticipantFacts(tx, {
+                    absorbedId: absorbed.id,
+                    survivorId: survivor.id,
+                  });
+                  await tx.tripParticipant.delete({ where: { id: absorbed.id } });
+                  await tx.tripParticipant.update({
+                    data: {
+                      accessLevel: decision.accessLevel,
+                      guestIdentityId: null,
+                      leftAt:
+                        decision.state === "LEFT"
+                          ? (participant.leftAt ?? collision.leftAt ?? now)
+                          : null,
+                      removedAt:
+                        decision.state === "REMOVED"
+                          ? (participant.removedAt ?? collision.removedAt ?? now)
+                          : null,
+                      state: decision.state,
+                      userId: input.userId,
+                    },
+                    where: { id: survivor.id },
+                  });
+                  survivorId = survivor.id;
+                  merges.push({
+                    absorbedParticipantId: absorbed.id,
+                    counts,
+                    resolution: decision.resolution,
+                    survivorParticipantId: survivor.id,
+                    tripId: participant.tripId,
+                  });
+                } else {
+                  await tx.tripParticipant.update({
+                    data: { guestIdentityId: null, userId: input.userId },
+                    where: { id: participant.id },
+                  });
+                }
                 options.faultAfterParticipant?.(index);
                 const trip = await tx.trip.update({
                   data: {
@@ -199,7 +442,7 @@ export function createPrismaIdentityUpgradePort(
                 });
                 await tx.changeRecord.create({
                   data: {
-                    actorParticipantId: participant.id,
+                    actorParticipantId: survivorId,
                     createdAt: now,
                     executionSource: "MANUAL",
                     id: createOpaqueId(now.getTime() + index),
@@ -209,7 +452,7 @@ export function createPrismaIdentityUpgradePort(
                   },
                 });
                 affected.push({
-                  participantId: participant.id,
+                  participantId: survivorId,
                   revision: trip.revision,
                   tripId: participant.tripId,
                 });
@@ -231,29 +474,29 @@ export function createPrismaIdentityUpgradePort(
                 },
                 where: { id: input.userId },
               });
-            const completedVersions = [
-              userProgress.onboardingVersion,
-              guestProgress.onboardingVersion,
-            ].filter((version): version is number => version !== null);
-            const onboardingVersion =
-              completedVersions.length === 0 ? null : Math.max(...completedVersions);
-            const completedAt = [
-              {
-                at: userProgress.onboardingCompletedAt,
-                version: userProgress.onboardingVersion,
-              },
-              {
-                at: guestProgress.onboardingCompletedAt,
-                version: guestProgress.onboardingVersion,
-              },
-            ]
-              .filter(
-                (progress): progress is { at: Date; version: number } =>
-                  progress.at !== null && progress.version === onboardingVersion,
-              )
-              .map((progress) => progress.at)
-              .sort((left, right) => left.getTime() - right.getTime())[0];
-            await tx.user.update({
+              const completedVersions = [
+                userProgress.onboardingVersion,
+                guestProgress.onboardingVersion,
+              ].filter((version): version is number => version !== null);
+              const onboardingVersion =
+                completedVersions.length === 0 ? null : Math.max(...completedVersions);
+              const completedAt = [
+                {
+                  at: userProgress.onboardingCompletedAt,
+                  version: userProgress.onboardingVersion,
+                },
+                {
+                  at: guestProgress.onboardingCompletedAt,
+                  version: guestProgress.onboardingVersion,
+                },
+              ]
+                .filter(
+                  (progress): progress is { at: Date; version: number } =>
+                    progress.at !== null && progress.version === onboardingVersion,
+                )
+                .map((progress) => progress.at)
+                .sort((left, right) => left.getTime() - right.getTime())[0];
+              await tx.user.update({
                 data: {
                   onboardingCompletedAt: completedAt ?? null,
                   onboardingCompletedIntents: Array.from(
@@ -285,13 +528,27 @@ export function createPrismaIdentityUpgradePort(
               await tx.identityUpgrade.create({
                 data: {
                   guestIdentityId: input.guestIdentityId,
-                  id: createOpaqueId(now.getTime()),
+                  id: upgradeId,
                   idempotencyKey: input.idempotencyKey,
                   result: stored as unknown as Prisma.InputJsonValue,
                   upgradedAt: now,
                   userId: input.userId,
                 },
               });
+              for (const [index, merge] of merges.entries()) {
+                await tx.participantMergeProvenance.create({
+                  data: {
+                    absorbedParticipantId: merge.absorbedParticipantId,
+                    id: createOpaqueId(now.getTime() + participants.length + index + 1),
+                    identityUpgradeId: upgradeId,
+                    mergedAt: now,
+                    reassociatedCounts: merge.counts,
+                    resolution: merge.resolution,
+                    survivorParticipantId: merge.survivorParticipantId,
+                    tripId: merge.tripId,
+                  },
+                });
+              }
               for (const participant of affected) {
                 const payload = JSON.stringify({
                   revision: participant.revision,

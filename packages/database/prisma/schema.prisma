@@ -250,6 +250,7 @@ model Trip {
   routePlans           RoutePlan[]
   routeStops           RouteStop[]
   roadJourneyProfiles  RoadJourneyProfile[]
+  participantMergeProvenance ParticipantMergeProvenance[]
 
   @@index([administrativeState, updatedAt])
   @@index([guestCreatedByIdentityId, guestClaimable])
@@ -325,7 +326,8 @@ model TripParticipant {
   profile         ParticipantTripProfile?
   priorities      ParticipantItemPriority[]
   guestSessions   GuestSession[]
-  invitationAcceptance TripInvitationAcceptance?
+  invitationAcceptances TripInvitationAcceptance[]
+  survivedParticipantMerges ParticipantMergeProvenance[] @relation("ParticipantMergeSurvivor")
 
   @@unique([tripId, userId])
   @@unique([tripId, guestIdentityId])
@@ -356,7 +358,7 @@ model TripInvitationAcceptance {
   id            String          @id
   tripId        String
   trip          Trip            @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  participantId String          @unique
+  participantId String
   participant   TripParticipant @relation(fields: [participantId], references: [id], onDelete: Restrict)
   shareLinkId   String
   shareLink     TripShareLink   @relation(fields: [shareLinkId], references: [id], onDelete: Restrict)
@@ -364,6 +366,7 @@ model TripInvitationAcceptance {
   acceptedAt    DateTime        @db.Timestamptz(6)
 
   @@index([tripId, acceptedAt])
+  @@index([participantId])
   @@map("trip_invitation_acceptances")
 }
 
@@ -397,9 +400,29 @@ model IdentityUpgrade {
   idempotencyKey  String
   result          Json
   upgradedAt      DateTime      @db.Timestamptz(6)
+  participantMerges ParticipantMergeProvenance[]
 
   @@index([userId, upgradedAt])
   @@map("identity_upgrades")
+}
+
+/// Immutable audit evidence for a participant absorbed during IdentityUpgrade. It grants no access.
+model ParticipantMergeProvenance {
+  id                    String          @id
+  identityUpgradeId     String
+  identityUpgrade       IdentityUpgrade @relation(fields: [identityUpgradeId], references: [id], onDelete: Restrict)
+  tripId                String
+  trip                  Trip            @relation(fields: [tripId], references: [id], onDelete: Restrict)
+  survivorParticipantId String
+  survivorParticipant   TripParticipant @relation("ParticipantMergeSurvivor", fields: [survivorParticipantId], references: [id], onDelete: Restrict)
+  absorbedParticipantId String          @unique
+  resolution            String
+  reassociatedCounts    Json
+  mergedAt              DateTime        @db.Timestamptz(6)
+
+  @@index([identityUpgradeId, tripId])
+  @@index([survivorParticipantId])
+  @@map("participant_merge_provenance")
 }
 
 model TripProfile {

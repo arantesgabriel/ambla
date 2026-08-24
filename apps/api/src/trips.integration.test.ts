@@ -217,7 +217,11 @@ describe("private trip authorization", () => {
     const [first, replay] = await Promise.all([api.inject(request), api.inject(request)]);
     const cookie = String(first.headers["set-cookie"] ?? "").split(";")[0] ?? "";
     const tripId = first.json().id as string;
-    const experience = await api.inject({ headers: { cookie }, method: "GET", url: "/v1/experience" });
+    const experience = await api.inject({
+      headers: { cookie },
+      method: "GET",
+      url: "/v1/experience",
+    });
     const reopened = await api.inject({
       headers: { cookie },
       method: "GET",
@@ -329,10 +333,16 @@ describe("private trip authorization", () => {
     expect(accepted.find((response) => response.statusCode === 409)?.json().type).toBe(
       "https://ambla.app/problems/invitation-capacity",
     );
-    expect(await database.client.tripInvitationAcceptance.count({ where: { tripId: guestTripId } })).toBe(1);
+    expect(
+      await database.client.tripInvitationAcceptance.count({ where: { tripId: guestTripId } }),
+    ).toBe(1);
     expect(await database.client.guestIdentity.count()).toBe(baselineGuestIdentities + 2);
 
-    const registeredOwnerCookie = await signIn(api, mailbox, `invite-owner-${Date.now()}@example.com`);
+    const registeredOwnerCookie = await signIn(
+      api,
+      mailbox,
+      `invite-owner-${Date.now()}@example.com`,
+    );
     const registeredTrip = await api.inject({
       headers: { cookie: registeredOwnerCookie },
       method: "POST",
@@ -351,7 +361,11 @@ describe("private trip authorization", () => {
       payload: { code: registeredLink.json().code, displayName: "Mia" },
       url: "/v1/join",
     });
-    const guestTrips = await api.inject({ headers: { cookie: guestCookie }, method: "GET", url: "/v1/trips" });
+    const guestTrips = await api.inject({
+      headers: { cookie: guestCookie },
+      method: "GET",
+      url: "/v1/trips",
+    });
 
     expect(joinedAsExistingGuest.statusCode).toBe(201);
     expect(joinedAsExistingGuest.json()).toMatchObject({
@@ -382,7 +396,9 @@ describe("private trip authorization", () => {
     expect(
       travelers
         .json()
-        .participants.filter((participant: { displayName: string }) => participant.displayName === "Mia")
+        .participants.filter(
+          (participant: { displayName: string }) => participant.displayName === "Mia",
+        )
         .map((participant: { displayLabel: string }) => participant.displayLabel),
     ).toEqual(["Mia (1)", "Mia (2)"]);
   });
@@ -619,6 +635,71 @@ describe("collaborative trip authorization", () => {
     expect(claimed.headers["set-cookie"]).toContain("Max-Age=0");
     expect(asClaimed.statusCode).toBe(200);
     expect(asClaimed.json().currentParticipantId).toBe(joined.json().participantId);
+  });
+
+  it("returns a safe conflict and preserves both participants for an invalid both-Owner upgrade", async () => {
+    const { api, database, mailbox } = await buildTripApi();
+    const ownerCookie = await signIn(api, mailbox, "collision-owner@example.com");
+    const claimantCookie = await signIn(api, mailbox, "collision-claimant@example.com");
+    const created = await api.inject({
+      headers: { cookie: ownerCookie },
+      method: "POST",
+      payload: { name: "Collision Trip" },
+      url: "/v1/trips",
+    });
+    const tripId = created.json().id as string;
+    const share = await api.inject({
+      headers: { cookie: ownerCookie },
+      method: "POST",
+      url: `/v1/trips/${tripId}/share-links`,
+    });
+    const registeredJoin = await api.inject({
+      headers: { cookie: claimantCookie },
+      method: "POST",
+      payload: { code: share.json().code, displayName: "Mia" },
+      url: "/v1/join",
+    });
+    const guestJoin = await api.inject({
+      method: "POST",
+      payload: { code: share.json().code, displayName: "Guest Mia" },
+      url: "/v1/join",
+    });
+    const guestCookie = String(guestJoin.headers["set-cookie"] ?? "").split(";")[0] ?? "";
+    const guestParticipant = await database.client.tripParticipant.findUniqueOrThrow({
+      where: { id: guestJoin.json().participantId as string },
+    });
+    await database.client.tripParticipant.updateMany({
+      data: { isOwner: false },
+      where: { tripId },
+    });
+    await database.client.tripParticipant.update({
+      data: { isOwner: true, state: "REMOVED", removedAt: new Date() },
+      where: { id: registeredJoin.json().participantId as string },
+    });
+    await database.client.tripParticipant.update({
+      data: { isOwner: true },
+      where: { id: guestJoin.json().participantId as string },
+    });
+
+    const response = await api.inject({
+      headers: { cookie: `${claimantCookie}; ${guestCookie}` },
+      method: "POST",
+      url: `/v1/trips/${tripId}/claim`,
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({
+      status: 409,
+      title: "Conflict",
+      type: "https://ambla.app/problems/conflict",
+    });
+    expect(response.json()).not.toHaveProperty("guestIdentityId");
+    await expect(database.client.tripParticipant.count({ where: { tripId } })).resolves.toBe(3);
+    await expect(
+      database.client.identityUpgrade.count({
+        where: { guestIdentityId: guestParticipant.guestIdentityId ?? "missing" },
+      }),
+    ).resolves.toBe(0);
   });
 
   it("stores a multi-segment booking and returns 409 on a stale write", async () => {
