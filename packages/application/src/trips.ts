@@ -1241,6 +1241,81 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
       return trip;
     },
 
+    async createFirstGuestTrip(input: {
+      displayName: string;
+      draft: TripDraft;
+      idempotencyKey: string;
+      sessionToken: string;
+    }) {
+      const draft = createTripDraft(input.draft);
+      const now = clock.now();
+      const intentHash = hashSecret(input.idempotencyKey);
+      const guestIdentity = createGuestIdentity({
+        createdAt: now,
+        displayName: input.displayName,
+        id: createOpaqueId(now.getTime()),
+      });
+      const tripId = createOpaqueId(now.getTime() + 1);
+      const owner = createTripParticipant({
+        accessLevel: "EDIT",
+        displayName: guestIdentity.displayName,
+        guestIdentityId: guestIdentity.id,
+        id: createOpaqueId(now.getTime() + 2),
+        isOwner: true,
+        joinedAt: now,
+        tripId,
+      });
+      const trip: Trip = {
+        ...openPrivateTrip({
+          createdAt: now,
+          defaultCurrency: draft.defaultCurrency,
+          id: tripId,
+          name: draft.name,
+          ownerParticipantId: owner.id,
+          ...(draft.endDate === undefined ? {} : { endDate: draft.endDate }),
+          ...(draft.startDate === undefined ? {} : { startDate: draft.startDate }),
+        }),
+        creationOrigin: "GUEST",
+        guestCreatedByIdentityId: guestIdentity.id,
+      };
+      const session = createGuestSession({
+        createdAt: now,
+        creationIntentHash: intentHash,
+        guestIdentityId: guestIdentity.id,
+        id: createOpaqueId(now.getTime() + 3),
+        participantId: owner.id,
+        tokenHash: hashSecret(input.sessionToken),
+        tripId,
+      });
+      const destination = draft.destination
+        ? createTripDestination({
+            id: createOpaqueId(now.getTime() + 4),
+            name: draft.destination,
+            order: 1,
+            tripId,
+          })
+        : undefined;
+      const saved = await workspace.createFirstGuestTrip({
+        change: createChangeRecord({
+          actorParticipantId: owner.id,
+          createdAt: now,
+          id: createOpaqueId(now.getTime() + 5),
+          revision: trip.revision,
+          summary: "Created the trip as a guest",
+          tripId,
+        }),
+        ...(destination ? { destination } : {}),
+        guestIdentity,
+        owner,
+        session,
+        trip,
+      });
+      if (saved.session.tokenHash !== hashSecret(input.sessionToken)) {
+        throw new ConflictError("That guest Trip creation intent belongs to another browser.");
+      }
+      return { ...saved, guestSessionToken: input.sessionToken };
+    },
+
     async createShareLink(input: {
       actor?: Actor;
       expectedRevision?: number;

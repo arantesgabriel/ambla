@@ -201,6 +201,7 @@ const featureEnvironment = {
   ENABLE_SMART_STOP_ENRICHMENT: booleanFromEnvironment,
   ENABLE_WEATHER_ENRICHMENT: booleanFromEnvironment,
   ENABLE_FUEL_PRICE_ENRICHMENT: booleanFromEnvironment,
+  ENABLE_PROGRESSIVE_IDENTITY: booleanFromEnvironment,
 } as const;
 
 const percentThreshold = z.coerce.number().int().min(1).max(100);
@@ -381,6 +382,7 @@ export interface ApiConfig {
   readonly enableAmblaComplex: boolean;
   readonly enableFuelPriceEnrichment: boolean;
   readonly enableRealtime: boolean;
+  readonly enableProgressiveIdentity: boolean;
   readonly enableSmartStopEnrichment: boolean;
   readonly enableWeatherEnrichment: boolean;
   readonly googleClientId: string | undefined;
@@ -428,6 +430,7 @@ export function parseApiConfig(environment: RuntimeEnvironment): ApiConfig {
     enableAmblaComplex: parsed.ENABLE_AMBLA_COMPLEX,
     enableFuelPriceEnrichment: parsed.ENABLE_FUEL_PRICE_ENRICHMENT,
     enableRealtime: parsed.ENABLE_REALTIME,
+    enableProgressiveIdentity: parsed.ENABLE_PROGRESSIVE_IDENTITY,
     enableSmartStopEnrichment: parsed.ENABLE_SMART_STOP_ENRICHMENT,
     enableWeatherEnrichment: parsed.ENABLE_WEATHER_ENRICHMENT,
     googleClientId: parsed.GOOGLE_CLIENT_ID,

@@ -61,8 +61,21 @@ export interface TripChangeSignal {
   readonly tripId: string;
 }
 
+export interface FirstGuestTripGraph {
+  readonly guestIdentity: GuestIdentity;
+  readonly owner: TripParticipant;
+  readonly session: GuestSession;
+  readonly trip: Trip;
+}
+
 export interface TripWorkspace {
   applyMutation(mutation: TripMutation): Promise<void>;
+  createFirstGuestTrip(
+    graph: FirstGuestTripGraph & {
+      readonly change: ChangeRecord;
+      readonly destination?: TripDestination;
+    },
+  ): Promise<FirstGuestTripGraph>;
   findBooking(tripId: string, bookingId: string): Promise<Booking | undefined>;
   findGuestIdentity(id: string): Promise<GuestIdentity | undefined>;
   findGuestSessionByTokenHash(tokenHash: string): Promise<GuestSession | undefined>;

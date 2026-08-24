@@ -6,6 +6,7 @@ export const GUEST_SESSION_REFRESH_WINDOW_MS = 12 * 60 * 60 * 1000;
 export type GuestSessionState = (typeof GUEST_SESSION_STATES)[number];
 
 export interface GuestSession {
+  readonly creationIntentHash?: string;
   readonly createdAt: Date;
   readonly expiresAt: Date;
   readonly guestIdentityId: string;
@@ -18,6 +19,7 @@ export interface GuestSession {
 }
 
 export function createGuestSession(input: {
+  creationIntentHash?: string;
   createdAt: Date;
   guestIdentityId: string;
   id: string;
@@ -29,6 +31,7 @@ export function createGuestSession(input: {
     throw new DomainError("Guest session secrets must be stored as hashes.");
   }
   return {
+    ...(input.creationIntentHash ? { creationIntentHash: input.creationIntentHash } : {}),
     createdAt: input.createdAt,
     expiresAt: new Date(input.createdAt.getTime() + SESSION_ABSOLUTE_MS),
     guestIdentityId: input.guestIdentityId,

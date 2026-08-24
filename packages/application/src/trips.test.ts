@@ -35,6 +35,37 @@ function commands(workspace = new MemoryTripWorkspace()) {
 }
 
 describe("private trip workspace", () => {
+  it("persists and replays one atomic Guest-created Trip graph without creating a User", async () => {
+    const { commands: trips, workspace } = commands();
+    const input = {
+      displayName: "Mia",
+      draft: { defaultCurrency: "USD", destination: "Lisbon", name: "Lisbon together" },
+      idempotencyKey: "guest-trip-intent-1234567890",
+      sessionToken: "guest-session-secret-1234567890",
+    };
+
+    const [first, replay] = await Promise.all([
+      trips.createFirstGuestTrip(input),
+      trips.createFirstGuestTrip(input),
+    ]);
+
+    expect(replay.trip.id).toBe(first.trip.id);
+    expect(replay.guestIdentity.id).toBe(first.guestIdentity.id);
+    expect(workspace.trips).toHaveLength(1);
+    expect(workspace.guestIdentities).toHaveLength(1);
+    expect(workspace.guestSessions).toHaveLength(1);
+    expect(workspace.participants).toHaveLength(1);
+    expect(workspace.participants[0]).toMatchObject({
+      guestIdentityId: first.guestIdentity.id,
+      isOwner: true,
+    });
+    expect(workspace.participants[0]).not.toHaveProperty("userId");
+    expect(first.trip).toMatchObject({
+      creationOrigin: "GUEST",
+      guestCreatedByIdentityId: first.guestIdentity.id,
+    });
+  });
+
   it("saves a draft as a private trip with exactly one active owner", async () => {
     const { commands: trips } = commands();
     const trip = await trips.createPrivateTrip({

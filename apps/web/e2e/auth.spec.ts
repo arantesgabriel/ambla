@@ -133,3 +133,54 @@ test("a Registered User can sign out from the shared product root", async ({ pag
 
   await expect(page).toHaveURL("/");
 });
+
+test("a Visitor persists the first Trip as Guest and reload sends the GuestSession", async ({
+  page,
+}) => {
+  let reopenedWithGuestCookie = false;
+  await page.route("**/v1/me", async (route) => {
+    await route.fulfill({ body: "{}", contentType: "application/json", status: 401 });
+  });
+  await page.route("**/v1/auth/methods", async (route) => {
+    await route.fulfill({
+      body: JSON.stringify({ google: false, magicLink: true, password: false }),
+      contentType: "application/json",
+    });
+  });
+  await page.route("**/v1/experience", async (route) => {
+    const guest = (await route.request().headerValue("cookie"))?.includes("ambla.guest_session");
+    await route.fulfill({
+      body: JSON.stringify({
+        actor: guest ? { guestIdentityId: "guest-1", kind: "guest" } : { kind: "visitor" },
+        capabilities: [],
+        destination: "/home",
+        onboarding: { currentVersion: 1, required: false, requiredSteps: [] },
+        registration: guest ? "GUEST" : "VISITOR",
+      }),
+      contentType: "application/json",
+    });
+  });
+  await page.route("**/v1/guest/trips", async (route) => {
+    await route.fulfill({
+      body: JSON.stringify({ id: "trip-guest-1" }),
+      contentType: "application/json",
+      headers: { "set-cookie": "ambla.guest_session=guest-secret; Path=/; HttpOnly; SameSite=Lax" },
+      status: 201,
+    });
+  });
+  await page.route("**/v1/trips/trip-guest-1", async (route) => {
+    reopenedWithGuestCookie = Boolean(
+      (await route.request().headerValue("cookie"))?.includes("ambla.guest_session=guest-secret"),
+    );
+    await route.fulfill({ body: JSON.stringify({ detail: "fixture" }), status: 503 });
+  });
+
+  await page.goto("/trips/new");
+  await page.getByLabel("Trip name").fill("Lisbon together");
+  await page.getByRole("button", { name: "Save trip" }).click();
+  await page.getByLabel("Your name").fill("Mia");
+  await page.getByRole("button", { name: "Continue as guest" }).click();
+  await expect(page).toHaveURL(/\/trips\/trip-guest-1\/itinerary$/);
+  await page.reload();
+  await expect.poll(() => reopenedWithGuestCookie).toBe(true);
+});

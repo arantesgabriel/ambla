@@ -1,7 +1,7 @@
 # 05 — Persist the first Trip as Guest
 
 **Blocked by:** 03 — Resolve identity through ActorContext  
-**Status:** ready-for-agent
+**Status:** done
 
 **Goal:** Deliver the gated tracer bullet `Visitor → GuestIdentity → GuestSession → Owner participant
 → first Trip → reload` atomically.
@@ -54,11 +54,11 @@ E2E landing → Guest Trip → reload and failure rollback.
 
 **Acceptance criteria:**
 
-- [ ] Given a Visitor draft, when continuing as Guest, then exactly one GuestIdentity, session,
+- [x] Given a Visitor draft, when continuing as Guest, then exactly one GuestIdentity, session,
   owner participant, and Trip commit together.
-- [ ] Reload resolves the same Guest and opens the same Trip.
-- [ ] No AuthUser/User is created.
-- [ ] Concurrent requests cannot create two Guest-created Trips.
+- [x] Reload resolves the same Guest and opens the same Trip.
+- [x] No AuthUser/User is created.
+- [x] Concurrent requests cannot create two Guest-created Trips.
 
 **Rollback / rollout:** Additive migration and disabled entry flag. Rollback disables creation while
 retaining already-created Guest data and read access.
@@ -66,4 +66,12 @@ retaining already-created Guest data and read access.
 **Definition of Done:** Behavior, tests, migration, contracts, observability, docs, lint, typecheck,
 build, accessibility, and regression suite green.
 
-**Status:** ready-for-agent
+**Implementation evidence (2026-08-23):** Added the feature-gated Visitor → Guest first-Trip command,
+HMAC-derived retry-safe GuestSession credential, atomic GuestIdentity/Trip/Owner/GuestSession graph,
+Guest creation-origin and claimability facts, and a partial unique slot constraint. The existing New
+Trip surface now offers an accessible Guest continuation under the flag and returns to the normal
+itinerary; ExperienceContext restores that destination. Empty-database migration reconstruction,
+concurrent PostgreSQL replay, 78 Domain tests, 50 Application tests, 47 web tests, Chromium E2E
+(4/4), architecture/OpenAPI checks, lint, typecheck, and production build are green.
+
+**Status:** done

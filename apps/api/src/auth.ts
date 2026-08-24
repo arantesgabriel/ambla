@@ -24,6 +24,7 @@ import { makeSignature } from "better-auth/crypto";
 import { fromNodeHeaders } from "better-auth/node";
 import { magicLink } from "better-auth/plugins";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { createHmac } from "node:crypto";
 
 import type { MagicLinkDelivery } from "./auth-email.js";
 
@@ -134,6 +135,7 @@ export interface AuthRuntime {
   readonly googleEnabled: boolean;
   readonly mailbox?: DevelopmentMailbox;
   readonly secureCookies: boolean;
+  deriveGuestSessionToken(idempotencyKey: string): string;
   currentUser(request: FastifyRequest): Promise<
     | {
         ok: true;
@@ -165,6 +167,11 @@ export function createAuthRuntime(options: CreateAuthRuntimeOptions): AuthRuntim
 
   return {
     auth,
+    deriveGuestSessionToken(idempotencyKey) {
+      return createHmac("sha256", options.authSecret)
+        .update(`ambla:first-guest-trip:${idempotencyKey}`)
+        .digest("base64url");
+    },
     googleEnabled,
     secureCookies: options.nodeEnv === "production",
     ...(mailbox ? { mailbox } : {}),

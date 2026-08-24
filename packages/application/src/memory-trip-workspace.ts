@@ -23,7 +23,12 @@ import type {
   TripShareLink,
 } from "@ambla/domain";
 
-import type { IdempotencyRecord, TripMutation, TripWorkspace } from "./trip-workspace.js";
+import type {
+  FirstGuestTripGraph,
+  IdempotencyRecord,
+  TripMutation,
+  TripWorkspace,
+} from "./trip-workspace.js";
 
 export class MemoryTripWorkspace implements TripWorkspace {
   public readonly bookings: Booking[] = [];
@@ -81,6 +86,42 @@ export class MemoryTripWorkspace implements TripWorkspace {
     if (mutation.notify !== false) {
       this.notifications.push({ revision: mutation.trip.revision, tripId: mutation.trip.id });
     }
+  }
+
+  public async createFirstGuestTrip(
+    graph: FirstGuestTripGraph & {
+      readonly change: ChangeRecord;
+      readonly destination?: TripDestination;
+    },
+  ): Promise<FirstGuestTripGraph> {
+    const existingSession = this.guestSessions.find(
+      (session) => session.creationIntentHash === graph.session.creationIntentHash,
+    );
+    if (existingSession) {
+      const existingTrip = this.trips.find((trip) => trip.id === existingSession.tripId);
+      const existingGuest = this.guestIdentities.find(
+        (guest) => guest.id === existingSession.guestIdentityId,
+      );
+      const existingOwner = this.participants.find(
+        (participant) => participant.id === existingSession.participantId,
+      );
+      if (existingTrip && existingGuest && existingOwner) {
+        return {
+          guestIdentity: existingGuest,
+          owner: existingOwner,
+          session: existingSession,
+          trip: existingTrip,
+        };
+      }
+    }
+    this.replace(this.trips, graph.trip);
+    this.replace(this.guestIdentities, graph.guestIdentity);
+    this.replace(this.guestSessions, graph.session);
+    this.replace(this.participants, graph.owner);
+    this.changes.push(graph.change);
+    if (graph.destination) this.destinations.push(graph.destination);
+    this.replaceTripProfile({ interests: [], transportPreferences: [], tripId: graph.trip.id });
+    return graph;
   }
 
   public async findBooking(tripId: string, bookingId: string): Promise<Booking | undefined> {

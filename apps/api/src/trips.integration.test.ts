@@ -141,6 +141,7 @@ async function buildTripApi(options: { nodeEnv?: "production" | "test" } = {}) {
     auth,
     corsOrigins:
       options.nodeEnv === "production" ? ["https://ambla.test"] : ["http://127.0.0.1:3000"],
+    enableProgressiveIdentity: true,
     logger: false,
     privacy: createApiPrivacyCommands(database.client),
     readiness: database,
@@ -168,6 +169,40 @@ async function signIn(
 }
 
 describe("private trip authorization", () => {
+  it("creates one recoverable Guest Trip graph under concurrent replay and restores it", async () => {
+    const { api, database } = await buildTripApi();
+    const request = {
+      headers: { "idempotency-key": "guest-trip-browser-intent-12345" },
+      method: "POST" as const,
+      payload: { destination: "Lisbon", displayName: "Mia", name: "Lisbon together" },
+      url: "/v1/guest/trips",
+    };
+
+    const [first, replay] = await Promise.all([api.inject(request), api.inject(request)]);
+    const cookie = String(first.headers["set-cookie"] ?? "").split(";")[0] ?? "";
+    const tripId = first.json().id as string;
+    const experience = await api.inject({ headers: { cookie }, method: "GET", url: "/v1/experience" });
+    const reopened = await api.inject({
+      headers: { cookie },
+      method: "GET",
+      url: `/v1/trips/${tripId}`,
+    });
+
+    expect(first.statusCode).toBe(201);
+    expect(replay.statusCode).toBe(201);
+    expect(replay.json().id).toBe(tripId);
+    expect(cookie).toContain("ambla.guest_session=");
+    expect(experience.json().registration).toBe("GUEST");
+    expect(experience.json().destination).toBe(`/trips/${tripId}/itinerary`);
+    expect(reopened.statusCode).toBe(200);
+    expect(await database.client.guestIdentity.count()).toBe(1);
+    expect(await database.client.guestSession.count()).toBe(1);
+    expect(await database.client.tripParticipant.count()).toBe(1);
+    expect(await database.client.trip.count()).toBe(1);
+    expect(await database.client.user.count()).toBe(0);
+    expect(await database.client.authUser.count()).toBe(0);
+  });
+
   it("creates a private trip atomically and forbids outsiders after refresh", async () => {
     const { api, mailbox } = await buildTripApi();
     const ownerCookie = await signIn(api, mailbox, "ana@example.com");

@@ -57,6 +57,7 @@ export interface BuildApiOptions {
   readonly corsOrigins?: readonly string[];
   readonly credentialValidationRateLimiter?: CredentialValidationRateLimiter;
   readonly enableRealtime?: boolean;
+  readonly enableProgressiveIdentity?: boolean;
   readonly logger?: false | FastifyBaseLogger;
   readonly maxWebSocketsPerUser?: number;
   readonly onActorContextResolved?: (kind: "guest" | "user" | "visitor") => void;
@@ -308,12 +309,14 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
           return { ...common, actor: { kind: "visitor" as const }, registration: "VISITOR" as const };
         }
         if (context.kind === "guest") {
+          const guestTrips = await options.trips!.listTrips({ actor: context.actor });
           return {
             ...common,
             actor: {
               guestIdentityId: context.actor.guestIdentityId,
               kind: "guest" as const,
             },
+            destination: guestTrips[0] ? `/trips/${guestTrips[0].id}/itinerary` : "/home",
             registration: "GUEST" as const,
           };
         }
@@ -330,7 +333,11 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
           registration: "REGISTERED" as const,
         };
       });
-      registerTripRoutes(api, { auth: options.auth, trips: options.trips });
+      registerTripRoutes(api, {
+        auth: options.auth,
+        enableProgressiveIdentity: options.enableProgressiveIdentity ?? false,
+        trips: options.trips,
+      });
       if (options.enableRealtime && options.subscribeTripChanges) {
         const realtime = registerRealtime({
           api,

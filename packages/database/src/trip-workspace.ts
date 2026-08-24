@@ -50,9 +50,12 @@ function toTrip(record: {
   archivedAt: Date | null;
   cancelledAt: Date | null;
   createdAt: Date;
+  creationOrigin: string | null;
   defaultCurrency: string;
   endDate: Date | null;
   id: string;
+  guestClaimable: boolean;
+  guestCreatedByIdentityId: string | null;
   name: string;
   ownerParticipantId: string;
   revision: number;
@@ -70,6 +73,13 @@ function toTrip(record: {
     ownerParticipantId: record.ownerParticipantId,
     revision: record.revision,
     updatedAt: record.updatedAt,
+    ...(record.creationOrigin === "GUEST" || record.creationOrigin === "REGISTERED"
+      ? { creationOrigin: record.creationOrigin }
+      : {}),
+    ...(record.guestCreatedByIdentityId
+      ? { guestCreatedByIdentityId: record.guestCreatedByIdentityId }
+      : {}),
+    ...(record.guestCreatedByIdentityId ? { guestClaimable: record.guestClaimable } : {}),
     ...(record.archivedAt ? { archivedAt: record.archivedAt } : {}),
     ...(record.cancelledAt ? { cancelledAt: record.cancelledAt } : {}),
     ...(endDate === undefined ? {} : { endDate }),
@@ -239,6 +249,7 @@ function toGuest(record: {
 }
 
 function toSession(record: {
+  creationIntentHash: string | null;
   createdAt: Date;
   expiresAt: Date;
   guestIdentityId: string;
@@ -250,6 +261,7 @@ function toSession(record: {
   tripId: string;
 }): GuestSession {
   return {
+    ...(record.creationIntentHash ? { creationIntentHash: record.creationIntentHash } : {}),
     createdAt: record.createdAt,
     expiresAt: record.expiresAt,
     guestIdentityId: record.guestIdentityId,
@@ -381,6 +393,103 @@ export function createPrismaTripWorkspace(client: PrismaClient): TripWorkspace {
       });
       if (!applied) {
         throw new ConflictError("The trip changed. Refresh and try again.");
+      }
+    },
+    async createFirstGuestTrip(graph) {
+      const creationIntentHash = graph.session.creationIntentHash;
+      if (!creationIntentHash) {
+        throw new Error("First Guest Trip requires an idempotency intent hash.");
+      }
+      const existing = await client.guestSession.findUnique({
+        include: { guestIdentity: true, participant: true, trip: true },
+        where: { creationIntentHash },
+      });
+      if (existing) {
+        return {
+          guestIdentity: toGuest(existing.guestIdentity),
+          owner: toParticipant(existing.participant),
+          session: toSession(existing),
+          trip: toTrip(existing.trip),
+        };
+      }
+      try {
+        const endDate = dateFromCivil(graph.trip.endDate);
+        const startDate = dateFromCivil(graph.trip.startDate);
+        await client.$transaction(async (tx) => {
+          await tx.guestIdentity.create({ data: graph.guestIdentity });
+          await tx.trip.create({
+            data: {
+              administrativeState: graph.trip.administrativeState,
+              createdAt: graph.trip.createdAt,
+              creationOrigin: "GUEST",
+              defaultCurrency: graph.trip.defaultCurrency,
+              guestClaimable: true,
+              guestCreatedByIdentityId: graph.guestIdentity.id,
+              id: graph.trip.id,
+              name: graph.trip.name,
+              ownerParticipantId: graph.trip.ownerParticipantId,
+              revision: graph.trip.revision,
+              updatedAt: graph.trip.updatedAt,
+              ...(endDate ? { endDate } : {}),
+              ...(startDate ? { startDate } : {}),
+            },
+          });
+          await tx.tripParticipant.create({
+            data: {
+              accessLevel: graph.owner.accessLevel,
+              displayName: graph.owner.displayName,
+              guestIdentityId: graph.guestIdentity.id,
+              id: graph.owner.id,
+              isOwner: true,
+              joinedAt: graph.owner.joinedAt,
+              state: graph.owner.state,
+              tripId: graph.trip.id,
+            },
+          });
+          await tx.tripProfile.create({
+            data: { interests: [], transportPreferences: [], tripId: graph.trip.id },
+          });
+          await tx.guestSession.create({
+            data: {
+              createdAt: graph.session.createdAt,
+              creationIntentHash,
+              expiresAt: graph.session.expiresAt,
+              guestIdentityId: graph.session.guestIdentityId,
+              id: graph.session.id,
+              lastActiveAt: graph.session.lastActiveAt,
+              participantId: graph.session.participantId,
+              tokenHash: graph.session.tokenHash,
+              tripId: graph.session.tripId,
+            },
+          });
+          if (graph.destination) {
+            await tx.tripDestination.create({
+              data: {
+                id: graph.destination.id,
+                name: graph.destination.name,
+                order: graph.destination.order,
+                tripId: graph.destination.tripId,
+              },
+            });
+          }
+          await tx.changeRecord.create({ data: graph.change });
+        });
+        return graph;
+      } catch (error) {
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") {
+          throw error;
+        }
+        const replay = await client.guestSession.findUnique({
+          include: { guestIdentity: true, participant: true, trip: true },
+          where: { creationIntentHash },
+        });
+        if (!replay) throw error;
+        return {
+          guestIdentity: toGuest(replay.guestIdentity),
+          owner: toParticipant(replay.participant),
+          session: toSession(replay),
+          trip: toTrip(replay.trip),
+        };
       }
     },
     async findBooking(tripId, bookingId) {
@@ -632,6 +741,7 @@ export function createPrismaTripWorkspace(client: PrismaClient): TripWorkspace {
           data: {
             administrativeState: input.trip.administrativeState,
             createdAt: input.trip.createdAt,
+            creationOrigin: "REGISTERED",
             defaultCurrency: input.trip.defaultCurrency,
             id: input.trip.id,
             name: input.trip.name,

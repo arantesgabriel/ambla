@@ -7,14 +7,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import NewTripPage from "./page.js";
 
+const push = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push, replace: vi.fn() }),
 }));
 
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  push.mockReset();
 });
 
 describe("new trip draft to account", () => {
@@ -87,5 +90,43 @@ describe("new trip draft to account", () => {
     });
     expect(screen.getByText(/signed in as ana/i)).toBeVisible();
     expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
+  });
+
+  it("continues as Guest, clears the draft, and lands on the normal Trip itinerary", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PROGRESSIVE_IDENTITY", "true");
+    const requests: Array<{ body?: string; idempotencyKey?: string }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes("/v1/me")) {
+          return new Response(JSON.stringify({}), { status: 401 });
+        }
+        if (url.includes("/v1/guest/trips")) {
+          const idempotencyKey = new Headers(init?.headers).get("idempotency-key") ?? undefined;
+          requests.push({
+            body: String(init?.body ?? ""),
+            ...(idempotencyKey ? { idempotencyKey } : {}),
+          });
+          return new Response(JSON.stringify({ id: "trip-guest-1" }), { status: 201 });
+        }
+        return new Response("{}", { status: 404 });
+      }),
+    );
+    const user = userEvent.setup();
+    render(<NewTripPage />);
+    await user.type(screen.getByLabelText("Trip name"), "Lisbon together");
+    await user.click(screen.getByRole("button", { name: "Save trip" }));
+    await user.type(screen.getByLabelText("Your name"), "Mia");
+    await user.click(screen.getByRole("button", { name: "Continue as guest" }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/trips/trip-guest-1/itinerary"));
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.idempotencyKey).toMatch(/^[0-9a-f-]{16,}$/i);
+    expect(JSON.parse(requests[0]?.body ?? "{}")).toMatchObject({
+      displayName: "Mia",
+      name: "Lisbon together",
+    });
+    expect(sessionStorage.getItem("ambla.trip-draft.v1")).toBeNull();
   });
 });

@@ -127,6 +127,7 @@ async function start(): Promise<void> {
     }),
     corsOrigins: config.corsOrigins,
     enableRealtime: config.enableRealtime,
+    enableProgressiveIdentity: config.enableProgressiveIdentity,
     logger,
     maxWebSocketsPerUser: config.maxWebSocketsPerUser,
     onActorContextResolved: (kind) => {

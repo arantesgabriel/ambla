@@ -27,6 +27,7 @@ import {
   acceptInboxRequestSchema,
   captureInboxRequestSchema,
   createIdeaRequestSchema,
+  createFirstGuestTripRequestSchema,
   createProposalRequestSchema,
   delayRequestSchema,
   locationContextRequestSchema,
@@ -42,6 +43,7 @@ import {
   readCookie,
   requireActor,
   requireCurrentUser,
+  resolveRequestActorContext,
   requiredExpectedRevision,
   sendApplicationError,
 } from "./http.js";
@@ -113,7 +115,7 @@ function toChangeSet(input: {
 
 export function registerTripRoutes(
   api: FastifyInstance,
-  options: { auth: AuthRuntime; trips: TripCommands },
+  options: { auth: AuthRuntime; enableProgressiveIdentity: boolean; trips: TripCommands },
 ): void {
   const { auth, trips } = options;
 
@@ -137,6 +139,86 @@ export function registerTripRoutes(
   api.get("/v1/trips", async (request, reply) =>
     withActor(request, reply, async (actor) => ({ trips: await trips.listTrips({ actor }) })),
   );
+
+  api.post("/v1/guest/trips", async (request, reply) => {
+    if (!options.enableProgressiveIdentity) {
+      return reply.status(404).send(
+        problemDetails({
+          detail: "This route is not available.",
+          status: 404,
+          title: "Not Found",
+          type: "https://ambla.app/problems/not-found",
+        }),
+      );
+    }
+    const key = idempotencyKey(request);
+    if (!key || key.length < 16 || key.length > 128) {
+      return reply.status(400).send(
+        problemDetails({
+          detail: "A valid Idempotency-Key is required.",
+          status: 400,
+          title: "Bad Request",
+          type: "https://ambla.app/problems/idempotency-key-required",
+        }),
+      );
+    }
+    const parsed = createFirstGuestTripRequestSchema.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      return reply.status(400).send(
+        problemDetails({
+          detail: parsed.error.issues[0]?.message ?? "The guest Trip draft is invalid.",
+          status: 400,
+          title: "Bad Request",
+          type: "https://ambla.app/problems/invalid-command",
+        }),
+      );
+    }
+    try {
+      const context = await resolveRequestActorContext(auth, trips, request);
+      if (context.kind !== "visitor") {
+        return reply.status(409).send(
+          problemDetails({
+            detail: "The current identity cannot create another Guest-created Trip.",
+            status: 409,
+            title: "Guest Trip Limit Reached",
+            type: "https://ambla.app/problems/guest-trip-limit",
+          }),
+        );
+      }
+      const created = await trips.createFirstGuestTrip({
+        displayName: parsed.data.displayName,
+        draft: {
+          defaultCurrency: parsed.data.defaultCurrency,
+          name: parsed.data.name,
+          ...(parsed.data.destination ? { destination: parsed.data.destination } : {}),
+          ...(parsed.data.endDate ? { endDate: parsed.data.endDate } : {}),
+          ...(parsed.data.startDate ? { startDate: parsed.data.startDate } : {}),
+        },
+        idempotencyKey: key,
+        sessionToken: auth.deriveGuestSessionToken(key),
+      });
+      request.log.info(
+        { event: "guest_trip_graph_created", outcome: "created_or_replayed" },
+        "Guest Trip graph persisted",
+      );
+      void reply.header(
+        "set-cookie",
+        guestSessionCookie(created.guestSessionToken, auth.secureCookies),
+      );
+      void reply.status(201);
+      return summarizeTrip(created.trip, {
+        phase: deriveTripPhase(created.trip, civilDateUtc(new Date())),
+        travelerCount: 1,
+        ...(parsed.data.destination ? { destinationName: parsed.data.destination } : {}),
+      });
+    } catch (error) {
+      request.log.warn(
+        { event: "guest_trip_graph_created", outcome: "rolled_back" },
+        "Guest Trip graph persistence failed",
+      );
+      return sendApplicationError(reply, error);
+    }
+  });
 
   api.post("/v1/trips", async (request, reply) => {
     try {

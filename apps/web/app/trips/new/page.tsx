@@ -33,6 +33,8 @@ export default function NewTripPage() {
   const [error, setError] = useState<string | undefined>();
   const [currentUser, setCurrentUser] = useState<CurrentUser | undefined>();
   const [intent, setIntent] = useState("");
+  const [guestName, setGuestName] = useState("");
+  const [savingGuest, setSavingGuest] = useState(false);
   const [understanding, setUnderstanding] = useState<{
     destination?: string;
     questions?: string[];
@@ -130,6 +132,31 @@ export default function NewTripPage() {
     }
   }
 
+  async function saveGuestTrip() {
+    const next = persistDraft();
+    if (!next || !guestName.trim() || savingGuest) {
+      if (!guestName.trim()) setError("Add your name to continue as a guest.");
+      return;
+    }
+    setSavingGuest(true);
+    const result = await requestJson<{ id?: string; detail?: string }>("/v1/guest/trips", {
+      body: JSON.stringify({ ...next, displayName: guestName.trim() }),
+      headers: { "idempotency-key": crypto.randomUUID() },
+      method: "POST",
+    });
+    if (result.ok && result.data.id) {
+      clearTripDraft();
+      router.push(`/trips/${result.data.id}/itinerary`);
+      return;
+    }
+    setSavingGuest(false);
+    setError(
+      typeof result.data.detail === "string"
+        ? result.data.detail
+        : "We couldn't save this trip. Your draft is still here—try again.",
+    );
+  }
+
   return (
     <GlobalShell activeGlobal="home">
       <div className={styles.page}>
@@ -139,7 +166,7 @@ export default function NewTripPage() {
             <h1 className={styles.title}>Start with what you already know</h1>
             <p className={styles.lede}>
               Name the trip, add a destination if you have one, and keep dates optional. You will
-              only create an account when you want to save it.
+              save it as a guest, then register later only when it helps.
             </p>
           </div>
 
@@ -265,7 +292,27 @@ export default function NewTripPage() {
               }
             >
               <Stack gap={4}>
-                <p>Your draft stays right here — sign in and it becomes a private trip.</p>
+                {process.env.NEXT_PUBLIC_PROGRESSIVE_IDENTITY === "true" ? (
+                  <>
+                    <p>Keep this private Trip in this browser. You can register later without starting over.</p>
+                    <TextField
+                      label="Your name"
+                      name="guest-name"
+                      onChange={setGuestName}
+                      value={guestName}
+                    />
+                    <Button
+                      isDisabled={savingGuest}
+                      onPress={() => void saveGuestTrip()}
+                      type="button"
+                    >
+                      {savingGuest ? "Saving…" : "Continue as guest"}
+                    </Button>
+                    <p className={styles.divider}>Or sign in now</p>
+                  </>
+                ) : (
+                  <p>Your draft stays right here — sign in and it becomes a private trip.</p>
+                )}
                 <AuthPanel returnTo="/trips/new" />
               </Stack>
             </Dialog>

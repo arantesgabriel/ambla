@@ -111,6 +111,11 @@ export const tripDraftSchema = z
 
 export type TripDraftContract = z.infer<typeof tripDraftSchema>;
 
+export const createFirstGuestTripRequestSchema = z.intersection(
+  tripDraftSchema,
+  z.object({ displayName: z.string().trim().min(1).max(80) }),
+);
+
 export const tripPhaseSchema = z.enum(["PLANNING", "UPCOMING", "ACTIVE", "PAST"]);
 export const tripAdministrativeStateSchema = z.enum(["OPEN", "ARCHIVED", "CANCELLED"]);
 export const tripItemTypeSchema = z.enum([

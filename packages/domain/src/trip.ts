@@ -12,9 +12,12 @@ export interface Trip {
   readonly archivedAt?: Date;
   readonly cancelledAt?: Date;
   readonly createdAt: Date;
+  readonly creationOrigin?: "GUEST" | "REGISTERED";
   readonly defaultCurrency: string;
   readonly endDate?: string;
   readonly id: string;
+  readonly guestCreatedByIdentityId?: string;
+  readonly guestClaimable?: boolean;
   readonly name: string;
   readonly ownerParticipantId: string;
   readonly revision: number;

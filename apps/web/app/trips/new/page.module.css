@@ -63,6 +63,13 @@
   color: var(--text-primary);
 }
 
+.divider {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm-size);
+  text-align: center;
+}
+
 @media (min-width: 40rem) {
   .dates {
     grid-template-columns: 1fr 1fr;

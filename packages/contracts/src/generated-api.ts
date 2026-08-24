@@ -712,6 +712,77 @@ export const openApiDocument = {
         }
       }
     },
+    "/v1/guest/trips": {
+      "post": {
+        "operationId": "POST_v1_guest_trips",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/createFirstGuestTripRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
+          }
+        }
+      }
+    },
     "/v1/home": {
       "get": {
         "operationId": "GET_v1_home",
@@ -6501,6 +6572,52 @@ export const openApiDocument = {
           }
         ]
       },
+      "createFirstGuestTripRequestSchema": {
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "defaultCurrency": {
+                "default": "USD",
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "destination": {
+                "type": "string",
+                "minLength": 1
+              },
+              "endDate": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "startDate": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "displayName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            },
+            "required": [
+              "displayName"
+            ]
+          }
+        ]
+      },
       "homeContextSchema": {
         "type": "object",
         "properties": {
@@ -9542,6 +9659,12 @@ export const apiEndpoints = [
     "successStatus": 200
   },
   {
+    "method": "POST",
+    "path": "/v1/guest/trips",
+    "requestSchema": "createFirstGuestTripRequestSchema",
+    "successStatus": 201
+  },
+  {
     "method": "GET",
     "path": "/v1/home",
     "responseSchema": "homeContextSchema",
@@ -9955,6 +10078,7 @@ export interface ApiContractMap {
   "GET /v1/auth/methods": { request: never; response: import("zod").output<typeof import("./index.js").authMethodsSchema> };
   "GET /v1/dev/mailbox": { request: never; response: unknown };
   "GET /v1/experience": { request: never; response: import("zod").output<typeof import("./index.js").experienceContextSchema> };
+  "POST /v1/guest/trips": { request: import("zod").input<typeof import("./index.js").createFirstGuestTripRequestSchema>; response: unknown };
   "GET /v1/home": { request: never; response: import("zod").output<typeof import("./index.js").homeContextSchema> };
   "POST /v1/join": { request: import("zod").input<typeof import("./index.js").joinTripRequestSchema>; response: unknown };
   "GET /v1/me": { request: never; response: import("zod").output<typeof import("./index.js").currentUserSchema> };

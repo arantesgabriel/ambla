@@ -223,6 +223,10 @@ model Trip {
   updatedAt            DateTime                 @db.Timestamptz(6)
   archivedAt           DateTime?                @db.Timestamptz(6)
   cancelledAt          DateTime?                @db.Timestamptz(6)
+  creationOrigin       String?
+  guestCreatedByIdentityId String?
+  guestCreatedByIdentity GuestIdentity?         @relation("GuestCreatedTrips", fields: [guestCreatedByIdentityId], references: [id], onDelete: Restrict)
+  guestClaimable       Boolean                  @default(false)
   participants         TripParticipant[]
   destinations         TripDestination[]
   days                 TripDay[]
@@ -243,6 +247,7 @@ model Trip {
   roadJourneyProfiles  RoadJourneyProfile[]
 
   @@index([administrativeState, updatedAt])
+  @@index([guestCreatedByIdentityId, guestClaimable])
   @@map("trips")
 }
 
@@ -255,6 +260,7 @@ model GuestIdentity {
   createdAt      DateTime          @db.Timestamptz(6)
   participants   TripParticipant[]
   sessions       GuestSession[]
+  createdTrips   Trip[]            @relation("GuestCreatedTrips")
 
   @@index([claimedByUserId])
   @@map("guest_identities")
@@ -316,6 +322,7 @@ model GuestSession {
   lastActiveAt    DateTime        @db.Timestamptz(6)
   expiresAt       DateTime        @db.Timestamptz(6)
   revokedAt       DateTime?       @db.Timestamptz(6)
+  creationIntentHash String?      @unique
 
   @@index([guestIdentityId])
   @@index([tripId, participantId])
