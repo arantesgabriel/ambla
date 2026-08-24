@@ -46,6 +46,13 @@ describe("API health boundary", () => {
       onActorContextResolved: (kind) => resolvedKinds.push(kind),
       readiness: { check: async () => undefined },
       trips: {
+        getExperienceCapabilities: async () => [],
+        getOnboarding: async () => ({
+          currentVersion: 1,
+          required: false,
+          requiredSteps: [],
+        }),
+        listTrips: async () => [],
         resolveGuestSession: async () => ({
           actor: { guestIdentityId: "guest-ana", kind: "guest" as const },
           ok: true as const,
@@ -123,7 +130,7 @@ describe("API health boundary", () => {
         "/v1/trips/{tripId}/items/{itemId}": { patch: expect.any(Object) },
       },
     });
-    expect(Object.keys(response.json().paths)).toHaveLength(71);
+    expect(Object.keys(response.json().paths)).toHaveLength(74);
   });
 
   it("reports liveness without touching the database", async () => {

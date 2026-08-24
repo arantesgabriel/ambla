@@ -14,6 +14,7 @@ export {
   startAmblaJobBoss,
 } from "./ambla-jobs.js";
 export { createPrismaTripWorkspace } from "./trip-workspace.js";
+export { createPrismaEntryIntentStore } from "./entry-intent.js";
 
 export interface DatabaseCorrelation {
   readonly operationId?: string;

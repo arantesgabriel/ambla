@@ -2,6 +2,7 @@ export * from "./actor.js";
 export * from "./actor-context.js";
 export * from "./onboarding-policy.js";
 export * from "./experience-policy.js";
+export * from "./entry-intent.js";
 export * from "./invitation-acceptance.js";
 export * from "./ambla.js";
 export * from "./ambla-context.js";

@@ -1,7 +1,7 @@
 # 09 — Resume additional-Trip intent after registration
 
 **Blocked by:** 04 — Recover identity uniformly and sign out Users; 06 — Complete contextual onboarding; 07 — Drive shared surfaces with capabilities  
-**Status:** ready-for-agent
+**Status:** done
 
 **Goal:** Preserve the exact Trip draft, destination, and requested action through the contextual
 registration gate triggered by a Guest's additional-Trip attempt.
@@ -64,4 +64,13 @@ cleaned; turning off the flag returns to denial without losing the first Trip.
 **Definition of Done:** Behavior/tests/contracts/observability/docs complete; lint/typecheck/build,
 accessibility and security checks green; no prior draft/auth regression.
 
-**Status:** ready-for-agent
+**Implementation evidence (2026-08-24):** Added a finite, opaque, server-side EntryIntent bound to
+the active Guest browser credential, with a Prisma upsert store and additive migration. The API
+preserves, restores and cancels the additional-Trip draft through canonical Problem Details while
+rejecting unsafe destinations and manual second-Trip bypasses. The shared New Trip surface persists
+the intent before exposing Google or Magic Link, restores it after reload/authentication, and keeps
+the feature dark outside its gate. Application/API/web/database suites, PostgreSQL migration and
+store integration, Chromium auth journeys, OpenAPI, lint, typecheck and builds are green. Atomic
+consumption and exactly-once Trip creation remain explicitly owned by T12 after IdentityUpgrade.
+
+**Status:** done

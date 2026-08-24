@@ -4,7 +4,9 @@ import { requestJson } from "./api";
 import {
   DEFAULT_AUTHENTICATED_DESTINATION,
   fetchExperienceContext,
+  preserveAdditionalTripIntent,
   requestMagicLink,
+  restoreAdditionalTripIntent,
   sanitizeReturnTo,
   signOutRegisteredUser,
 } from "./auth";
@@ -122,5 +124,40 @@ describe("experience context", () => {
 
     await expect(fetchExperienceContext()).resolves.toMatchObject({ registration: "GUEST" });
     expect(requestJson).toHaveBeenCalledWith("/v1/experience?intent=return-to-product");
+  });
+});
+
+describe("additional-Trip continuation", () => {
+  const intent = {
+    action: "CREATE_TRIP" as const,
+    destination: "/trips/new" as const,
+    draft: { defaultCurrency: "USD", destination: "Kyoto", name: "Japan" },
+    expiresAt: "2026-08-25T12:00:00.000Z",
+    kind: "plan-trip" as const,
+  };
+
+  it("preserves only the fixed action and internal destination", async () => {
+    vi.mocked(requestJson).mockResolvedValue({ data: intent, ok: true, status: 201 });
+
+    await expect(preserveAdditionalTripIntent(intent.draft)).resolves.toEqual(intent);
+    expect(requestJson).toHaveBeenCalledWith("/v1/entry-intents/additional-trip", {
+      body: JSON.stringify({
+        action: "CREATE_TRIP",
+        destination: "/trips/new",
+        draft: intent.draft,
+        kind: "plan-trip",
+      }),
+      method: "PUT",
+    });
+  });
+
+  it("rejects a malformed or attacker-controlled restoration response", async () => {
+    vi.mocked(requestJson).mockResolvedValue({
+      data: { ...intent, destination: "https://attacker.example" },
+      ok: true,
+      status: 200,
+    });
+
+    await expect(restoreAdditionalTripIntent()).resolves.toBeUndefined();
   });
 });

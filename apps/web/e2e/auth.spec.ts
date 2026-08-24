@@ -58,6 +58,101 @@ test("draft value appears before account, then Magic Link stays generic", async 
   ).toEqual([]);
 });
 
+test("an occupied Guest preserves the exact additional-Trip intent before passwordless auth", async ({
+  page,
+}) => {
+  let preserved:
+    | {
+        action: string;
+        destination: string;
+        draft: { destination?: string; name: string };
+        kind: string;
+      }
+    | undefined;
+  const authCallbacks: string[] = [];
+  await page.route("**/v1/experience**", (route) =>
+    route.fulfill({
+      body: JSON.stringify({
+        actor: { guestIdentityId: "guest-1", kind: "guest" },
+        capabilities: [
+          {
+            id: "CREATE_TRIP",
+            reason: "REGISTER_TO_CREATE_ANOTHER_TRIP",
+            state: "REGISTRATION_REQUIRED",
+          },
+        ],
+        destination: "/trips/trip-existing/itinerary",
+        onboarding: { currentVersion: 1, required: false, requiredSteps: [] },
+        registration: "GUEST",
+      }),
+      contentType: "application/json",
+    }),
+  );
+  await page.route("**/v1/me", (route) =>
+    route.fulfill({ body: "{}", contentType: "application/json", status: 401 }),
+  );
+  await page.route("**/v1/auth/methods", (route) =>
+    route.fulfill({
+      body: JSON.stringify({ google: true, magicLink: true, password: false }),
+      contentType: "application/json",
+    }),
+  );
+  await page.route("**/v1/entry-intents/additional-trip", async (route) => {
+    if (route.request().method() === "PUT") {
+      preserved = route.request().postDataJSON();
+    }
+    if (!preserved) {
+      await route.fulfill({ body: "{}", status: 404 });
+      return;
+    }
+    await route.fulfill({
+      body: JSON.stringify({
+        ...preserved,
+        expiresAt: "2026-08-25T12:00:00.000Z",
+      }),
+      contentType: "application/json",
+      status: route.request().method() === "PUT" ? 201 : 200,
+    });
+  });
+  await page.route("**/v1/auth/sign-in/social", async (route) => {
+    authCallbacks.push((route.request().postDataJSON() as { callbackURL: string }).callbackURL);
+    await route.fulfill({ body: "{}", contentType: "application/json" });
+  });
+  await page.route("**/v1/auth/magic-link", async (route) => {
+    authCallbacks.push((route.request().postDataJSON() as { callbackURL: string }).callbackURL);
+    await route.fulfill({
+      body: JSON.stringify({ detail: "Check your email.", status: "accepted" }),
+      contentType: "application/json",
+    });
+  });
+
+  await page.goto("/trips/new");
+  await page.getByLabel("Trip name").fill("Japan together");
+  await page.getByLabel("Destination").fill("Osaka");
+  await page.getByRole("button", { name: "Save trip" }).click();
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+  expect(preserved).toMatchObject({
+    action: "CREATE_TRIP",
+    destination: "/trips/new",
+    draft: { destination: "Osaka", name: "Japan together" },
+    kind: "plan-trip",
+  });
+
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await page.getByLabel("Email").fill("ana@example.com");
+  await page.getByRole("button", { name: "Continue with email" }).click();
+  expect(authCallbacks).toHaveLength(2);
+  for (const callback of authCallbacks) {
+    expect(callback).toContain("returnTo=%2Ftrips%2Fnew%3Fresume%3Dadditional-trip");
+    expect(callback).not.toMatch(/Japan|Osaka|token|secret/i);
+  }
+
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload();
+  await expect(page.getByLabel("Trip name")).toHaveValue("Japan together");
+  await expect(page.getByLabel("Destination")).toHaveValue("Osaka");
+});
+
 test("an expired product request preserves a safe destination in one recovery transition", async ({
   page,
 }) => {

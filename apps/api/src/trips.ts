@@ -252,6 +252,30 @@ export function registerTripRoutes(
       if (context.kind === "guest" && !options.enableProgressiveIdentity) {
         throw new UnauthenticatedError();
       }
+      if (context.kind === "guest") {
+        const capabilities = await trips.getExperienceCapabilities({
+          actor: context.actor,
+          kind: "guest",
+        });
+        const createTrip = capabilities.find((capability) => capability.id === "CREATE_TRIP");
+        if (
+          createTrip?.state === "REGISTRATION_REQUIRED" &&
+          createTrip.reason === "REGISTER_TO_CREATE_ANOTHER_TRIP"
+        ) {
+          request.log.info(
+            { event: "registration_gate_required", intentKind: "plan-trip" },
+            "Additional Guest Trip denied by ExperiencePolicy",
+          );
+          return reply.status(409).send(
+            problemDetails({
+              detail: "Register to create another Trip. Your existing Trip remains unchanged.",
+              status: 409,
+              title: "Registration Required",
+              type: "https://ambla.app/problems/registration-required-additional-trip",
+            }),
+          );
+        }
+      }
       const trip =
         context.kind === "user"
           ? await trips.createPrivateTrip({ draft, user: context.actor.user })

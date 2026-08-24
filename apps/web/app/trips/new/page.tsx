@@ -6,7 +6,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { AuthPanel } from "../../(public)/components/auth-panel";
-import { fetchExperienceContext, rememberEntryIntent } from "../../../lib/auth";
+import {
+  cancelAdditionalTripIntent,
+  fetchExperienceContext,
+  preserveAdditionalTripIntent,
+  rememberEntryIntent,
+  restoreAdditionalTripIntent,
+} from "../../../lib/auth";
 import { requestJson } from "../../../lib/api";
 import {
   clearPendingGuestClaim,
@@ -37,6 +43,9 @@ export default function NewTripPage() {
   const [intent, setIntent] = useState("");
   const [guestName, setGuestName] = useState("");
   const [savingGuest, setSavingGuest] = useState(false);
+  const [gatePersistence, setGatePersistence] = useState<"idle" | "saving" | "ready" | "error">(
+    "idle",
+  );
   const [experience, setExperience] = useState<ExperienceContextContract | undefined>();
   const [understanding, setUnderstanding] = useState<{
     destination?: string;
@@ -57,6 +66,19 @@ export default function NewTripPage() {
       return undefined;
     }
   }, [destination, endDate, name, startDate]);
+
+  useEffect(() => {
+    if (process.env.NEXT_PUBLIC_PROGRESSIVE_IDENTITY !== "true") return;
+    void restoreAdditionalTripIntent().then((restored) => {
+      if (!restored) return;
+      setName(restored.draft.name);
+      setDestination(restored.draft.destination ?? "");
+      setStartDate(restored.draft.startDate ?? "");
+      setEndDate(restored.draft.endDate ?? "");
+      writeTripDraft(restored.draft);
+      setGatePersistence("ready");
+    });
+  }, []);
 
   useEffect(() => {
     const restored = readTripDraft();
@@ -119,6 +141,27 @@ export default function NewTripPage() {
       setError("Add a trip name to see the plan take shape.");
       return undefined;
     }
+  }
+
+  const additionalTripGateRequired = Boolean(
+    experience?.capabilities?.some(
+      (capability) =>
+        capability.id === "CREATE_TRIP" && capability.state === "REGISTRATION_REQUIRED",
+    ),
+  );
+
+  async function prepareSave() {
+    const next = persistDraft();
+    if (!next || !additionalTripGateRequired) return;
+    setGatePersistence("saving");
+    const preserved = await preserveAdditionalTripIntent(next);
+    setGatePersistence(preserved ? "ready" : "error");
+  }
+
+  async function cancelGate() {
+    await cancelAdditionalTripIntent();
+    setGatePersistence("idle");
+    router.push(experience?.destination ?? "/trips");
   }
 
   async function saveSignedInTrip() {
@@ -307,23 +350,34 @@ export default function NewTripPage() {
             <Dialog
               title="Save this trip"
               trigger={
-                <Button onPress={() => persistDraft()} type="button">
+                <Button onPress={() => void prepareSave()} type="button">
                   Save trip
                 </Button>
               }
             >
               <Stack gap={4}>
                 {process.env.NEXT_PUBLIC_PROGRESSIVE_IDENTITY === "true" ? (
-                  experience?.capabilities.some(
-                    (capability) =>
-                      capability.id === "CREATE_TRIP" &&
-                      capability.state === "REGISTRATION_REQUIRED",
-                  ) ? (
+                  additionalTripGateRequired ? (
                     <>
                       <p>
                         Register to create another Trip. Your current Trip and this draft stay in
                         place.
                       </p>
+                      {gatePersistence === "saving" ? (
+                        <p role="status">Saving your draft securely…</p>
+                      ) : gatePersistence === "error" ? (
+                        <Stack gap={3}>
+                          <p className={styles.error} role="alert">
+                            We couldn&apos;t secure this draft yet. Try again before registering.
+                          </p>
+                          <Button onPress={() => void prepareSave()} type="button" variant="secondary">
+                            Try again
+                          </Button>
+                        </Stack>
+                      ) : null}
+                      <Button onPress={() => void cancelGate()} type="button" variant="tertiary">
+                        Cancel and return to my Trip
+                      </Button>
                     </>
                   ) : experience?.registration === "GUEST" ? (
                     <>
@@ -364,7 +418,15 @@ export default function NewTripPage() {
                 ) : (
                   <p>Your draft stays right here — sign in and it becomes a private trip.</p>
                 )}
-                <AuthPanel returnTo="/trips/new" />
+                {!additionalTripGateRequired || gatePersistence === "ready" ? (
+                  <AuthPanel
+                    returnTo={
+                      additionalTripGateRequired
+                        ? "/trips/new?resume=additional-trip"
+                        : "/trips/new"
+                    }
+                  />
+                ) : null}
               </Stack>
             </Dialog>
           )}

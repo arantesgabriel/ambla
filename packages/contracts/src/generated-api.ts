@@ -644,6 +644,209 @@ export const openApiDocument = {
         }
       }
     },
+    "/v1/entry-intents/additional-trip": {
+      "delete": {
+        "operationId": "DELETE_v1_entry_intents_additional_trip",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Successful response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
+          }
+        }
+      },
+      "get": {
+        "operationId": "GET_v1_entry_intents_additional_trip",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/additionalTripIntentSchema"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
+          }
+        }
+      },
+      "put": {
+        "operationId": "PUT_v1_entry_intents_additional_trip",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/preserveAdditionalTripIntentRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/additionalTripIntentSchema"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Revision conflict"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limited"
+          }
+        }
+      }
+    },
     "/v1/experience": {
       "get": {
         "operationId": "GET_v1_experience",
@@ -6437,6 +6640,120 @@ export const openApiDocument = {
         ],
         "additionalProperties": false
       },
+      "additionalTripIntentSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "CREATE_TRIP"
+          },
+          "destination": {
+            "type": "string",
+            "const": "/trips/new"
+          },
+          "draft": {
+            "type": "object",
+            "properties": {
+              "defaultCurrency": {
+                "default": "USD",
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "destination": {
+                "type": "string",
+                "minLength": 1
+              },
+              "endDate": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "startDate": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              }
+            },
+            "required": [
+              "defaultCurrency",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "kind": {
+            "type": "string",
+            "const": "plan-trip"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+          }
+        },
+        "required": [
+          "action",
+          "destination",
+          "draft",
+          "kind",
+          "expiresAt"
+        ],
+        "additionalProperties": false
+      },
+      "preserveAdditionalTripIntentRequestSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "CREATE_TRIP"
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "draft": {
+            "type": "object",
+            "properties": {
+              "defaultCurrency": {
+                "default": "USD",
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "destination": {
+                "type": "string",
+                "minLength": 1
+              },
+              "endDate": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "startDate": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "const": "plan-trip"
+          }
+        },
+        "required": [
+          "action",
+          "destination",
+          "draft",
+          "kind"
+        ]
+      },
       "entryIntentSchema": {
         "type": "string",
         "enum": [
@@ -9924,6 +10241,24 @@ export const apiEndpoints = [
     "successStatus": 200
   },
   {
+    "method": "DELETE",
+    "path": "/v1/entry-intents/additional-trip",
+    "successStatus": 204
+  },
+  {
+    "method": "GET",
+    "path": "/v1/entry-intents/additional-trip",
+    "responseSchema": "additionalTripIntentSchema",
+    "successStatus": 200
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/entry-intents/additional-trip",
+    "requestSchema": "preserveAdditionalTripIntentRequestSchema",
+    "responseSchema": "additionalTripIntentSchema",
+    "successStatus": 201
+  },
+  {
     "method": "GET",
     "path": "/v1/experience",
     "requestSchema": "entryIntentSchema",
@@ -10356,6 +10691,9 @@ export interface ApiContractMap {
   "POST /v1/auth/magic-link": { request: never; response: import("zod").output<typeof import("./index.js").magicLinkAcceptedSchema> };
   "GET /v1/auth/methods": { request: never; response: import("zod").output<typeof import("./index.js").authMethodsSchema> };
   "GET /v1/dev/mailbox": { request: never; response: unknown };
+  "DELETE /v1/entry-intents/additional-trip": { request: never; response: unknown };
+  "GET /v1/entry-intents/additional-trip": { request: never; response: import("zod").output<typeof import("./index.js").additionalTripIntentSchema> };
+  "PUT /v1/entry-intents/additional-trip": { request: import("zod").input<typeof import("./index.js").preserveAdditionalTripIntentRequestSchema>; response: import("zod").output<typeof import("./index.js").additionalTripIntentSchema> };
   "GET /v1/experience": { request: import("zod").input<typeof import("./index.js").entryIntentSchema>; response: import("zod").output<typeof import("./index.js").experienceContextSchema> };
   "POST /v1/guest/trips": { request: import("zod").input<typeof import("./index.js").createFirstGuestTripRequestSchema>; response: unknown };
   "GET /v1/home": { request: never; response: import("zod").output<typeof import("./index.js").homeContextSchema> };

@@ -9,6 +9,7 @@ import {
   createFixedWindowRateLimiter,
   type PrivacyCommands,
   type RateLimiter,
+  type EntryIntentCommands,
   type TripCommands,
 } from "@ambla/application";
 import {
@@ -27,6 +28,7 @@ import cors from "@fastify/cors";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from "fastify";
 
 import { registerAuthRoutes, type AuthRuntime } from "./auth.js";
+import { registerEntryIntentRoutes } from "./entry-intents.js";
 import { registerPrivacyRoutes } from "./privacy.js";
 import { registerRealtime } from "./realtime.js";
 import {
@@ -63,6 +65,7 @@ export interface BuildApiOptions {
   readonly credentialValidationRateLimiter?: CredentialValidationRateLimiter;
   readonly enableRealtime?: boolean;
   readonly enableProgressiveIdentity?: boolean;
+  readonly entryIntents?: EntryIntentCommands;
   readonly logger?: false | FastifyBaseLogger;
   readonly maxWebSocketsPerUser?: number;
   readonly onActorContextResolved?: (kind: "guest" | "user" | "visitor") => void;
@@ -302,6 +305,14 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
       registerPrivacyRoutes(api, { auth: options.auth, privacy: options.privacy });
     }
     if (options.trips) {
+      if (options.entryIntents) {
+        registerEntryIntentRoutes(api, {
+          auth: options.auth,
+          enabled: options.enableProgressiveIdentity ?? false,
+          entryIntents: options.entryIntents,
+          trips: options.trips,
+        });
+      }
       api.get("/v1/experience", async (request) => {
         const context = await resolveRequestActorContext(options.auth!, options.trips!, request);
         options.onActorContextResolved?.(context.kind);

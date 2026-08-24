@@ -269,9 +269,31 @@ model GuestIdentity {
   sessions       GuestSession[]
   createdTrips   Trip[]            @relation("GuestCreatedTrips")
   aiAllowance    GuestAiAllowance?
+  entryIntents   ResumableEntryIntent[]
 
   @@index([claimedByUserId])
   @@map("guest_identities")
+}
+
+/// Browser-bound continuation state. It is data, never authorization.
+model ResumableEntryIntent {
+  id                 String        @id
+  guestIdentityId    String
+  guestIdentity      GuestIdentity @relation(fields: [guestIdentityId], references: [id], onDelete: Cascade)
+  browserBindingHash String        @unique
+  kind               String
+  action             String
+  destination        String
+  draft              Json
+  createdAt          DateTime      @db.Timestamptz(6)
+  updatedAt          DateTime      @db.Timestamptz(6)
+  expiresAt          DateTime      @db.Timestamptz(6)
+  consumedAt         DateTime?     @db.Timestamptz(6)
+  cancelledAt        DateTime?     @db.Timestamptz(6)
+
+  @@index([expiresAt])
+  @@index([guestIdentityId, consumedAt, cancelledAt])
+  @@map("resumable_entry_intents")
 }
 
 model GuestAiAllowance {

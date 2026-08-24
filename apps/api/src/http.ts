@@ -1,11 +1,14 @@
 import { DomainError, OwnerInvariantError } from "@ambla/domain";
 import {
   ConflictError,
+  EntryIntentExpiredError,
+  EntryIntentNotFoundError,
   ForbiddenError,
   GUEST_SESSION_COOKIE,
   InvitationCapacityError,
   NotFoundError,
   RateLimitedError,
+  UnsafeEntryIntentDestinationError,
   UnauthenticatedError,
   type Actor,
   type ActorContext,
@@ -118,6 +121,36 @@ export function idempotencyKey(request: FastifyRequest): string | undefined {
 }
 
 export function sendApplicationError(reply: FastifyReply, error: unknown): FastifyReply {
+  if (error instanceof EntryIntentExpiredError) {
+    return reply.status(410).send(
+      problemDetails({
+        detail: error.message,
+        status: 410,
+        title: "Entry Intent Expired",
+        type: "https://ambla.app/problems/entry-intent-expired",
+      }),
+    );
+  }
+  if (error instanceof EntryIntentNotFoundError) {
+    return reply.status(404).send(
+      problemDetails({
+        detail: error.message,
+        status: 404,
+        title: "Entry Intent Not Found",
+        type: "https://ambla.app/problems/entry-intent-not-found",
+      }),
+    );
+  }
+  if (error instanceof UnsafeEntryIntentDestinationError) {
+    return reply.status(400).send(
+      problemDetails({
+        detail: error.message,
+        status: 400,
+        title: "Unsafe Entry Intent Destination",
+        type: "https://ambla.app/problems/unsafe-entry-intent-destination",
+      }),
+    );
+  }
   if (error instanceof PreconditionRequiredError) {
     return reply.status(428).send(
       problemDetails({

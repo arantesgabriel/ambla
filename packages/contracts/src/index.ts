@@ -138,6 +138,20 @@ export const tripDraftSchema = z
 
 export type TripDraftContract = z.infer<typeof tripDraftSchema>;
 
+export const preserveAdditionalTripIntentRequestSchema = z.object({
+  action: z.literal("CREATE_TRIP"),
+  destination: z.string().min(1).max(256),
+  draft: tripDraftSchema,
+  kind: z.literal("plan-trip"),
+});
+
+export const additionalTripIntentSchema = preserveAdditionalTripIntentRequestSchema.extend({
+  destination: z.literal("/trips/new"),
+  expiresAt: z.string().datetime(),
+});
+
+export type AdditionalTripIntentContract = z.infer<typeof additionalTripIntentSchema>;
+
 export const createFirstGuestTripRequestSchema = z.intersection(
   tripDraftSchema,
   z.object({ displayName: z.string().trim().min(1).max(80) }),

@@ -1,5 +1,11 @@
 import { apiUrl, readJson, requestJson } from "./api";
-import type { EntryIntentContract, ExperienceContextContract } from "@ambla/contracts";
+import {
+  additionalTripIntentSchema,
+  type AdditionalTripIntentContract,
+  type EntryIntentContract,
+  type ExperienceContextContract,
+  type TripDraftContract,
+} from "@ambla/contracts";
 import {
   clearPendingGuestClaim,
   readPendingGuestClaim,
@@ -84,6 +90,40 @@ export function fetchExperienceContext(
   ).then((result) =>
     result.ok ? result.data : undefined,
   );
+}
+
+export async function preserveAdditionalTripIntent(
+  draft: TripDraftContract,
+): Promise<AdditionalTripIntentContract | undefined> {
+  const result = await requestJson<AdditionalTripIntentContract>(
+    "/v1/entry-intents/additional-trip",
+    {
+      body: JSON.stringify({
+        action: "CREATE_TRIP",
+        destination: "/trips/new",
+        draft,
+        kind: "plan-trip",
+      }),
+      method: "PUT",
+    },
+  );
+  const parsed = additionalTripIntentSchema.safeParse(result.data);
+  return result.ok && parsed.success ? parsed.data : undefined;
+}
+
+export async function restoreAdditionalTripIntent(): Promise<
+  AdditionalTripIntentContract | undefined
+> {
+  const result = await requestJson<AdditionalTripIntentContract>(
+    "/v1/entry-intents/additional-trip",
+  );
+  const parsed = additionalTripIntentSchema.safeParse(result.data);
+  return result.ok && parsed.success ? parsed.data : undefined;
+}
+
+export async function cancelAdditionalTripIntent(): Promise<boolean> {
+  const result = await requestJson("/v1/entry-intents/additional-trip", { method: "DELETE" });
+  return result.ok;
 }
 
 const ENTRY_INTENT_KEY = "ambla.entry-intent";

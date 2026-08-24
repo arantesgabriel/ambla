@@ -1,5 +1,6 @@
 import {
   createFixedWindowRateLimiter,
+  createEntryIntentCommands,
   createProviderBudgetGate,
   createTripCommands,
 } from "@ambla/application";
@@ -8,6 +9,7 @@ import { getRuntimeTracer } from "@ambla/config/observability";
 import {
   AMBLA_COMPLEX_QUEUE,
   createDatabase,
+  createPrismaEntryIntentStore,
   createPrismaProviderSpendStore,
   createTripChangeListener,
   startAmblaJobBoss,
@@ -128,6 +130,10 @@ async function start(): Promise<void> {
     corsOrigins: config.corsOrigins,
     enableRealtime: config.enableRealtime,
     enableProgressiveIdentity: config.enableProgressiveIdentity,
+    entryIntents: createEntryIntentCommands({
+      createId: createOpaqueId,
+      store: createPrismaEntryIntentStore(database.client),
+    }),
     logger,
     maxWebSocketsPerUser: config.maxWebSocketsPerUser,
     onActorContextResolved: (kind) => {

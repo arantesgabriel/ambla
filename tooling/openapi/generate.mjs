@@ -8,6 +8,7 @@ const root = path.resolve(path.dirname(filename), "../..");
 const routeFiles = [
   "apps/api/src/app.ts",
   "apps/api/src/auth.ts",
+  "apps/api/src/entry-intents.ts",
   "apps/api/src/privacy.ts",
   "apps/api/src/trips.ts",
 ];
@@ -17,6 +18,8 @@ const builtContracts = path.join(root, "packages/contracts/dist/index.js");
 const responseSchemaByKey = {
   "GET /v1/auth/methods": "authMethodsSchema",
   "GET /v1/experience": "experienceContextSchema",
+  "GET /v1/entry-intents/additional-trip": "additionalTripIntentSchema",
+  "PUT /v1/entry-intents/additional-trip": "additionalTripIntentSchema",
   "POST /v1/auth/magic-link": "magicLinkAcceptedSchema",
   "GET /v1/home": "homeContextSchema",
   "GET /v1/me": "currentUserSchema",
@@ -64,7 +67,7 @@ export async function discoverRoutes() {
   const routes = [];
   for (const relative of routeFiles) {
     const source = await readFile(path.join(root, relative), "utf8");
-    const matches = [...source.matchAll(/api\.(get|post|patch|delete)\("([^"]+)"/g)];
+    const matches = [...source.matchAll(/api\.(get|post|put|patch|delete)\("([^"]+)"/g)];
     for (const [index, match] of matches.entries()) {
       const method = match[1].toUpperCase();
       const route = match[2];

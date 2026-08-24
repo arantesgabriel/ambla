@@ -132,9 +132,10 @@ describe("new trip draft to account", () => {
 
   it("explains the registration gate when the Guest-created Trip slot is occupied", async () => {
     vi.stubEnv("NEXT_PUBLIC_PROGRESSIVE_IDENTITY", "true");
+    const intentRequests: Array<{ body: string; method: string }> = [];
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (input: RequestInfo) => {
+      vi.fn(async (input: RequestInfo, init?: RequestInit) => {
         const url = String(input);
         if (url.includes("/v1/experience")) {
           return new Response(
@@ -157,6 +158,24 @@ describe("new trip draft to account", () => {
         if (url.includes("/v1/me")) {
           return new Response(JSON.stringify({}), { status: 401 });
         }
+        if (url.includes("/v1/entry-intents/additional-trip")) {
+          if (init?.method === "PUT") {
+            intentRequests.push({ body: String(init.body ?? ""), method: init.method });
+          }
+          return new Response(
+            JSON.stringify({
+              action: "CREATE_TRIP",
+              destination: "/trips/new",
+              draft:
+                init?.method === "PUT"
+                  ? JSON.parse(String(init.body ?? "{}")).draft
+                  : undefined,
+              expiresAt: "2026-08-25T12:00:00.000Z",
+              kind: "plan-trip",
+            }),
+            { status: 201 },
+          );
+        }
         return new Response(JSON.stringify({ google: false, magicLink: true, password: false }));
       }),
     );
@@ -168,7 +187,61 @@ describe("new trip draft to account", () => {
     await user.click(screen.getByRole("button", { name: "Save trip" }));
 
     expect(screen.getByText(/register to create another trip/i)).toBeVisible();
+    await waitFor(() => expect(intentRequests).toHaveLength(1));
+    expect(JSON.parse(intentRequests[0]?.body ?? "{}")).toMatchObject({
+      action: "CREATE_TRIP",
+      destination: "/trips/new",
+      draft: { name: "Another trip" },
+      kind: "plan-trip",
+    });
+    expect(screen.getByRole("button", { name: "Continue with email" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Continue as guest" })).not.toBeInTheDocument();
     expect(screen.queryByText(/credit/i)).not.toBeInTheDocument();
+  });
+
+  it("restores the durable additional-Trip draft after the auth round-trip", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PROGRESSIVE_IDENTITY", "true");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo) => {
+        const url = String(input);
+        if (url.includes("/v1/entry-intents/additional-trip")) {
+          return new Response(
+            JSON.stringify({
+              action: "CREATE_TRIP",
+              destination: "/trips/new",
+              draft: {
+                defaultCurrency: "USD",
+                destination: "Osaka",
+                name: "Japan together",
+              },
+              expiresAt: "2026-08-25T12:00:00.000Z",
+              kind: "plan-trip",
+            }),
+          );
+        }
+        if (url.includes("/v1/me")) {
+          return new Response(JSON.stringify({ displayName: "Ana", id: "user-1" }));
+        }
+        if (url.includes("/v1/experience")) {
+          return new Response(
+            JSON.stringify({
+              actor: { kind: "user", user: { displayName: "Ana", id: "user-1" } },
+              capabilities: [{ id: "CREATE_TRIP", state: "AVAILABLE" }],
+              destination: "/home",
+              onboarding: { currentVersion: 1, required: false, requiredSteps: [] },
+              registration: "REGISTERED",
+            }),
+          );
+        }
+        return new Response(JSON.stringify({ google: false, magicLink: true, password: false }));
+      }),
+    );
+
+    render(<NewTripPage />);
+
+    await waitFor(() => expect(screen.getByLabelText("Trip name")).toHaveValue("Japan together"));
+    expect(screen.getByLabelText("Destination")).toHaveValue("Osaka");
+    expect(screen.getByText(/signed in as ana/i)).toBeVisible();
   });
 });
