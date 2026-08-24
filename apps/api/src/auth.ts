@@ -333,7 +333,14 @@ export function registerAuthRoutes(api: FastifyInstance, runtime: AuthRuntime): 
           }),
         );
       }
-      return forwardBetterAuth(runtime, request, reply);
+      await forwardBetterAuth(runtime, request, reply);
+      if (path === "/v1/auth/sign-out") {
+        request.log.info({
+          event: "registered_logout",
+          outcome: reply.statusCode < 400 ? "succeeded" : "failed",
+        });
+      }
+      return reply;
     },
     method: ["GET", "POST"],
     url: "/v1/auth/*",

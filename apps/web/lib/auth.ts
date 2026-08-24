@@ -33,7 +33,37 @@ export function sanitizeReturnTo(
   if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\")) {
     return fallback;
   }
-  return raw;
+  try {
+    const destination = new URL(raw, "https://ambla.invalid");
+    if (
+      destination.origin !== "https://ambla.invalid" ||
+      destination.pathname === "/login" ||
+      destination.pathname.startsWith("/v1/")
+    ) {
+      return fallback;
+    }
+    const sensitiveKey = /(?:code|credential|invite|key|magic|secret|token)/i;
+    if ([...destination.searchParams.keys()].some((key) => sensitiveKey.test(key))) {
+      return fallback;
+    }
+    return `${destination.pathname}${destination.search}${destination.hash}`;
+  } catch {
+    return fallback;
+  }
+}
+
+export async function signOutRegisteredUser(): Promise<boolean> {
+  const result = await requestJson("/v1/auth/sign-out", { method: "POST" });
+  if (!result.ok) {
+    return false;
+  }
+  window.location.assign("/");
+  return true;
+}
+
+export function navigateToIdentityRecovery(returnTo: string): void {
+  const safeDestination = sanitizeReturnTo(returnTo);
+  window.location.assign(`/login?returnTo=${encodeURIComponent(safeDestination)}`);
 }
 
 export function fetchAuthMethods(): Promise<AuthMethods> {

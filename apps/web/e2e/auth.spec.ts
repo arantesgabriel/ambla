@@ -57,3 +57,79 @@ test("draft value appears before account, then Magic Link stays generic", async 
     results.violations.filter(({ impact }) => impact === "critical" || impact === "serious"),
   ).toEqual([]);
 });
+
+test("an expired product request preserves a safe destination in one recovery transition", async ({
+  page,
+}) => {
+  await page.route("**/v1/experience", async (route) => {
+    await route.fulfill({
+      body: JSON.stringify({
+        actor: {
+          kind: "user",
+          user: {
+            createdAt: "2026-08-23T12:00:00.000Z",
+            displayName: "Ana",
+            id: "user-1",
+          },
+        },
+        capabilities: [],
+        destination: "/home",
+        onboarding: { currentVersion: 1, required: false, requiredSteps: [] },
+        registration: "REGISTERED",
+      }),
+      contentType: "application/json",
+    });
+  });
+  await page.route("**/v1/home", async (route) => {
+    await route.fulfill({ body: JSON.stringify({ detail: "Sign in to continue." }), status: 401 });
+  });
+  await page.route("**/v1/me", async (route) => {
+    await route.fulfill({ body: "{}", contentType: "application/json", status: 401 });
+  });
+  await page.route("**/v1/auth/methods", async (route) => {
+    await route.fulfill({
+      body: JSON.stringify({ google: false, magicLink: true, password: false }),
+      contentType: "application/json",
+    });
+  });
+
+  await page.goto("/home?from=trip");
+
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Fhome%3Ffrom%3Dtrip$/);
+});
+
+test("a Registered User can sign out from the shared product root", async ({ page }) => {
+  await page.route("**/v1/experience", async (route) => {
+    await route.fulfill({
+      body: JSON.stringify({
+        actor: {
+          kind: "user",
+          user: {
+            createdAt: "2026-08-23T12:00:00.000Z",
+            displayName: "Ana",
+            id: "user-1",
+          },
+        },
+        capabilities: [],
+        destination: "/home",
+        onboarding: { currentVersion: 1, required: false, requiredSteps: [] },
+        registration: "REGISTERED",
+      }),
+      contentType: "application/json",
+    });
+  });
+  await page.route("**/v1/home", async (route) => {
+    await route.fulfill({ body: JSON.stringify({ context: "empty" }), contentType: "application/json" });
+  });
+  await page.route("**/v1/auth/sign-out", async (route) => {
+    await route.fulfill({ body: JSON.stringify({ success: true }), contentType: "application/json" });
+  });
+  await page.route("**/v1/me", async (route) => {
+    await route.fulfill({ body: "{}", contentType: "application/json", status: 401 });
+  });
+
+  await page.goto("/home");
+  await page.getByRole("button", { name: "Sign out" }).click();
+
+  await expect(page).toHaveURL("/");
+});

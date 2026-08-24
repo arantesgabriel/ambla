@@ -240,4 +240,28 @@ describe("passwordless account boundary", () => {
     expect(response.statusCode).toBe(404);
     expect(mailbox.latestFor("alternate@example.com")).toBeUndefined();
   });
+
+  it("revokes a Registered User session on sign out and is safe to repeat", async () => {
+    const { api, auth } = await buildAuthApi();
+    const cookie = await completeGoogleSignInForTests(auth, {
+      displayName: "Signed Out Traveler",
+      email: `logout-${Date.now()}@example.com`,
+    });
+
+    const first = await api.inject({
+      headers: { cookie, origin: "http://127.0.0.1:3000" },
+      method: "POST",
+      url: "/v1/auth/sign-out",
+    });
+    const repeated = await api.inject({
+      headers: { cookie, origin: "http://127.0.0.1:3000" },
+      method: "POST",
+      url: "/v1/auth/sign-out",
+    });
+    const after = await api.inject({ headers: { cookie }, method: "GET", url: "/v1/me" });
+
+    expect(first.statusCode).toBe(200);
+    expect(repeated.statusCode).toBeLessThan(500);
+    expect(after.statusCode).toBe(401);
+  });
 });

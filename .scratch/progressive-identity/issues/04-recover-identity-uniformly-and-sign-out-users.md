@@ -1,7 +1,7 @@
 # 04 — Recover identity uniformly and sign out Users
 
 **Blocked by:** 03 — Resolve identity through ActorContext  
-**Status:** ready-for-agent
+**Status:** done
 
 **Goal:** Give every product request a consistent expired/unauthorized recovery path and provide
 complete Registered User logout.
@@ -52,10 +52,10 @@ clearing; E2E expired session from multiple product routes and Registered logout
 
 **Acceptance criteria:**
 
-- [ ] Given a 401 from any product endpoint, the shell performs one safe recovery transition.
-- [ ] Safe internal destination is restored after authentication; unsafe destinations are rejected.
-- [ ] Registered logout revokes the session, clears private state, and resolves the next request as Visitor.
-- [ ] Existing authorized 403 behavior is not misrepresented as authentication loss.
+- [x] Given a 401 from any product endpoint, the shell performs one safe recovery transition.
+- [x] Safe internal destination is restored after authentication; unsafe destinations are rejected.
+- [x] Registered logout revokes the session, clears private state, and resolves the next request as Visitor.
+- [x] Existing authorized 403 behavior is not misrepresented as authentication loss.
 
 **Rollback / rollout:** Introduce centrally behind client configuration; preserve old handlers until
 coverage proves parity, then remove duplicated inference in later contract work.
@@ -63,4 +63,11 @@ coverage proves parity, then remove duplicated inference in later contract work.
 **Definition of Done:** Behavior implemented; unit/API/E2E tests green; typecheck/lint/build green;
 accessibility checked; telemetry/docs updated; no stale-private-data regression.
 
-**Status:** ready-for-agent
+**Implementation evidence (2026-08-23):** Centralized product-request 401 recovery in the shared
+request seam, coalesced concurrent failures, sanitized the retained internal destination, and cleared
+private offline/service-worker state without treating 403 as identity loss. Added an accessible
+Registered User sign-out action backed by Better Auth session revocation and privacy-safe outcome
+logging. Unit/component tests (46/46), API tests (13/13), isolated PostgreSQL auth integration (7/7),
+Chromium auth/recovery E2E (3/3), lint, typecheck, and production build are green.
+
+**Status:** done

@@ -22,3 +22,38 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+.sessionActions {
+  position: fixed;
+  z-index: var(--z-sticky);
+  top: var(--space-2);
+  right: var(--page-gutter);
+}
+
+.sessionActions button {
+  min-height: var(--control-sm);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--text-sm-size);
+  cursor: pointer;
+}
+
+.sessionActions button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.sessionActions button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+@media (min-width: 48rem) {
+  .sessionActions {
+    top: var(--space-3);
+  }
+}

@@ -9,6 +9,7 @@ import {
 } from "./offline-cache";
 
 let identityPromise: Promise<void> | undefined;
+let unauthorizedRecoveryStarted = false;
 const tripRevisions = new Map<string, number>();
 
 export function apiUrl(path: string): string {
@@ -28,6 +29,7 @@ export function loadOfflineIdentity(): Promise<void> {
 
 export function resetOfflineIdentity(): void {
   identityPromise = undefined;
+  unauthorizedRecoveryStarted = false;
   tripRevisions.clear();
 }
 
@@ -86,6 +88,9 @@ export async function requestJson<T>(path: string, init?: RequestInit): Promise<
       notifyTripConflict(tripId);
     }
     rememberIdentity(path, response.status, data);
+    if (response.status === 401 && isProductPath(path)) {
+      beginUnauthorizedRecovery();
+    }
     if (response.ok && method === "GET") {
       rememberCriticalSnapshot(path, data);
     }
@@ -114,6 +119,49 @@ export async function requestJson<T>(path: string, init?: RequestInit): Promise<
       offline: true,
       status: 0,
     };
+  }
+}
+
+function isProductPath(path: string): boolean {
+  const pathname = path.split("?")[0] ?? path;
+  return !pathname.startsWith("/v1/auth/") && pathname !== "/v1/me";
+}
+
+function beginUnauthorizedRecovery(): void {
+  if (unauthorizedRecoveryStarted || typeof window === "undefined") {
+    return;
+  }
+  unauthorizedRecoveryStarted = true;
+  forgetOfflineIdentity({ preserveRecoveryState: true });
+  const rawDestination = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  window.dispatchEvent(
+    new CustomEvent("ambla:identity-lost", {
+      detail: {
+        cause: "unauthenticated",
+        returnTo: safeProductDestination(rawDestination),
+      },
+    }),
+  );
+}
+
+function safeProductDestination(raw: string): string {
+  if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\")) {
+    return "/home";
+  }
+  try {
+    const destination = new URL(raw, "https://ambla.invalid");
+    const sensitiveKey = /(?:code|credential|invite|key|magic|secret|token)/i;
+    if (
+      destination.origin !== "https://ambla.invalid" ||
+      destination.pathname === "/login" ||
+      destination.pathname.startsWith("/v1/") ||
+      [...destination.searchParams.keys()].some((key) => sensitiveKey.test(key))
+    ) {
+      return "/home";
+    }
+    return `${destination.pathname}${destination.search}${destination.hash}`;
+  } catch {
+    return "/home";
   }
 }
 
@@ -193,8 +241,13 @@ function isLogoutPath(path: string): boolean {
   return pathname === "/v1/auth/sign-out" || pathname === "/api/auth/sign-out";
 }
 
-function forgetOfflineIdentity(): void {
-  resetOfflineIdentity();
+function forgetOfflineIdentity(options?: { preserveRecoveryState?: boolean }): void {
+  if (options?.preserveRecoveryState) {
+    identityPromise = undefined;
+    tripRevisions.clear();
+  } else {
+    resetOfflineIdentity();
+  }
   clearOfflineCache();
   if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
     void navigator.serviceWorker.controller?.postMessage("ambla:clear-cache");

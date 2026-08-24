@@ -52,10 +52,13 @@ describe("offline request seam", () => {
       class<T> extends Event {
         public constructor(
           type: string,
-          public readonly detail: T,
+          init: CustomEventInit<T>,
         ) {
           super(type);
+          this.detail = init.detail as T;
         }
+
+        public readonly detail: T;
       },
     );
     const observedIfMatch: Array<string | null> = [];
@@ -223,6 +226,55 @@ describe("offline request seam", () => {
     expect([...Array(storage.length)].map((_, index) => storage.key(index)).join("")).not.toContain(
       "ambla.critical.",
     );
+  });
+
+  it("coalesces simultaneous product 401s into one recovery transition and ignores 403", async () => {
+    const storage = memoryStorage();
+    const dispatched: Event[] = [];
+    configureOfflineStorage(storage);
+    isolateOfflineUser("user-1");
+    vi.stubGlobal("navigator", { onLine: true });
+    vi.stubGlobal("window", {
+      dispatchEvent(event: Event) {
+        dispatched.push(event);
+      },
+      location: { hash: "", pathname: "/trips/trip-1", search: "?day=2" },
+      localStorage: storage,
+      sessionStorage: memoryStorage(),
+    });
+    vi.stubGlobal(
+      "CustomEvent",
+      class<T> extends Event {
+        public constructor(type: string, init: CustomEventInit<T>) {
+          super(type);
+          this.detail = init.detail as T;
+        }
+
+        public readonly detail: T;
+      },
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo) =>
+        new Response(JSON.stringify({ detail: "Denied" }), {
+          status: String(input).includes("forbidden") ? 403 : 401,
+        }),
+      ),
+    );
+
+    await Promise.all([
+      requestJson("/v1/trips/trip-1"),
+      requestJson("/v1/trips/trip-1/today"),
+      requestJson("/v1/trips/trip-1/forbidden"),
+    ]);
+
+    const recoveries = dispatched.filter((event) => event.type === "ambla:identity-lost");
+    expect(recoveries).toHaveLength(1);
+    expect((recoveries[0] as CustomEvent).detail).toEqual({
+      cause: "unauthenticated",
+      returnTo: "/trips/trip-1?day=2",
+    });
+    expect(storage.getItem("ambla.offline.user")).toBeNull();
   });
 });
 

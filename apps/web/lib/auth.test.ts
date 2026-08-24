@@ -6,6 +6,7 @@ import {
   fetchExperienceContext,
   requestMagicLink,
   sanitizeReturnTo,
+  signOutRegisteredUser,
 } from "./auth";
 
 vi.mock("./api", async (importOriginal) => {
@@ -21,7 +22,9 @@ beforeEach(() => {
 describe("sanitizeReturnTo", () => {
   it("keeps same-origin paths", () => {
     expect(sanitizeReturnTo("/trips/new")).toBe("/trips/new");
-    expect(sanitizeReturnTo("/join?code=LISBON")).toBe("/join?code=LISBON");
+    expect(sanitizeReturnTo("/trips/abc/itinerary?day=2")).toBe(
+      "/trips/abc/itinerary?day=2",
+    );
     expect(sanitizeReturnTo("/trips/abc/itinerary")).toBe("/trips/abc/itinerary");
   });
 
@@ -38,8 +41,38 @@ describe("sanitizeReturnTo", () => {
     expect(sanitizeReturnTo("javascript:alert(1)")).toBe(DEFAULT_AUTHENTICATED_DESTINATION);
   });
 
+  it("rejects authentication callbacks and destinations containing credentials", () => {
+    expect(sanitizeReturnTo("/login?token=secret")).toBe(DEFAULT_AUTHENTICATED_DESTINATION);
+    expect(sanitizeReturnTo("/trips/abc?token=secret")).toBe(DEFAULT_AUTHENTICATED_DESTINATION);
+    expect(sanitizeReturnTo("/v1/auth/callback?code=secret")).toBe(
+      DEFAULT_AUTHENTICATED_DESTINATION,
+    );
+  });
+
   it("honors an explicit fallback", () => {
     expect(sanitizeReturnTo(null, "/trips/new")).toBe("/trips/new");
+  });
+});
+
+describe("registered logout", () => {
+  it("revokes the server session before returning to the public entry", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("window", { location: { assign, origin: "https://ambla.test" } });
+    vi.mocked(requestJson).mockResolvedValue({ data: {}, ok: true, status: 200 });
+
+    await expect(signOutRegisteredUser()).resolves.toBe(true);
+
+    expect(requestJson).toHaveBeenCalledWith("/v1/auth/sign-out", { method: "POST" });
+    expect(assign).toHaveBeenCalledWith("/");
+  });
+
+  it("is retryable when session revocation fails", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("window", { location: { assign, origin: "https://ambla.test" } });
+    vi.mocked(requestJson).mockResolvedValue({ data: {}, ok: false, status: 503 });
+
+    await expect(signOutRegisteredUser()).resolves.toBe(false);
+    expect(assign).not.toHaveBeenCalled();
   });
 });
 
