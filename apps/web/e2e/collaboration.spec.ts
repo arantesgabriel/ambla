@@ -1,18 +1,24 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-test("guest can join, set Must see, and later keep the same traveler identity", async ({
+test("registered traveler joins without creating or claiming a Guest identity", async ({
   page,
 }) => {
   let claimRequests = 0;
   await page.route("**/v1/join", async (route) => {
     await route.fulfill({
-      body: JSON.stringify({ participantId: "guest-1", tripId: "trip-1" }),
+      body: JSON.stringify({
+        identity: "REGISTERED",
+        outcome: "created",
+        participantId: "registered-1",
+        sessionEstablished: false,
+        tripId: "trip-1",
+      }),
       contentType: "application/json",
       status: 201,
     });
   });
-  await page.route("**/v1/trips/trip-1/travelers", async (route) => {
+  await page.route("**/v1/trips/trip-1/travelers**", async (route) => {
     await route.fulfill({
       body: JSON.stringify({
         disagreements: [{ field: "walkingPreference", values: ["HIGH", "LOW"] }],
@@ -28,12 +34,34 @@ test("guest can join, set Must see, and later keep the same traveler identity", 
           {
             accessLevel: "PARTICIPATE",
             displayName: "Mia",
-            id: "guest-1",
+            id: "registered-1",
             isOwner: false,
-            kind: "guest",
+            kind: "user",
             state: "ACTIVE",
           },
         ],
+      }),
+      contentType: "application/json",
+    });
+  });
+  await page.route("**/v1/trips/trip-1", async (route) => {
+    await route.fulfill({
+      body: JSON.stringify({
+        days: [],
+        destinations: [],
+        items: [],
+        phase: "PLANNING",
+        revision: 1,
+        timeline: { rows: [] },
+        trip: {
+          administrativeState: "OPEN",
+          defaultCurrency: "EUR",
+          id: "trip-1",
+          name: "Lisbon",
+          phase: "PLANNING",
+          revision: 1,
+          travelerCount: 2,
+        },
       }),
       contentType: "application/json",
     });
@@ -93,14 +121,12 @@ test("guest can join, set Must see, and later keep the same traveler identity", 
   await page.getByRole("button", { name: "Join trip" }).click();
   await expect(page).toHaveURL(/\/trips\/trip-1/);
 
-  await page.goto("/trips/new");
-  await expect.poll(() => claimRequests).toBe(1);
-  await expect(page).toHaveURL(/\/trips\/trip-1/);
+  expect(claimRequests).toBe(0);
 
   await page.goto("/trips/trip-1/travelers");
   await expect(page.getByRole("heading", { name: "Travelers" })).toBeVisible();
   await expect(page.getByText("Mia")).toBeVisible();
-  await expect(page.getByText("Guest")).toBeVisible();
+  await expect(page.getByText(/PARTICIPATE · Account/)).toBeVisible();
   await expect(page.getByLabel(/password/i)).toHaveCount(0);
 
   await page.goto("/trips/trip-1/bookings");

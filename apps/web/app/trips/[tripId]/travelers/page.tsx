@@ -11,6 +11,7 @@ import styles from "../../../home/page.module.css";
 interface Traveler {
   accessLevel: "VIEW" | "PARTICIPATE" | "EDIT";
   displayName: string;
+  displayLabel?: string;
   id: string;
   isOwner: boolean;
   kind: "guest" | "user";
@@ -81,7 +82,7 @@ export default function TravelersPage() {
           {travelers.map((traveler) => (
             <li key={traveler.id}>
               <p className={styles.factValue}>
-                {traveler.displayName}
+                {traveler.displayLabel ?? traveler.displayName}
                 {traveler.isOwner ? " · Owner" : ""}
               </p>
               <p className={styles.factLabel}>

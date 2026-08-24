@@ -1,4 +1,9 @@
-import { ConflictError, type TripMutation, type TripWorkspace } from "@ambla/application";
+import {
+  ConflictError,
+  type InvitationAcceptanceRecord,
+  type TripMutation,
+  type TripWorkspace,
+} from "@ambla/application";
 import {
   createOpaqueId,
   createFlexibilityProfile,
@@ -713,6 +718,12 @@ export function createPrismaTripWorkspace(client: PrismaClient): TripWorkspace {
       });
       return records.map(toInboxEntry);
     },
+    async listInvitationAcceptances(tripId): Promise<InvitationAcceptanceRecord[]> {
+      return client.tripInvitationAcceptance.findMany({
+        orderBy: { acceptedAt: "asc" },
+        where: { tripId },
+      });
+    },
     async listItems(tripId) {
       const records = await client.tripItem.findMany({
         orderBy: [{ position: "asc" }],
@@ -1149,6 +1160,13 @@ async function persistMutation(tx: PrismaClient, mutation: TripMutation): Promis
         userId: participant.userId ?? null,
       },
       where: { id: participant.id },
+    });
+  }
+  for (const acceptance of mutation.invitationAcceptances ?? []) {
+    await tx.tripInvitationAcceptance.upsert({
+      create: acceptance,
+      update: {},
+      where: { id: acceptance.id },
     });
   }
   for (const session of mutation.guestSessions ?? []) {

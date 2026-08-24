@@ -32,6 +32,15 @@ export interface IdempotencyRecord {
   readonly tripId: string;
 }
 
+export interface InvitationAcceptanceRecord {
+  readonly acceptedAt: Date;
+  readonly id: string;
+  readonly participantId: string;
+  readonly quotaScoped: boolean;
+  readonly shareLinkId: string;
+  readonly tripId: string;
+}
+
 export interface TripMutation {
   readonly bookings?: readonly Booking[];
   readonly change: ChangeRecord;
@@ -42,6 +51,7 @@ export interface TripMutation {
   readonly guestSessions?: readonly GuestSession[];
   readonly idempotency?: IdempotencyRecord;
   readonly inboxEntries?: readonly InboxEntry[];
+  readonly invitationAcceptances?: readonly InvitationAcceptanceRecord[];
   readonly items?: readonly TripItem[];
   readonly notify?: boolean;
   readonly participantProfiles?: readonly ParticipantTripProfile[];
@@ -123,6 +133,7 @@ export interface TripWorkspace {
   listDestinations(tripId: string): Promise<TripDestination[]>;
   listGuestSessionsByGuest(guestIdentityId: string): Promise<GuestSession[]>;
   listInboxEntries(tripId: string): Promise<InboxEntry[]>;
+  listInvitationAcceptances(tripId: string): Promise<InvitationAcceptanceRecord[]>;
   listItems(tripId: string): Promise<TripItem[]>;
   listJobs(tripId: string): Promise<AmblaJob[]>;
   listParticipantProfiles(tripId: string): Promise<ParticipantTripProfile[]>;

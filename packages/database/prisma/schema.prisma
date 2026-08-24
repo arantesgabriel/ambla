@@ -236,6 +236,7 @@ model Trip {
   items                TripItem[]
   travelLegs           TravelLeg[]
   shareLinks           TripShareLink[]
+  invitationAcceptances TripInvitationAcceptance[]
   guestSessions        GuestSession[]
   profile              TripProfile?
   constraints          TravelConstraint[]
@@ -300,6 +301,7 @@ model TripParticipant {
   profile         ParticipantTripProfile?
   priorities      ParticipantItemPriority[]
   guestSessions   GuestSession[]
+  invitationAcceptance TripInvitationAcceptance?
 
   @@unique([tripId, userId])
   @@unique([tripId, guestIdentityId])
@@ -320,9 +322,25 @@ model TripShareLink {
   createdAt              DateTime               @db.Timestamptz(6)
   expiresAt              DateTime?              @db.Timestamptz(6)
   revokedAt              DateTime?              @db.Timestamptz(6)
+  acceptances            TripInvitationAcceptance[]
 
   @@index([tripId])
   @@map("trip_share_links")
+}
+
+model TripInvitationAcceptance {
+  id            String          @id
+  tripId        String
+  trip          Trip            @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  participantId String          @unique
+  participant   TripParticipant @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  shareLinkId   String
+  shareLink     TripShareLink   @relation(fields: [shareLinkId], references: [id], onDelete: Restrict)
+  quotaScoped   Boolean         @default(false)
+  acceptedAt    DateTime        @db.Timestamptz(6)
+
+  @@index([tripId, acceptedAt])
+  @@map("trip_invitation_acceptances")
 }
 
 model GuestSession {

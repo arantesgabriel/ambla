@@ -516,6 +516,14 @@ export const joinTripRequestSchema = z.object({
   token: z.string().min(16).optional(),
 });
 
+export const joinTripResponseSchema = z.object({
+  identity: z.enum(["GUEST", "REGISTERED"]),
+  outcome: z.enum(["created", "reused"]),
+  participantId: z.string(),
+  sessionEstablished: z.boolean(),
+  tripId: z.string(),
+});
+
 export const createShareLinkRequestSchema = z.object({
   expiresAt: z.string().datetime().optional(),
 });

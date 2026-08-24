@@ -711,15 +711,20 @@ export function registerTripRoutes(
         ...(parsed.data.displayName === undefined ? {} : { displayName: parsed.data.displayName }),
         ...(parsed.data.token === undefined ? {} : { token: parsed.data.token }),
       });
-      if (joined.guestSessionToken) {
+      const guestSessionToken =
+        "guestSessionToken" in joined ? joined.guestSessionToken : undefined;
+      if (guestSessionToken) {
         void reply.header(
           "set-cookie",
-          guestSessionCookie(joined.guestSessionToken, auth.secureCookies),
+          guestSessionCookie(guestSessionToken, auth.secureCookies),
         );
       }
       void reply.status(201);
       return {
+        identity: actor?.kind === "user" ? "REGISTERED" : "GUEST",
+        outcome: joined.outcome,
         participantId: joined.participant.id,
+        sessionEstablished: Boolean(guestSessionToken),
         tripId: joined.trip.id,
       };
     } catch (error) {
@@ -746,17 +751,33 @@ export function registerTripRoutes(
     withActor(request, reply, async (actor) => {
       const tripId = String((request.params as { tripId: string }).tripId);
       const collaboration = await trips.getCollaboration({ actor, tripId });
+      const duplicateCounts = new Map<string, number>();
+      for (const participant of collaboration.participants) {
+        duplicateCounts.set(
+          participant.displayName,
+          (duplicateCounts.get(participant.displayName) ?? 0) + 1,
+        );
+      }
+      const occurrences = new Map<string, number>();
       return {
         constraints: collaboration.constraints,
         disagreements: collaboration.group.disagreements,
-        participants: collaboration.participants.map((participant) => ({
-          accessLevel: participant.accessLevel,
-          displayName: participant.displayName,
-          id: participant.id,
-          isOwner: participant.isOwner,
-          kind: participant.userId ? "user" : "guest",
-          state: participant.state,
-        })),
+        participants: collaboration.participants.map((participant) => {
+          const occurrence = (occurrences.get(participant.displayName) ?? 0) + 1;
+          occurrences.set(participant.displayName, occurrence);
+          return {
+            accessLevel: participant.accessLevel,
+            displayName: participant.displayName,
+            displayLabel:
+              (duplicateCounts.get(participant.displayName) ?? 0) > 1
+                ? `${participant.displayName} (${String(occurrence)})`
+                : participant.displayName,
+            id: participant.id,
+            isOwner: participant.isOwner,
+            kind: participant.userId ? "user" : "guest",
+            state: participant.state,
+          };
+        }),
         tripProfile: collaboration.tripProfile,
       };
     }),

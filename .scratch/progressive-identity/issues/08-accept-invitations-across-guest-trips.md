@@ -1,7 +1,7 @@
 # 08 — Accept invitations across Guest Trips
 
 **Blocked by:** 05 — Persist the first Trip as Guest; 07 — Drive shared surfaces with capabilities  
-**Status:** ready-for-agent
+**Status:** done
 
 **Goal:** Reuse one browser-scoped GuestIdentity across invited Trips and enforce the one-distinct-
 person quota on a Guest-created Trip.
@@ -56,11 +56,11 @@ negatives; E2E multi-Trip preservation, forwarded/rotated/revoked/expired links,
 
 **Acceptance criteria:**
 
-- [ ] Existing Guest joins another Trip and retains access to all prior Trips.
-- [ ] Guest-created Trip accepts exactly one distinct non-owner under concurrent requests.
-- [ ] Rotation, removal, departure, or retry does not bypass/overcount quota.
-- [ ] Equal nicknames never merge identities.
-- [ ] Registered acceptance creates no GuestIdentity.
+- [x] Existing Guest joins another Trip and retains access to all prior Trips.
+- [x] Guest-created Trip accepts exactly one distinct non-owner under concurrent requests.
+- [x] Rotation, removal, departure, or retry does not bypass/overcount quota.
+- [x] Equal nicknames never merge identities.
+- [x] Registered acceptance creates no GuestIdentity.
 
 **Rollback / rollout:** Add accounting and new acceptance behind gate; preserve current join adapter;
 backfill reports ambiguous legacy identities rather than merging them.
@@ -68,4 +68,12 @@ backfill reports ambiguous legacy identities rather than merging them.
 **Definition of Done:** Full behavior/migration/tests/observability/docs complete; lint, typecheck,
 build, security and accessibility checks green; prior collaboration flow retained.
 
-**Status:** ready-for-agent
+**Implementation evidence (2026-08-24):** Added the `InvitationAcceptance` seam, browser-scoped
+GuestIdentity reuse across invited Trips, durable acceptance provenance, and a PostgreSQL partial
+unique constraint that enforces one distinct accepted companion for Guest-created Trips under
+concurrency. Visitor, Guest, and Registered acceptance return explicit created/reused outcomes;
+rotation and retries cannot reset quota; duplicate nicknames remain separate identities and receive
+non-authoritative display labels. API/application/web behavioral tests, 19 PostgreSQL integration
+tests, direct lint and typecheck are green. The feature remains behind Progressive Identity gating.
+
+**Status:** done

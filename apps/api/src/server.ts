@@ -204,6 +204,16 @@ async function start(): Promise<void> {
           })
           .catch(() => undefined);
       },
+      onInvitationAcceptance: (event) => {
+        logger.info(
+          {
+            actorKind: event.actorKind,
+            event: "invitation_acceptance",
+            outcome: event.outcome,
+          },
+          "Invitation acceptance evaluated",
+        );
+      },
       places: createGooglePlacesAdapter({
         fetchJson,
         ...(config.googleMapsServerKey ? { apiKey: config.googleMapsServerKey } : {}),

@@ -196,6 +196,14 @@ describe("private trip authorization", () => {
 
   it("creates one recoverable Guest Trip graph under concurrent replay and restores it", async () => {
     const { api, database } = await buildTripApi();
+    const baseline = {
+      authUsers: await database.client.authUser.count(),
+      guestIdentities: await database.client.guestIdentity.count(),
+      guestSessions: await database.client.guestSession.count(),
+      participants: await database.client.tripParticipant.count(),
+      trips: await database.client.trip.count(),
+      users: await database.client.user.count(),
+    };
     const request = {
       headers: { "idempotency-key": "guest-trip-browser-intent-12345" },
       method: "POST" as const,
@@ -283,12 +291,97 @@ describe("private trip authorization", () => {
       state: "REGISTRATION_REQUIRED",
     });
     expect(JSON.stringify(exhaustedContext.json())).not.toMatch(/credits|remaining/i);
-    expect(await database.client.guestIdentity.count()).toBe(1);
-    expect(await database.client.guestSession.count()).toBe(1);
-    expect(await database.client.tripParticipant.count()).toBe(1);
-    expect(await database.client.trip.count()).toBe(1);
-    expect(await database.client.user.count()).toBe(0);
-    expect(await database.client.authUser.count()).toBe(0);
+    expect(await database.client.guestIdentity.count()).toBe(baseline.guestIdentities + 1);
+    expect(await database.client.guestSession.count()).toBe(baseline.guestSessions + 1);
+    expect(await database.client.tripParticipant.count()).toBe(baseline.participants + 1);
+    expect(await database.client.trip.count()).toBe(baseline.trips + 1);
+    expect(await database.client.user.count()).toBe(baseline.users);
+    expect(await database.client.authUser.count()).toBe(baseline.authUsers);
+  });
+
+  it("reuses Guest identity across invited Trips and enforces Guest-owner capacity atomically", async () => {
+    const { api, database, mailbox } = await buildTripApi();
+    const baselineGuestIdentities = await database.client.guestIdentity.count();
+    const ownerCreated = await api.inject({
+      headers: { "idempotency-key": "guest-owner-trip-for-invites" },
+      method: "POST",
+      payload: { displayName: "Mia", name: "Mia's trip" },
+      url: "/v1/guest/trips",
+    });
+    const guestCookie = String(ownerCreated.headers["set-cookie"] ?? "").split(";")[0] ?? "";
+    const guestTripId = ownerCreated.json().id as string;
+    const firstLink = await api.inject({
+      headers: { cookie: guestCookie },
+      method: "POST",
+      url: `/v1/trips/${guestTripId}/share-links`,
+    });
+    const code = firstLink.json().code as string;
+
+    const accepted = await Promise.all([
+      api.inject({ method: "POST", payload: { code, displayName: "Alex" }, url: "/v1/join" }),
+      api.inject({ method: "POST", payload: { code, displayName: "Sam" }, url: "/v1/join" }),
+    ]);
+
+    expect(accepted.map((response) => response.statusCode).sort()).toEqual([201, 409]);
+    expect(accepted.find((response) => response.statusCode === 409)?.json().type).toBe(
+      "https://ambla.app/problems/invitation-capacity",
+    );
+    expect(await database.client.tripInvitationAcceptance.count({ where: { tripId: guestTripId } })).toBe(1);
+    expect(await database.client.guestIdentity.count()).toBe(baselineGuestIdentities + 2);
+
+    const registeredOwnerCookie = await signIn(api, mailbox, `invite-owner-${Date.now()}@example.com`);
+    const registeredTrip = await api.inject({
+      headers: { cookie: registeredOwnerCookie },
+      method: "POST",
+      payload: { name: "Friends in Rome" },
+      url: "/v1/trips",
+    });
+    const registeredTripId = registeredTrip.json().id as string;
+    const registeredLink = await api.inject({
+      headers: { cookie: registeredOwnerCookie },
+      method: "POST",
+      url: `/v1/trips/${registeredTripId}/share-links`,
+    });
+    const joinedAsExistingGuest = await api.inject({
+      headers: { cookie: guestCookie },
+      method: "POST",
+      payload: { code: registeredLink.json().code, displayName: "Mia" },
+      url: "/v1/join",
+    });
+    const guestTrips = await api.inject({ headers: { cookie: guestCookie }, method: "GET", url: "/v1/trips" });
+
+    expect(joinedAsExistingGuest.statusCode).toBe(201);
+    expect(joinedAsExistingGuest.json()).toMatchObject({
+      identity: "GUEST",
+      outcome: "created",
+      sessionEstablished: false,
+    });
+    expect(guestTrips.json().trips.map((trip: { id: string }) => trip.id)).toEqual(
+      expect.arrayContaining([guestTripId, registeredTripId]),
+    );
+    expect(await database.client.guestIdentity.count()).toBe(baselineGuestIdentities + 2);
+
+    const registeredGuestCookie = await signIn(api, mailbox, `invitee-${Date.now()}@example.com`);
+    const registeredAcceptance = await api.inject({
+      headers: { cookie: registeredGuestCookie },
+      method: "POST",
+      payload: { code: registeredLink.json().code, displayName: "Mia" },
+      url: "/v1/join",
+    });
+    const travelers = await api.inject({
+      headers: { cookie: registeredOwnerCookie },
+      method: "GET",
+      url: `/v1/trips/${registeredTripId}/travelers`,
+    });
+    expect(registeredAcceptance.statusCode).toBe(201);
+    expect(registeredAcceptance.json()).toMatchObject({ identity: "REGISTERED" });
+    expect(await database.client.guestIdentity.count()).toBe(baselineGuestIdentities + 2);
+    expect(
+      travelers
+        .json()
+        .participants.filter((participant: { displayName: string }) => participant.displayName === "Mia")
+        .map((participant: { displayLabel: string }) => participant.displayLabel),
+    ).toEqual(["Mia (1)", "Mia (2)"]);
   });
 
   it("creates a private trip atomically and forbids outsiders after refresh", async () => {

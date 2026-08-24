@@ -8,6 +8,7 @@ import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { requestJson } from "../../../lib/api";
 import {
   fetchCurrentUser,
+  fetchExperienceContext,
   rememberEntryIntent,
   type CurrentUserSummary,
 } from "../../../lib/auth";
@@ -39,9 +40,13 @@ function JoinPage() {
   const [error, setError] = useState<string | undefined>();
   const [joining, setJoining] = useState(false);
   const [currentUser, setCurrentUser] = useState<CurrentUserSummary | undefined>();
+  const [currentGuest, setCurrentGuest] = useState(false);
 
   useEffect(() => {
     void fetchCurrentUser().then(setCurrentUser);
+    void fetchExperienceContext("accept-invite").then((context) =>
+      setCurrentGuest(context?.registration === "GUEST"),
+    );
   }, []);
 
   const search = searchParams.toString();
@@ -51,7 +56,12 @@ function JoinPage() {
     event.preventDefault();
     setJoining(true);
     setError(undefined);
-    const result = await requestJson<{ detail?: string; tripId?: string }>("/v1/join", {
+    const result = await requestJson<{
+      detail?: string;
+      outcome?: "created" | "reused";
+      sessionEstablished?: boolean;
+      tripId?: string;
+    }>("/v1/join", {
       body: JSON.stringify({
         displayName,
         ...(code.trim() ? { code: code.trim() } : {}),
@@ -64,10 +74,9 @@ function JoinPage() {
       setError(inviteErrorCopy(result.data.detail, result.status));
       return;
     }
-    // Always remember the claim: joining by nickname creates a guest
-    // identity even when a session exists, and the server decides whether a
-    // claim is actually needed.
-    rememberPendingGuestClaim(result.data.tripId);
+    if (result.data.sessionEstablished) {
+      rememberPendingGuestClaim(result.data.tripId);
+    }
     rememberEntryIntent("accept-invite");
     window.dispatchEvent(
       new CustomEvent("ambla:identity-established", { detail: { intent: "accept-invite" } }),
@@ -90,6 +99,8 @@ function JoinPage() {
           <Reveal as="p" className={styles.lede} delay={1} mode="mount">
             {currentUser
               ? `You're signed in as ${currentUser.displayName ?? "a traveler"} — pick the name your travel companions will see.`
+              : currentGuest
+                ? "This invite will join the Trip with the Guest identity already in this browser, without losing your other Trips."
               : "No account needed. Pick a nickname now; if you create an account later, everything you added stays yours."}
           </Reveal>
 

@@ -252,6 +252,95 @@ describe("collaboration commands", () => {
     expect(workspace.guestSessions[0]?.lastActiveAt).toEqual(now);
   });
 
+  it("reuses one browser GuestIdentity when accepting another Trip invitation", async () => {
+    const { commands: trips, workspace } = commands();
+    const firstTrip = await trips.createPrivateTrip({
+      draft: { defaultCurrency: "USD", name: "First shared trip" },
+      user: ana,
+    });
+    const firstShare = await trips.createShareLink({ tripId: firstTrip.id, user: ana });
+    const firstJoin = await trips.joinTrip({
+      code: firstShare.code,
+      displayName: "Mia",
+      ip: "127.0.0.1",
+    });
+    const actor = {
+      guestIdentityId: firstJoin.participant.guestIdentityId ?? "",
+      kind: "guest" as const,
+    };
+    const secondTrip = await trips.createPrivateTrip({
+      draft: { defaultCurrency: "USD", name: "Second shared trip" },
+      user: leo,
+    });
+    const secondShare = await trips.createShareLink({ tripId: secondTrip.id, user: leo });
+
+    const secondJoin = await trips.joinTrip({
+      actor,
+      code: secondShare.code,
+      displayName: "Mia elsewhere",
+      ip: "127.0.0.2",
+    });
+
+    expect(secondJoin.outcome).toBe("created");
+    expect(secondJoin.participant.guestIdentityId).toBe(actor.guestIdentityId);
+    expect(secondJoin.guestSessionToken).toBeUndefined();
+    expect(workspace.guestIdentities).toHaveLength(1);
+    expect(workspace.guestSessions).toHaveLength(1);
+    expect((await trips.listTrips({ actor })).map((trip) => trip.id)).toEqual(
+      expect.arrayContaining([firstTrip.id, secondTrip.id]),
+    );
+  });
+
+  it("keeps the Guest-created Trip invitation slot consumed across link rotation and departure", async () => {
+    const { commands: trips } = commands();
+    const created = await trips.createFirstGuestTrip({
+      displayName: "Mia",
+      draft: { defaultCurrency: "USD", name: "Mia's guest trip" },
+      idempotencyKey: "guest-owner-invite-quota",
+      sessionToken: "guest-owner-invite-session",
+    });
+    const owner = { guestIdentityId: created.guestIdentity.id, kind: "guest" as const };
+    const firstShare = await trips.createShareLink({ actor: owner, tripId: created.trip.id });
+    const first = await trips.joinTrip({
+      code: firstShare.code,
+      displayName: "Alex",
+      ip: "127.0.0.3",
+    });
+    await trips.leave({
+      actor: { guestIdentityId: first.participant.guestIdentityId ?? "", kind: "guest" },
+      tripId: created.trip.id,
+    });
+    await trips.revokeShareLink({
+      actor: owner,
+      shareLinkId: firstShare.link.id,
+      tripId: created.trip.id,
+    });
+    const rotated = await trips.createShareLink({ actor: owner, tripId: created.trip.id });
+
+    await expect(
+      trips.joinTrip({
+        code: rotated.code,
+        displayName: "Sam",
+        ip: "127.0.0.4",
+      }),
+    ).rejects.toThrow("one travel companion");
+  });
+
+  it("never merges distinct Visitors that choose the same nickname", async () => {
+    const { commands: trips, workspace } = commands();
+    const trip = await trips.createPrivateTrip({
+      draft: { defaultCurrency: "USD", name: "Names can repeat" },
+      user: ana,
+    });
+    const share = await trips.createShareLink({ tripId: trip.id, user: ana });
+
+    const first = await trips.joinTrip({ code: share.code, displayName: "Alex", ip: "127.0.0.5" });
+    const second = await trips.joinTrip({ code: share.code, displayName: "Alex", ip: "127.0.0.6" });
+
+    expect(first.participant.guestIdentityId).not.toBe(second.participant.guestIdentityId);
+    expect(workspace.guestIdentities.filter((guest) => guest.displayName === "Alex")).toHaveLength(2);
+  });
+
   it("lets a guest join, set a priority, and claim the same participant", async () => {
     const { commands: trips, workspace } = commands();
     const trip = await trips.createPrivateTrip({

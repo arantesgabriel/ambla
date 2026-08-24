@@ -877,7 +877,14 @@ export const openApiDocument = {
         },
         "responses": {
           "201": {
-            "description": "Successful response"
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/joinTripResponseSchema"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -6920,6 +6927,42 @@ export const openApiDocument = {
           }
         }
       },
+      "joinTripResponseSchema": {
+        "type": "object",
+        "properties": {
+          "identity": {
+            "type": "string",
+            "enum": [
+              "GUEST",
+              "REGISTERED"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "created",
+              "reused"
+            ]
+          },
+          "participantId": {
+            "type": "string"
+          },
+          "sessionEstablished": {
+            "type": "boolean"
+          },
+          "tripId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "identity",
+          "outcome",
+          "participantId",
+          "sessionEstablished",
+          "tripId"
+        ],
+        "additionalProperties": false
+      },
       "currentUserSchema": {
         "type": "object",
         "properties": {
@@ -9903,6 +9946,7 @@ export const apiEndpoints = [
     "method": "POST",
     "path": "/v1/join",
     "requestSchema": "joinTripRequestSchema",
+    "responseSchema": "joinTripResponseSchema",
     "successStatus": 201
   },
   {
@@ -10315,7 +10359,7 @@ export interface ApiContractMap {
   "GET /v1/experience": { request: import("zod").input<typeof import("./index.js").entryIntentSchema>; response: import("zod").output<typeof import("./index.js").experienceContextSchema> };
   "POST /v1/guest/trips": { request: import("zod").input<typeof import("./index.js").createFirstGuestTripRequestSchema>; response: unknown };
   "GET /v1/home": { request: never; response: import("zod").output<typeof import("./index.js").homeContextSchema> };
-  "POST /v1/join": { request: import("zod").input<typeof import("./index.js").joinTripRequestSchema>; response: unknown };
+  "POST /v1/join": { request: import("zod").input<typeof import("./index.js").joinTripRequestSchema>; response: import("zod").output<typeof import("./index.js").joinTripResponseSchema> };
   "GET /v1/me": { request: never; response: import("zod").output<typeof import("./index.js").currentUserSchema> };
   "PATCH /v1/me": { request: import("zod").input<typeof import("./index.js").correctProfileRequestSchema>; response: import("zod").output<typeof import("./index.js").currentUserSchema> };
   "POST /v1/me/deletion-requests": { request: never; response: unknown };

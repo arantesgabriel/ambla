@@ -28,6 +28,7 @@ import type {
 import type {
   FirstGuestTripGraph,
   IdempotencyRecord,
+  InvitationAcceptanceRecord,
   TripMutation,
   TripWorkspace,
 } from "./trip-workspace.js";
@@ -45,6 +46,7 @@ export class MemoryTripWorkspace implements TripWorkspace {
   public readonly guestSessions: GuestSession[] = [];
   public readonly idempotency: IdempotencyRecord[] = [];
   public readonly inboxEntries: InboxEntry[] = [];
+  public readonly invitationAcceptances: InvitationAcceptanceRecord[] = [];
   public readonly items: TripItem[] = [];
   public readonly jobs: AmblaJob[] = [];
   public readonly notifications: Array<{ revision: number; tripId: string }> = [];
@@ -71,6 +73,9 @@ export class MemoryTripWorkspace implements TripWorkspace {
     mutation.guestIdentities?.forEach((guest) => this.replace(this.guestIdentities, guest));
     mutation.guestSessions?.forEach((session) => this.replace(this.guestSessions, session));
     mutation.inboxEntries?.forEach((entry) => this.replace(this.inboxEntries, entry));
+    mutation.invitationAcceptances?.forEach((acceptance) =>
+      this.replace(this.invitationAcceptances, acceptance),
+    );
     mutation.shareLinks?.forEach((link) => this.replace(this.shareLinks, link));
     mutation.priorities?.forEach((priority) => this.replacePriority(priority));
     mutation.constraints?.forEach((constraint) => this.replace(this.constraints, constraint));
@@ -305,6 +310,12 @@ export class MemoryTripWorkspace implements TripWorkspace {
 
   public async listItems(tripId: string): Promise<TripItem[]> {
     return this.items.filter((item) => item.tripId === tripId);
+  }
+
+  public async listInvitationAcceptances(
+    tripId: string,
+  ): Promise<InvitationAcceptanceRecord[]> {
+    return this.invitationAcceptances.filter((acceptance) => acceptance.tripId === tripId);
   }
 
   public async listJobs(tripId: string): Promise<AmblaJob[]> {

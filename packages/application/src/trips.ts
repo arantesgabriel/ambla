@@ -136,7 +136,13 @@ import {
   reviewLoadedTrip,
 } from "./ambla.js";
 import { resolveActor, type Actor } from "./actor.js";
-import { ConflictError, ForbiddenError, NotFoundError, RateLimitedError } from "./errors.js";
+import {
+  ConflictError,
+  ForbiddenError,
+  InvitationCapacityError,
+  NotFoundError,
+  RateLimitedError,
+} from "./errors.js";
 import type { Clock } from "./identity.js";
 import {
   JOIN_SHARE_LIMIT,
@@ -164,6 +170,7 @@ import type {
 import { convertAmount, unavailableFuelPrice } from "./provider-ports.js";
 import { CURRENT_ONBOARDING_VERSION, resolveOnboarding } from "./onboarding-policy.js";
 import { evaluateExperiencePolicy } from "./experience-policy.js";
+import { evaluateInvitationAcceptance } from "./invitation-acceptance.js";
 
 export const JOIN_IP_LIMIT = JOIN_SHARE_LIMIT;
 export const JOIN_IP_WINDOW_MS = JOIN_SHARE_WINDOW_MS;
@@ -210,6 +217,10 @@ export interface CreateTripCommandsOptions {
     structuredOutputValid: boolean;
   }) => void;
   readonly onCommitted?: (signal: { revision: number; tripId: string }) => Promise<void> | void;
+  readonly onInvitationAcceptance?: (event: {
+    readonly actorKind: "guest" | "user" | "visitor";
+    readonly outcome: "created" | "expired" | "invalid" | "quota_denied" | "reused" | "revoked";
+  }) => void;
   readonly places?: PlaceSearchProvider & Partial<PlaceDetailsProvider>;
   readonly routes?: RoutingProvider;
   readonly weather?: WeatherProvider;
@@ -481,6 +492,37 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
     });
     await options.onCommitted?.({ revision: savedTrip.revision, tripId: savedTrip.id });
     return built.result;
+  }
+
+  const guestInviteCapacityError = (actorKind: "guest" | "user" | "visitor") => {
+    options.onInvitationAcceptance?.({ actorKind, outcome: "quota_denied" });
+    return new InvitationCapacityError();
+  };
+
+  async function applyInvitationMutation(
+    mutation: TripMutation,
+    link: TripShareLink,
+    quotaScoped: boolean,
+    actorKind: "guest" | "user" | "visitor",
+  ): Promise<void> {
+    try {
+      await workspace.applyMutation(mutation);
+    } catch (error) {
+      if (!(error instanceof ConflictError)) throw error;
+      const currentLink = await workspace.findShareLink(link.tripId, link.id);
+      if (!currentLink || shareLinkState(currentLink, clock.now()) !== "ACTIVE") {
+        throw new ForbiddenError("This invite is no longer available.");
+      }
+      if (
+        quotaScoped &&
+        (await workspace.listInvitationAcceptances(link.tripId)).some(
+          (acceptance) => acceptance.quotaScoped,
+        )
+      ) {
+        throw guestInviteCapacityError(actorKind);
+      }
+      throw error;
+    }
   }
 
   async function resolvePlace(
@@ -2283,24 +2325,49 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
           ? await workspace.findShareByCodeHash(hashSecret(normalizeShareCode(input.code)))
           : undefined;
       if (!link) {
+        options.onInvitationAcceptance?.({
+          actorKind: input.actor?.kind ?? "visitor",
+          outcome: "invalid",
+        });
         throw new ForbiddenError("This share code isn't valid.");
       }
       const linkState = shareLinkState(link, clock.now());
       if (linkState === "REVOKED") {
+        options.onInvitationAcceptance?.({
+          actorKind: input.actor?.kind ?? "visitor",
+          outcome: "revoked",
+        });
         throw new ForbiddenError("This invite was turned off by the trip owner.");
       }
       if (linkState === "EXPIRED") {
+        options.onInvitationAcceptance?.({
+          actorKind: input.actor?.kind ?? "visitor",
+          outcome: "expired",
+        });
         throw new ForbiddenError("This invite has expired.");
       }
       const trip = await workspace.findTrip(link.tripId);
       if (!trip) {
         throw new NotFoundError();
       }
+      const guestCreatedTrip = trip.creationOrigin === "GUEST";
+      const quotaConsumed = (await workspace.listInvitationAcceptances(trip.id)).some(
+        (acceptance) => acceptance.quotaScoped,
+      );
       if (input.actor?.kind === "user") {
         const existing = await workspace.findParticipantByUser(trip.id, input.actor.user.id);
-        if (existing && existing.state === "ACTIVE") {
-          return { participant: existing, trip };
+        const decision = evaluateInvitationAcceptance({
+          ...(existing ? { existingParticipantState: existing.state } : {}),
+          guestCreatedTrip,
+          quotaConsumed,
+        });
+        if (decision === "REUSE_PARTICIPANT" && existing) {
+          options.onInvitationAcceptance?.({ actorKind: "user", outcome: "reused" });
+          return { outcome: "reused" as const, participant: existing, trip };
         }
+        if (decision === "DENY_INACTIVE")
+          throw new ConflictError("This traveler no longer has active access.");
+        if (decision === "DENY_CAPACITY") throw guestInviteCapacityError("user");
         const participant = createTripParticipant({
           accessLevel: link.accessLevel,
           displayName: input.displayName?.trim() || input.actor.user.displayName,
@@ -2310,7 +2377,7 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
           userId: input.actor.user.id,
         });
         const next = bumpTripRevision(trip, clock.now());
-        await workspace.applyMutation({
+        await applyInvitationMutation({
           change: createChangeRecord({
             actorParticipantId: participant.id,
             createdAt: clock.now(),
@@ -2319,30 +2386,56 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
             summary: "Joined the trip",
             tripId: next.id,
           }),
+          invitationAcceptances: [
+            {
+              acceptedAt: clock.now(),
+              id: createOpaqueId(clock.now().getTime() + 2),
+              participantId: participant.id,
+              quotaScoped: trip.creationOrigin === "GUEST",
+              shareLinkId: link.id,
+              tripId: trip.id,
+            },
+          ],
           participants: [participant],
           trip: next,
-        });
+        }, link, trip.creationOrigin === "GUEST", "user");
         await options.onCommitted?.({ revision: next.revision, tripId: next.id });
-        return { participant, trip: next };
+        options.onInvitationAcceptance?.({ actorKind: "user", outcome: "created" });
+        return { outcome: "created" as const, participant, trip: next };
       }
       if (input.actor?.kind === "guest") {
         const existing = await workspace.findParticipantByGuest(
           trip.id,
           input.actor.guestIdentityId,
         );
-        if (existing && existing.state === "ACTIVE") {
-          return { participant: existing, trip };
+        const decision = evaluateInvitationAcceptance({
+          ...(existing ? { existingParticipantState: existing.state } : {}),
+          guestCreatedTrip,
+          quotaConsumed,
+        });
+        if (decision === "REUSE_PARTICIPANT" && existing) {
+          options.onInvitationAcceptance?.({ actorKind: "guest", outcome: "reused" });
+          return { outcome: "reused" as const, participant: existing, trip };
         }
+        if (decision === "DENY_INACTIVE")
+          throw new ConflictError("This traveler no longer has active access.");
+      }
+      if (guestCreatedTrip && quotaConsumed) {
+        throw guestInviteCapacityError(input.actor?.kind ?? "visitor");
       }
       const nickname = input.displayName?.trim();
       if (!nickname) {
         throw new ForbiddenError("Choose a nickname to join.");
       }
-      const guest = createGuestIdentity({
-        createdAt: clock.now(),
-        displayName: nickname,
-        id: createOpaqueId(clock.now().getTime()),
-      });
+      const guest =
+        input.actor?.kind === "guest"
+          ? await workspace.findGuestIdentity(input.actor.guestIdentityId)
+          : createGuestIdentity({
+              createdAt: clock.now(),
+              displayName: nickname,
+              id: createOpaqueId(clock.now().getTime()),
+            });
+      if (!guest) throw new NotFoundError("That GuestIdentity was not found.");
       const participant = createTripParticipant({
         accessLevel: link.accessLevel,
         displayName: nickname,
@@ -2351,17 +2444,19 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         joinedAt: clock.now(),
         tripId: trip.id,
       });
-      const rawSession = generateSecretToken();
-      const session = createGuestSession({
-        createdAt: clock.now(),
-        guestIdentityId: guest.id,
-        id: createOpaqueId(clock.now().getTime() + 2),
-        participantId: participant.id,
-        tokenHash: hashSecret(rawSession),
-        tripId: trip.id,
-      });
+      const rawSession = input.actor?.kind === "guest" ? undefined : generateSecretToken();
+      const session = rawSession
+        ? createGuestSession({
+            createdAt: clock.now(),
+            guestIdentityId: guest.id,
+            id: createOpaqueId(clock.now().getTime() + 2),
+            participantId: participant.id,
+            tokenHash: hashSecret(rawSession),
+            tripId: trip.id,
+          })
+        : undefined;
       const next = bumpTripRevision(trip, clock.now());
-      await workspace.applyMutation({
+      await applyInvitationMutation({
         change: createChangeRecord({
           actorParticipantId: participant.id,
           createdAt: clock.now(),
@@ -2370,13 +2465,32 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
           summary: "Joined the trip as a guest",
           tripId: next.id,
         }),
-        guestIdentities: [guest],
-        guestSessions: [session],
+        ...(input.actor?.kind === "guest" ? {} : { guestIdentities: [guest] }),
+        ...(session ? { guestSessions: [session] } : {}),
+        invitationAcceptances: [
+          {
+            acceptedAt: clock.now(),
+            id: createOpaqueId(clock.now().getTime() + 4),
+            participantId: participant.id,
+            quotaScoped: trip.creationOrigin === "GUEST",
+            shareLinkId: link.id,
+            tripId: trip.id,
+          },
+        ],
         participants: [participant],
         trip: next,
-      });
+      }, link, trip.creationOrigin === "GUEST", input.actor?.kind ?? "visitor");
       await options.onCommitted?.({ revision: next.revision, tripId: next.id });
-      return { guestSessionToken: rawSession, participant, trip: next };
+      options.onInvitationAcceptance?.({
+        actorKind: input.actor?.kind ?? "visitor",
+        outcome: "created",
+      });
+      return {
+        ...(rawSession ? { guestSessionToken: rawSession } : {}),
+        outcome: "created" as const,
+        participant,
+        trip: next,
+      };
     },
 
     async leave(input: { actor?: Actor; expectedRevision?: number; tripId: string; user?: User }) {

@@ -33,6 +33,13 @@ export class ConflictError extends ApplicationError {
   }
 }
 
+export class InvitationCapacityError extends ConflictError {
+  public constructor() {
+    super("This Guest Trip can include one travel companion. Register to invite more people.");
+    this.name = "InvitationCapacityError";
+  }
+}
+
 export class RateLimitedError extends ApplicationError {
   public constructor(
     message = "Too many attempts. Try again later.",

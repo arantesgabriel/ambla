@@ -3,6 +3,7 @@ import {
   ConflictError,
   ForbiddenError,
   GUEST_SESSION_COOKIE,
+  InvitationCapacityError,
   NotFoundError,
   RateLimitedError,
   UnauthenticatedError,
@@ -154,6 +155,16 @@ export function sendApplicationError(reply: FastifyReply, error: unknown): Fasti
         status: 404,
         title: "Not Found",
         type: "https://ambla.app/problems/not-found",
+      }),
+    );
+  }
+  if (error instanceof InvitationCapacityError) {
+    return reply.status(409).send(
+      problemDetails({
+        detail: error.message,
+        status: 409,
+        title: "Invitation capacity reached",
+        type: "https://ambla.app/problems/invitation-capacity",
       }),
     );
   }

@@ -20,6 +20,7 @@ const responseSchemaByKey = {
   "POST /v1/auth/magic-link": "magicLinkAcceptedSchema",
   "GET /v1/home": "homeContextSchema",
   "GET /v1/me": "currentUserSchema",
+  "POST /v1/join": "joinTripResponseSchema",
   "PATCH /v1/me": "currentUserSchema",
   "GET /v1/me/export": "personalDataExportSchema",
   "GET /v1/privacy/inventory": "privacyInventorySchema",
