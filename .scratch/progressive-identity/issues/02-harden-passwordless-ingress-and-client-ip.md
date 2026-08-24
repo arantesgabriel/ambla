@@ -1,7 +1,7 @@
 # 02 — Harden passwordless ingress and client IP
 
 **Blocked by:** None — can start immediately  
-**Status:** ready-for-agent
+**Status:** done
 
 **Goal:** Ensure every passwordless/Guest credential entry point has effective abuse controls and a
 trustworthy client-IP interpretation in the deployed topology.
@@ -67,4 +67,19 @@ until production/staging proxy and limiter behavior is verified.
 **Definition of Done:** Behavior and config implemented; security/API tests green; typecheck/lint/build
 green; topology runbook and alerts updated; no secret-bearing telemetry; no auth regression.
 
-**Status:** ready-for-agent
+## Comments
+
+### 2026-08-23 — Completed
+
+- Blocked Better Auth's direct `/v1/auth/sign-in/magic-link` issuance route; only AMBLA's generic,
+  rate-limited endpoint remains available.
+- Added explicit trusted proxy CIDR configuration. Production fails closed without it; Fastify never
+  uses `trustProxy=true` or hop-count trust.
+- Made the V1 process-local limiter topology explicit with `API_REPLICA_COUNT=1`; configuration
+  rejects scale-out until an approved shared limiter exists. Redis was not introduced.
+- Added privacy-safe rate-limit denial events by coarse scope, plus Railway and incident runbook
+  guidance.
+- Green evidence: config 11/11; Fastify security 21/21; PostgreSQL auth 6/6; API unit 13/13;
+  API/config typecheck, lint, build, and deploy check passed.
+
+**Status:** done

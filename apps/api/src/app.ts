@@ -64,6 +64,10 @@ export interface BuildApiOptions {
     operationId: string;
     requestId: string;
   }) => void;
+  readonly onRateLimit?: (event: {
+    readonly retryAfterSeconds: number;
+    readonly scope: "authenticated" | "credential-validation" | "public";
+  }) => void;
   readonly privacy?: PrivacyCommands;
   readonly publicRateLimiter?: RateLimiter;
   readonly readiness: ReadinessProbe;
@@ -72,6 +76,7 @@ export interface BuildApiOptions {
     listener: (signal: { revision: number; tripId: string }) => void,
   ) => Promise<() => Promise<void>>;
   readonly tracer?: RuntimeTracer;
+  readonly trustedProxyCidrs?: readonly string[];
   readonly trips?: TripCommands;
 }
 
@@ -104,6 +109,10 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
         ? suppliedId
         : randomUUID();
     },
+    trustProxy:
+      options.trustedProxyCidrs && options.trustedProxyCidrs.length > 0
+        ? [...options.trustedProxyCidrs]
+        : false,
   };
   const logger = options.logger;
   const api = logger
@@ -148,6 +157,10 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
       if (cookieHasAmblaSession(cookie) && options.auth) {
         const credentialDecision = credentialValidationRateLimiter.take(request.ip);
         if (!credentialDecision.allowed) {
+          options.onRateLimit?.({
+            retryAfterSeconds: credentialDecision.retryAfterSeconds,
+            scope: "credential-validation",
+          });
           void reply.header("retry-after", String(credentialDecision.retryAfterSeconds));
           return reply.status(429).send(
             problemDetails({
@@ -182,6 +195,10 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
       const key = authenticatedIdentity ?? request.ip;
       const decision = limiter.take(key);
       if (!decision.allowed) {
+        options.onRateLimit?.({
+          retryAfterSeconds: decision.retryAfterSeconds,
+          scope: authenticatedIdentity ? "authenticated" : "public",
+        });
         void reply.header("retry-after", String(decision.retryAfterSeconds));
         return reply.status(429).send(
           problemDetails({

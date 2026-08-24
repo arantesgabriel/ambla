@@ -18,10 +18,19 @@ GitHub Actions remains the quality gate. Railway deploys after `main` is green. 
 
 - Railway project/service authorization
 - Staging and production `DATABASE_URL`, `AUTH_SECRET`, `CORS_ORIGINS`, `NEXT_PUBLIC_API_URL`
+- Staging and production `TRUSTED_PROXY_CIDRS`, verified against Railway's immediate proxy addresses
 - Optional Sentry DSNs for `ambla-web`, `ambla-api`, `ambla-worker`
 - Provider keys and monthly budget per environment
 
 Missing optional Sentry DSNs keep telemetry disabled. Database readiness never depends on Google or OpenRouter.
+
+## API proxy and rate-limit topology
+
+V1 process-local rate limiting requires `API_REPLICA_COUNT=1`. Do not add an API replica until a
+shared limiter is approved and implemented; startup configuration rejects a declared count above
+one. Configure `TRUSTED_PROXY_CIDRS` with only the immediate Railway proxy address ranges. Never use
+`trustProxy=true` or hop-count trust, because a directly reachable origin could then accept spoofed
+forwarding headers.
 
 ## Local dry-run
 

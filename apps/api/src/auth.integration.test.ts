@@ -227,4 +227,17 @@ describe("passwordless account boundary", () => {
     expect(rawToken).toBeTruthy();
     expect(stored.some((record) => record.value === rawToken)).toBe(false);
   });
+
+  it("does not expose Better Auth's direct Magic Link issuance endpoint", async () => {
+    const { api, mailbox } = await buildAuthApi();
+
+    const response = await api.inject({
+      method: "POST",
+      payload: { email: "alternate@example.com" },
+      url: "/v1/auth/sign-in/magic-link",
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(mailbox.latestFor("alternate@example.com")).toBeUndefined();
+  });
 });

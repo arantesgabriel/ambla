@@ -53,6 +53,7 @@ const PASSWORD_PATHS = new Set([
   "/v1/auth/forget-password",
   "/v1/auth/change-password",
 ]);
+const BLOCKED_DIRECT_ISSUANCE_PATHS = new Set(["/v1/auth/sign-in/magic-link"]);
 
 export interface CreateAuthRuntimeOptions {
   readonly apiPublicUrl: string;
@@ -321,10 +322,11 @@ export function registerAuthRoutes(api: FastifyInstance, runtime: AuthRuntime): 
 
   api.route({
     handler: async (request, reply) => {
-      if (PASSWORD_PATHS.has(request.url.split("?")[0] ?? "")) {
+      const path = request.url.split("?")[0] ?? "";
+      if (PASSWORD_PATHS.has(path) || BLOCKED_DIRECT_ISSUANCE_PATHS.has(path)) {
         return reply.status(404).send(
           problemDetails({
-            detail: "Password authentication is not available.",
+            detail: "This authentication route is not available.",
             status: 404,
             title: "Not Found",
             type: "https://ambla.app/problems/not-found",

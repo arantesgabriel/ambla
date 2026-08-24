@@ -21,9 +21,35 @@ describe("runtime configuration", () => {
         nodeEnv: "development",
         port: 3001,
         publicApiRateLimitPerMinute: 60,
+        rateLimitReplicaCount: 1,
         sentryDsn: undefined,
+        trustedProxyCidrs: [],
       }),
     );
+  });
+
+  it("requires explicit trusted proxy CIDRs in production", () => {
+    const production = {
+      AUTH_SECRET: "production-auth-secret-not-a-real-credential",
+      CORS_ORIGINS: "https://app.ambla.example",
+      DATABASE_URL: databaseUrl,
+      MAGIC_LINK_EMAIL_FROM: "Ambla <sign-in@auth.ambla.example>",
+      NODE_ENV: "production",
+      RESEND_API_KEY: "re_test_only_not-a-real-key",
+    } as const;
+
+    expect(() => parseApiConfig(production)).toThrow(/TRUSTED_PROXY_CIDRS/);
+    expect(
+      parseApiConfig({ ...production, TRUSTED_PROXY_CIDRS: "10.0.0.0/8,127.0.0.1" }),
+    ).toEqual(
+      expect.objectContaining({ trustedProxyCidrs: ["10.0.0.0/8", "127.0.0.1"] }),
+    );
+  });
+
+  it("rejects multiple API replicas while rate limits use process memory", () => {
+    expect(() =>
+      parseApiConfig({ API_REPLICA_COUNT: "2", DATABASE_URL: databaseUrl }),
+    ).toThrow(/API_REPLICA_COUNT/);
   });
 
   it("normalizes an explicit CORS allowlist", () => {
@@ -61,6 +87,7 @@ describe("runtime configuration", () => {
       CORS_ORIGINS: "https://app.ambla.example",
       DATABASE_URL: databaseUrl,
       NODE_ENV: "production",
+      TRUSTED_PROXY_CIDRS: "10.0.0.0/8",
     } as const;
 
     expect(() => parseApiConfig(production)).toThrow(/MAGIC_LINK_EMAIL_FROM|RESEND_API_KEY/);

@@ -244,8 +244,10 @@ const apiEnvironmentSchema = z
       .default("true")
       .transform((value) => value === "true"),
     MAX_WEBSOCKETS_PER_USER: positiveInteger.max(20).default(5),
+    API_REPLICA_COUNT: positiveInteger.max(1).default(1),
     RATE_LIMIT_PUBLIC_PER_MINUTE: positiveInteger.max(10_000).default(60),
     RATE_LIMIT_AUTHENTICATED_PER_MINUTE: positiveInteger.max(10_000).default(300),
+    TRUSTED_PROXY_CIDRS: optionalString,
     LOG_RETENTION_DAYS: positiveInteger.max(365).default(30),
   })
   .superRefine((environment, context) => {
@@ -287,6 +289,13 @@ const apiEnvironmentSchema = z
         code: "custom",
         message: "must contain at least one origin in production",
         path: ["CORS_ORIGINS"],
+      });
+    }
+    if (environment.NODE_ENV === "production" && !environment.TRUSTED_PROXY_CIDRS) {
+      context.addIssue({
+        code: "custom",
+        message: "must declare the immediate trusted proxy CIDR(s) in production",
+        path: ["TRUSTED_PROXY_CIDRS"],
       });
     }
     for (const origin of corsOrigins ?? []) {
@@ -394,9 +403,11 @@ export interface ApiConfig {
   readonly resendApiKey: string | undefined;
   readonly port: number;
   readonly publicApiRateLimitPerMinute: number;
+  readonly rateLimitReplicaCount: number;
   readonly authenticatedApiRateLimitPerMinute: number;
   readonly sentryDsn: string | undefined;
   readonly sentryEnvironment: string | undefined;
+  readonly trustedProxyCidrs: readonly string[];
   readonly webAppUrl: string | undefined;
 }
 
@@ -442,9 +453,13 @@ export function parseApiConfig(environment: RuntimeEnvironment): ApiConfig {
     resendApiKey: parsed.RESEND_API_KEY,
     port: parsed.PORT,
     publicApiRateLimitPerMinute: parsed.RATE_LIMIT_PUBLIC_PER_MINUTE,
+    rateLimitReplicaCount: parsed.API_REPLICA_COUNT,
     authenticatedApiRateLimitPerMinute: parsed.RATE_LIMIT_AUTHENTICATED_PER_MINUTE,
     sentryDsn: parsed.SENTRY_DSN,
     sentryEnvironment: parsed.SENTRY_ENVIRONMENT,
+    trustedProxyCidrs: (parsed.TRUSTED_PROXY_CIDRS?.split(",") ?? [])
+      .map((cidr) => cidr.trim())
+      .filter(Boolean),
     webAppUrl: parsed.WEB_APP_URL ?? corsOrigins[0],
   };
 }

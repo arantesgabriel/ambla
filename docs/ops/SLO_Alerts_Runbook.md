@@ -57,6 +57,17 @@ P1. Broad magic-link/session failures.
 2. Confirm CORS allowlist and CSRF origin checks.
 3. Magic-link acceptance remains the traveler-visible recovery path.
 
+### rate-limit-saturation
+
+P2. Sustained `rate_limit` denials by safe scope (`public`, `authenticated`, or
+`credential-validation`).
+
+1. Confirm `API_REPLICA_COUNT=1` while the limiter is process-local.
+2. Verify `TRUSTED_PROXY_CIDRS` matches only the immediate Railway proxy range.
+3. Look for abuse or a client retry loop using aggregated metrics; do not inspect or log tokens,
+   raw IPs, email addresses, or private request bodies.
+4. Do not raise limits or add Redis without measured evidence and an approved architecture change.
+
 ### worker-queue-stuck
 
 P2. `ambla.complex` jobs remain `QUEUED`/`RUNNING` past the expire window.

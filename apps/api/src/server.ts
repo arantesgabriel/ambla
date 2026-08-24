@@ -136,6 +136,16 @@ async function start(): Promise<void> {
         runbook: `docs/ops/SLO_Alerts_Runbook.md#${alert.id}`,
       });
     },
+    onRateLimit: (event) => {
+      logger.warn(
+        {
+          event: "rate_limit_denied",
+          retryAfterSeconds: event.retryAfterSeconds,
+          scope: event.scope,
+        },
+        "API rate limit denied a request",
+      );
+    },
     privacy: createApiPrivacyCommands(database.client),
     publicRateLimiter: createFixedWindowRateLimiter({
       limit: config.publicApiRateLimitPerMinute,
@@ -145,6 +155,7 @@ async function start(): Promise<void> {
     readinessTimeoutMs: config.databaseReadinessTimeoutMs,
     subscribeTripChanges: async (onChange) => listener.listen(onChange),
     tracer,
+    trustedProxyCidrs: config.trustedProxyCidrs,
     trips: createTripCommands({
       budget,
       enableAmblaComplex: config.enableAmblaComplex,

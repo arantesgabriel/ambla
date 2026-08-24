@@ -22,6 +22,32 @@ function buildWithProbe(readiness: ReadinessProbe) {
 }
 
 describe("API health boundary", () => {
+  it("trusts forwarded client IP only from an explicitly configured proxy CIDR", async () => {
+    const seenKeys: string[] = [];
+    const api = buildApi({
+      corsOrigins: ["https://allowed.example"],
+      logger: false,
+      publicRateLimiter: {
+        take(key) {
+          seenKeys.push(key);
+          return { allowed: true, retryAfterSeconds: 0 };
+        },
+      },
+      readiness: { check: async () => undefined },
+      trustedProxyCidrs: ["127.0.0.1"],
+    });
+    openApis.push(api);
+
+    await api.inject({
+      headers: { "x-forwarded-for": "203.0.113.77" },
+      method: "GET",
+      remoteAddress: "127.0.0.1",
+      url: "/",
+    });
+
+    expect(seenKeys).toEqual(["203.0.113.77"]);
+  });
+
   it("serves the generated OpenAPI 3.1 contract from the live API", async () => {
     const api = buildWithProbe({ check: vi.fn(async () => undefined) });
 
@@ -227,9 +253,11 @@ describe("API health boundary", () => {
 
   it("returns 429 with retry-after when the public API budget is exhausted", async () => {
     const { createFixedWindowRateLimiter } = await import("@ambla/application");
+    const rateLimits: string[] = [];
     const api = buildApi({
       corsOrigins: ["https://allowed.example"],
       logger: false,
+      onRateLimit: (event) => rateLimits.push(event.scope),
       publicRateLimiter: createFixedWindowRateLimiter({ limit: 2, windowMs: 60_000 }),
       readiness: { check: async () => undefined },
     });
@@ -243,6 +271,7 @@ describe("API health boundary", () => {
     expect(limited.statusCode).toBe(429);
     expect(limited.headers["retry-after"]).toBeDefined();
     expect(limited.json().type).toBe("https://ambla.app/problems/rate-limited");
+    expect(rateLimits).toEqual(["public"]);
     expect(live.statusCode).toBe(200);
   });
 
