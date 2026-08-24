@@ -2,8 +2,8 @@ import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { createTripCommands } from "@ambla/application";
-import { createDatabase } from "@ambla/database";
+import { createIdentityUpgrade, createTripCommands } from "@ambla/application";
+import { createDatabase, createPrismaIdentityUpgradePort } from "@ambla/database";
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
@@ -142,6 +142,9 @@ async function buildTripApi(options: { nodeEnv?: "production" | "test" } = {}) {
     corsOrigins:
       options.nodeEnv === "production" ? ["https://ambla.test"] : ["http://127.0.0.1:3000"],
     enableProgressiveIdentity: true,
+    identityUpgrade: createIdentityUpgrade({
+      port: createPrismaIdentityUpgradePort(database.client),
+    }),
     logger: false,
     privacy: createApiPrivacyCommands(database.client),
     readiness: database,
@@ -582,6 +585,17 @@ describe("collaborative trip authorization", () => {
       method: "GET",
       url: `/v1/trips/${tripId}/share-links`,
     });
+    const unrelated = await api.inject({
+      headers: { cookie: ownerCookie },
+      method: "POST",
+      payload: { name: "Unrelated Trip" },
+      url: "/v1/trips",
+    });
+    const mismatchedClaim = await api.inject({
+      headers: { cookie: `${claimCookie}; ${guestCookie}` },
+      method: "POST",
+      url: `/v1/trips/${String(unrelated.json().id)}/claim`,
+    });
     const claimed = await api.inject({
       headers: { cookie: `${claimCookie}; ${guestCookie}` },
       method: "POST",
@@ -596,7 +610,13 @@ describe("collaborative trip authorization", () => {
     expect(priority.statusCode).toBe(200);
     expect(forbiddenEdit.statusCode).toBe(403);
     expect(outsiderShare.statusCode).toBe(403);
-    expect(claimed.json().status).toBe("claimed");
+    expect(mismatchedClaim.statusCode).toBe(403);
+    expect(claimed.json()).toMatchObject({
+      affectedTripIds: [tripId],
+      status: "claimed",
+      upgradeOutcome: "upgraded",
+    });
+    expect(claimed.headers["set-cookie"]).toContain("Max-Age=0");
     expect(asClaimed.statusCode).toBe(200);
     expect(asClaimed.json().currentParticipantId).toBe(joined.json().participantId);
   });

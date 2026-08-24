@@ -94,6 +94,7 @@ model User {
   updatedAt    DateTime          @db.Timestamptz(6)
   participants TripParticipant[]
   guestIdentities GuestIdentity[]
+  identityUpgrades IdentityUpgrade[]
   privacyRequests PrivacyRequest[]
   purgedAt     DateTime?         @db.Timestamptz(6)
   onboardingVersion Int?
@@ -270,6 +271,7 @@ model GuestIdentity {
   createdTrips   Trip[]            @relation("GuestCreatedTrips")
   aiAllowance    GuestAiAllowance?
   entryIntents   ResumableEntryIntent[]
+  identityUpgrade IdentityUpgrade?
 
   @@index([claimedByUserId])
   @@map("guest_identities")
@@ -383,6 +385,21 @@ model GuestSession {
   @@index([guestIdentityId])
   @@index([tripId, participantId])
   @@map("guest_sessions")
+}
+
+/// Immutable stable result of the identity-scoped Guest to User transition.
+model IdentityUpgrade {
+  id              String        @id
+  guestIdentityId String        @unique
+  guestIdentity   GuestIdentity @relation(fields: [guestIdentityId], references: [id], onDelete: Restrict)
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  idempotencyKey  String
+  result          Json
+  upgradedAt      DateTime      @db.Timestamptz(6)
+
+  @@index([userId, upgradedAt])
+  @@map("identity_upgrades")
 }
 
 model TripProfile {

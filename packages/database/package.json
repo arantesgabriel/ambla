@@ -14,7 +14,7 @@
     "db:generate": "prisma generate --config prisma.config.ts",
     "lint": "eslint .",
     "test": "vitest run --passWithNoTests --exclude '**/*.integration.test.ts'",
-    "test:integration": "vitest run src/index.integration.test.ts src/backup.integration.test.ts",
+    "test:integration": "vitest run src/index.integration.test.ts src/backup.integration.test.ts src/identity-upgrade.integration.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

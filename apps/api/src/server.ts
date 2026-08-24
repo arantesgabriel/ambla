@@ -1,6 +1,7 @@
 import {
   createFixedWindowRateLimiter,
   createEntryIntentCommands,
+  createIdentityUpgrade,
   createProviderBudgetGate,
   createTripCommands,
 } from "@ambla/application";
@@ -10,6 +11,7 @@ import {
   AMBLA_COMPLEX_QUEUE,
   createDatabase,
   createPrismaEntryIntentStore,
+  createPrismaIdentityUpgradePort,
   createPrismaProviderSpendStore,
   createTripChangeListener,
   startAmblaJobBoss,
@@ -133,6 +135,35 @@ async function start(): Promise<void> {
     entryIntents: createEntryIntentCommands({
       createId: createOpaqueId,
       store: createPrismaEntryIntentStore(database.client),
+    }),
+    identityUpgrade: createIdentityUpgrade({
+      onCommitted: (signal) => {
+        logger.info(
+          { event: "identity_upgrade_committed", revision: signal.revision, tripId: signal.tripId },
+          "Identity upgrade committed",
+        );
+      },
+      port: createPrismaIdentityUpgradePort(database.client, {
+        observer: {
+          attempt: () =>
+            logger.info({ event: "identity_upgrade_attempt" }, "Identity upgrade attempted"),
+          replay: ({ affectedCount }) =>
+            logger.info(
+              { affectedCount, event: "identity_upgrade_replay" },
+              "Identity upgrade replayed",
+            ),
+          rollback: ({ category }) =>
+            logger.warn(
+              { category, event: "identity_upgrade_rollback" },
+              "Identity upgrade rolled back",
+            ),
+          success: ({ affectedCount }) =>
+            logger.info(
+              { affectedCount, event: "identity_upgrade_success" },
+              "Identity upgrade succeeded",
+            ),
+        },
+      }),
     }),
     logger,
     maxWebSocketsPerUser: config.maxWebSocketsPerUser,

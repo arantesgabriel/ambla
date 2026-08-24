@@ -95,6 +95,12 @@ export function guestSessionCookie(token: string, secure: boolean): string {
   return parts.join("; ");
 }
 
+export function expiredGuestSessionCookie(secure: boolean): string {
+  const parts = [`${GUEST_SESSION_COOKIE}=`, "Path=/", "HttpOnly", "SameSite=Lax", "Max-Age=0"];
+  if (secure) parts.push("Secure");
+  return parts.join("; ");
+}
+
 export function expectedRevision(request: FastifyRequest): number | undefined {
   const header = request.headers["if-match"];
   if (typeof header !== "string" || header.trim().length === 0) {

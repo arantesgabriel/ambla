@@ -10,6 +10,7 @@ import {
   type PrivacyCommands,
   type RateLimiter,
   type EntryIntentCommands,
+  type IdentityUpgradePort,
   type TripCommands,
 } from "@ambla/application";
 import {
@@ -66,6 +67,7 @@ export interface BuildApiOptions {
   readonly enableRealtime?: boolean;
   readonly enableProgressiveIdentity?: boolean;
   readonly entryIntents?: EntryIntentCommands;
+  readonly identityUpgrade?: IdentityUpgradePort["upgrade"];
   readonly logger?: false | FastifyBaseLogger;
   readonly maxWebSocketsPerUser?: number;
   readonly onActorContextResolved?: (kind: "guest" | "user" | "visitor") => void;
@@ -416,6 +418,7 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
       registerTripRoutes(api, {
         auth: options.auth,
         enableProgressiveIdentity: options.enableProgressiveIdentity ?? false,
+        ...(options.identityUpgrade ? { identityUpgrade: options.identityUpgrade } : {}),
         trips: options.trips,
       });
       if (options.enableRealtime && options.subscribeTripChanges) {

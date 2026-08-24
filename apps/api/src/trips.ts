@@ -2,6 +2,7 @@ import {
   GUEST_SESSION_COOKIE,
   UnauthenticatedError,
   type Actor,
+  type IdentityUpgradePort,
   type TripCommands,
 } from "@ambla/application";
 import {
@@ -44,6 +45,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AuthRuntime } from "./auth.js";
 import {
   guestSessionCookie,
+  expiredGuestSessionCookie,
   idempotencyKey,
   readCookie,
   requireActor,
@@ -120,7 +122,12 @@ function toChangeSet(input: {
 
 export function registerTripRoutes(
   api: FastifyInstance,
-  options: { auth: AuthRuntime; enableProgressiveIdentity: boolean; trips: TripCommands },
+  options: {
+    auth: AuthRuntime;
+    enableProgressiveIdentity: boolean;
+    identityUpgrade?: IdentityUpgradePort["upgrade"];
+    trips: TripCommands;
+  },
 ): void {
   const { auth, trips } = options;
 
@@ -758,14 +765,31 @@ export function registerTripRoutes(
 
   api.post("/v1/trips/:tripId/claim", async (request, reply) => {
     try {
+      if (!options.identityUpgrade) {
+        throw new Error("IdentityUpgrade is not configured.");
+      }
       const user = await requireCurrentUser(auth, request);
       const token = readCookie(request, GUEST_SESSION_COOKIE);
       const guest = token ? await trips.resolveGuestSession(token) : { ok: false as const };
       if (!guest.ok || guest.actor.kind !== "guest") {
         return { status: "no-guest-session" };
       }
-      await trips.claimGuest({ guestIdentityId: guest.actor.guestIdentityId, user });
-      return { participantId: guest.participant.id, status: "claimed" };
+      const tripId = String((request.params as { tripId: string }).tripId);
+      const bound = await trips.getTrip({ actor: guest.actor, tripId });
+      const result = await options.identityUpgrade({
+        guestIdentityId: guest.actor.guestIdentityId,
+        guestSessionId: guest.session.id,
+        idempotencyKey:
+          idempotencyKey(request) ?? `legacy-claim:${guest.actor.guestIdentityId}:${user.id}`,
+        userId: user.id,
+      });
+      void reply.header("set-cookie", expiredGuestSessionCookie(auth.secureCookies));
+      return {
+        affectedTripIds: result.participants.map((participant) => participant.tripId),
+        participantId: bound.participant.id,
+        status: "claimed",
+        upgradeOutcome: result.outcome,
+      };
     } catch (error) {
       return sendApplicationError(reply, error);
     }

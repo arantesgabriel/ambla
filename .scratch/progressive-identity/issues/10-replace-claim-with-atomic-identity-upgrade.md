@@ -1,7 +1,7 @@
 # 10 — Replace claim with atomic IdentityUpgrade
 
 **Blocked by:** 01 — Materialize Registered User safely; 03 — Resolve identity through ActorContext  
-**Status:** ready-for-agent
+**Status:** done
 
 **Goal:** Build an identity-scoped, PostgreSQL-atomic, idempotent upgrade that preserves every
 non-colliding TripParticipant across all eligible Trips.
@@ -57,11 +57,11 @@ claim; API binding/CSRF/replay; regression proving exact participant IDs and con
 
 **Acceptance criteria:**
 
-- [ ] Non-colliding Guest with multiple Trips upgrades in one transaction.
-- [ ] Any injected mid-operation failure leaves all pre-upgrade facts unchanged.
-- [ ] Retries/concurrent callbacks return one stable outcome.
-- [ ] Legacy route cannot ignore or mismatch its Trip path.
-- [ ] All GuestSessions are revoked only after successful commit.
+- [x] Non-colliding Guest with multiple Trips upgrades in one transaction.
+- [x] Any injected mid-operation failure leaves all pre-upgrade facts unchanged.
+- [x] Retries/concurrent callbacks return one stable outcome.
+- [x] Legacy route cannot ignore or mismatch its Trip path.
+- [x] All GuestSessions are revoked only after successful commit.
 
 **Rollback / rollout:** New path behind flag and compatibility adapter; retain old reads during expand,
 but never enable conversion until 11. Rollback disables new invocation without undoing valid claims.
@@ -69,4 +69,20 @@ but never enable conversion until 11. Rollback disables new invocation without u
 **Definition of Done:** Blocker foundation implemented; PostgreSQL concurrency/rollback evidence,
 migration/contracts/telemetry/docs complete; lint/typecheck/build and regressions green.
 
-**Status:** ready-for-agent
+**Status:** done
+
+## Comments
+
+- Implemented an application `IdentityUpgrade` seam outside `TripWorkspace` and a PostgreSQL
+  adapter that upgrades one complete `GuestIdentity` in a serializable transaction.
+- Added row locking, bounded retry for PostgreSQL serialization failures, stable replay records,
+  simultaneous User/Guest proof validation, onboarding carry-forward, identity-wide session
+  revocation, Trip revision/change history, and transaction-delivered invalidation signals.
+- The legacy Trip claim route now proves the path Trip belongs to the Guest before delegating and
+  preserves its legacy response while exposing the new upgrade outcome. The production flow remains
+  behind `enableProgressiveIdentity`.
+- Participant collisions fail atomically for ticket 11; no merge/provenance rule was implemented
+  here.
+- Evidence: application 72/72; database unit 7/7; database PostgreSQL integration 6/6 including
+  migration N-1, with IdentityUpgrade multi-Trip/rollback/concurrency 3/3; targeted claim API 1/1;
+  application/database/API lint, typecheck and build green; architecture boundary checks 5/5.
