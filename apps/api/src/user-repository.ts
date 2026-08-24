@@ -21,17 +21,9 @@ export function toDomainUser(record: {
 
 export function createPrismaUserRepository(client: PrismaClient) {
   return {
-    async findByAuthUserId(authUserId: string): Promise<User | undefined> {
-      const record = await client.user.findUnique({ where: { authUserId } });
-      return record ? toDomainUser(record) : undefined;
-    },
-    async findById(id: string): Promise<User | undefined> {
-      const record = await client.user.findUnique({ where: { id } });
-      return record ? toDomainUser(record) : undefined;
-    },
-    async save(user: User): Promise<User> {
-      const record = await client.user.create({
-        data: {
+    async establish(user: User): Promise<User> {
+      const record = await client.user.upsert({
+        create: {
           authUserId: user.authUserId,
           createdAt: user.createdAt,
           displayName: user.displayName,
@@ -39,8 +31,18 @@ export function createPrismaUserRepository(client: PrismaClient) {
           updatedAt: user.createdAt,
           ...(user.locale === undefined ? {} : { locale: user.locale }),
         },
+        update: {},
+        where: { authUserId: user.authUserId },
       });
       return toDomainUser(record);
+    },
+    async findByAuthUserId(authUserId: string): Promise<User | undefined> {
+      const record = await client.user.findUnique({ where: { authUserId } });
+      return record ? toDomainUser(record) : undefined;
+    },
+    async findById(id: string): Promise<User | undefined> {
+      const record = await client.user.findUnique({ where: { id } });
+      return record ? toDomainUser(record) : undefined;
     },
     async saveProfile(user: User): Promise<User> {
       const record = await client.user.update({

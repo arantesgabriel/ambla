@@ -22,7 +22,11 @@ class MemoryUsers implements UserRepository {
     return this.records.find((user) => user.id === id);
   }
 
-  public async save(user: User): Promise<User> {
+  public async establish(user: User): Promise<User> {
+    const existing = this.records.find((record) => record.authUserId === user.authUserId);
+    if (existing) {
+      return existing;
+    }
     this.records.push(user);
     return user;
   }

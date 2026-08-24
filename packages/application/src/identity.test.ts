@@ -23,7 +23,11 @@ class MemoryUsers implements UserRepository {
     return this.records.find((user) => user.id === id);
   }
 
-  public async save(user: User): Promise<User> {
+  public async establish(user: User): Promise<User> {
+    const existing = this.records.find((record) => record.authUserId === user.authUserId);
+    if (existing) {
+      return existing;
+    }
     this.saved.push(user);
     this.records.push(user);
     return user;
@@ -81,6 +85,22 @@ describe("establish registered user", () => {
     const second = await establish(googleIdentity);
 
     expect(second).toEqual(first);
+    expect(users.saved).toHaveLength(1);
+  });
+
+  it("converges concurrent materialization for the same AuthUser on one User", async () => {
+    const users = new MemoryUsers();
+    const establish = createEstablishRegisteredUser({
+      clock: { now: () => new Date("2026-08-20T12:00:00.000Z") },
+      users,
+    });
+
+    const [first, second] = await Promise.all([
+      establish(googleIdentity),
+      establish(googleIdentity),
+    ]);
+
+    expect(second.id).toBe(first.id);
     expect(users.saved).toHaveLength(1);
   });
 });

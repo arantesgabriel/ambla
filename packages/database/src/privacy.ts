@@ -89,18 +89,10 @@ export function createPrismaPrivacyCommands(client: PrismaClient) {
   const requests = createRequestRepository(client);
   const workspace = createPrismaTripWorkspace(client);
   const users = {
-    async findByAuthUserId(authUserId: string): Promise<User | undefined> {
-      const record = await client.user.findUnique({ where: { authUserId } });
-      return record ? toUser(record) : undefined;
-    },
-    async findById(id: string): Promise<User | undefined> {
-      const record = await client.user.findUnique({ where: { id } });
-      return record ? toUser(record) : undefined;
-    },
-    async save(user: User): Promise<User> {
+    async establish(user: User): Promise<User> {
       return toUser(
-        await client.user.create({
-          data: {
+        await client.user.upsert({
+          create: {
             authUserId: user.authUserId,
             createdAt: user.createdAt,
             displayName: user.displayName,
@@ -108,8 +100,18 @@ export function createPrismaPrivacyCommands(client: PrismaClient) {
             locale: user.locale ?? null,
             updatedAt: user.createdAt,
           },
+          update: {},
+          where: { authUserId: user.authUserId },
         }),
       );
+    },
+    async findByAuthUserId(authUserId: string): Promise<User | undefined> {
+      const record = await client.user.findUnique({ where: { authUserId } });
+      return record ? toUser(record) : undefined;
+    },
+    async findById(id: string): Promise<User | undefined> {
+      const record = await client.user.findUnique({ where: { id } });
+      return record ? toUser(record) : undefined;
     },
     async saveProfile(user: User): Promise<User> {
       return toUser(

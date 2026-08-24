@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { MAGIC_LINK_ACCEPTED_MESSAGE } from "@ambla/application";
+import { MAGIC_LINK_ACCEPTED_MESSAGE, createEstablishRegisteredUser } from "@ambla/application";
 import { createDatabase } from "@ambla/database";
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -85,6 +85,36 @@ async function buildAuthApi() {
 }
 
 describe("passwordless account boundary", () => {
+  it("materializes one AMBLA User when registered identity callbacks race", async () => {
+    const { database } = await buildAuthApi();
+    const authUserId = `auth-race-${Date.now()}`;
+    await database.client.authUser.create({
+      data: {
+        createdAt: new Date("2026-08-23T12:00:00.000Z"),
+        email: `${authUserId}@example.com`,
+        emailVerified: true,
+        id: authUserId,
+        name: "Concurrent Traveler",
+        updatedAt: new Date("2026-08-23T12:00:00.000Z"),
+      },
+    });
+    const establish = createEstablishRegisteredUser({
+      clock: { now: () => new Date("2026-08-23T12:00:00.000Z") },
+      users: createPrismaUserRepository(database.client),
+    });
+    const identity = {
+      authUserId,
+      displayName: "Concurrent Traveler",
+      email: `${authUserId}@example.com`,
+      provider: "magic-link" as const,
+    };
+
+    const [first, second] = await Promise.all([establish(identity), establish(identity)]);
+
+    expect(second.id).toBe(first.id);
+    expect(await database.client.user.count({ where: { authUserId } })).toBe(1);
+  });
+
   it("lets a visitor request a Magic Link without revealing whether the email exists", async () => {
     const { api, mailbox } = await buildAuthApi();
     const unknown = await api.inject({
@@ -146,7 +176,11 @@ describe("passwordless account boundary", () => {
     expect(googleMe.statusCode).toBe(200);
     expect(googleMe.json().authProvider).toBe("google");
     expect(googleMe.json().id).not.toBe(magicMe.json().id);
-    expect(await database.client.user.count()).toBe(2);
+    expect(
+      await database.client.user.count({
+        where: { authUser: { email: { in: ["ana@example.com", "leo@example.com"] } } },
+      }),
+    ).toBe(2);
   });
 
   it("rejects reused and expired Magic Links and does not expose password auth", async () => {

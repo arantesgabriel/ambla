@@ -1,9 +1,9 @@
 import { createOpaqueId, establishUser, type AuthIdentity, type User } from "@ambla/domain";
 
 export interface UserRepository {
+  establish(user: User): Promise<User>;
   findByAuthUserId(authUserId: string): Promise<User | undefined>;
   findById(id: string): Promise<User | undefined>;
-  save(user: User): Promise<User>;
   saveProfile(user: User): Promise<User>;
 }
 
@@ -20,7 +20,7 @@ export function createEstablishRegisteredUser(options: { clock?: Clock; users: U
       return existing;
     }
 
-    return options.users.save(
+    return options.users.establish(
       establishUser({
         authIdentity: identity,
         createdAt: clock.now(),
