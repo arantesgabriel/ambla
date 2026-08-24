@@ -30,6 +30,7 @@ const nextConfig: NextConfig = {
   // localhost; without this Next dev blocks its own script chunks and pages
   // never hydrate. Dev-only setting, ignored in production builds.
   allowedDevOrigins: ["127.0.0.1", "localhost"],
+  ...(process.env.AMBLA_NEXT_DIST_DIR ? { distDir: process.env.AMBLA_NEXT_DIST_DIR } : {}),
   async headers() {
     return [{ headers: securityHeaders, source: "/:path*" }];
   },

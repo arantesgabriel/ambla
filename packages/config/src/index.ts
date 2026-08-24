@@ -202,6 +202,7 @@ const featureEnvironment = {
   ENABLE_WEATHER_ENRICHMENT: booleanFromEnvironment,
   ENABLE_FUEL_PRICE_ENRICHMENT: booleanFromEnvironment,
   ENABLE_PROGRESSIVE_IDENTITY: booleanFromEnvironment,
+  GUEST_AI_ALLOWANCE: positiveInteger.max(100).default(2),
 } as const;
 
 const percentThreshold = z.coerce.number().int().min(1).max(100);
@@ -388,6 +389,7 @@ export interface ApiConfig {
   readonly googleClientId: string | undefined;
   readonly googleClientSecret: string | undefined;
   readonly googleMapsServerKey: string | undefined;
+  readonly guestAiAllowance: number;
   readonly host: string;
   readonly logLevel: z.infer<typeof logLevel>;
   readonly logRetentionDays: number;
@@ -436,6 +438,7 @@ export function parseApiConfig(environment: RuntimeEnvironment): ApiConfig {
     googleClientId: parsed.GOOGLE_CLIENT_ID,
     googleClientSecret: parsed.GOOGLE_CLIENT_SECRET,
     googleMapsServerKey: parsed.GOOGLE_MAPS_SERVER_KEY,
+    guestAiAllowance: parsed.GUEST_AI_ALLOWANCE,
     host: parsed.HOST,
     logLevel: parsed.LOG_LEVEL,
     logRetentionDays: parsed.LOG_RETENTION_DAYS,

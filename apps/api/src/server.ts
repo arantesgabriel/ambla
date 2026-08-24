@@ -166,6 +166,7 @@ async function start(): Promise<void> {
       enableFuelPriceEnrichment: config.enableFuelPriceEnrichment,
       enableSmartStopEnrichment: config.enableSmartStopEnrichment,
       enableWeatherEnrichment: config.enableWeatherEnrichment,
+      guestAiAllowance: config.guestAiAllowance,
       fuel: createFuelPriceAdapter({
         enabled: config.enableFuelPriceEnrichment,
         fetchJson,

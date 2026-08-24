@@ -85,9 +85,17 @@ export interface TripWorkspace {
       readonly destination?: TripDestination;
     },
   ): Promise<FirstGuestTripGraph>;
+  saveGuestOwnedTrip(input: {
+    readonly change: ChangeRecord;
+    readonly destination?: TripDestination;
+    readonly owner: TripParticipant;
+    readonly trip: Trip;
+  }): Promise<void>;
   findBooking(tripId: string, bookingId: string): Promise<Booking | undefined>;
   findGuestIdentity(id: string): Promise<GuestIdentity | undefined>;
   findGuestSessionByTokenHash(tokenHash: string): Promise<GuestSession | undefined>;
+  guestAiAvailable(guestIdentityId: string, allowance: number): Promise<boolean>;
+  consumeGuestAi(guestIdentityId: string, allowance: number, at: Date): Promise<boolean>;
   findIdempotency(participantId: string, key: string): Promise<IdempotencyRecord | undefined>;
   findItem(tripId: string, itemId: string): Promise<TripItem | undefined>;
   findInboxEntry(tripId: string, entryId: string): Promise<InboxEntry | undefined>;

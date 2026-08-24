@@ -1,4 +1,9 @@
-import { GUEST_SESSION_COOKIE, type Actor, type TripCommands } from "@ambla/application";
+import {
+  GUEST_SESSION_COOKIE,
+  UnauthenticatedError,
+  type Actor,
+  type TripCommands,
+} from "@ambla/application";
 import {
   changeAccessRequestSchema,
   createBookingRequestSchema,
@@ -222,7 +227,6 @@ export function registerTripRoutes(
 
   api.post("/v1/trips", async (request, reply) => {
     try {
-      const user = await requireCurrentUser(auth, request);
       const parsed = tripDraftSchema.safeParse(request.body ?? {});
       if (!parsed.success) {
         return reply.status(400).send(
@@ -234,16 +238,24 @@ export function registerTripRoutes(
           }),
         );
       }
-      const trip = await trips.createPrivateTrip({
-        draft: {
+      const draft = {
           defaultCurrency: parsed.data.defaultCurrency,
           name: parsed.data.name,
           ...(parsed.data.destination ? { destination: parsed.data.destination } : {}),
           ...(parsed.data.endDate ? { endDate: parsed.data.endDate } : {}),
           ...(parsed.data.startDate ? { startDate: parsed.data.startDate } : {}),
-        },
-        user: user,
-      });
+      };
+      const context = await resolveRequestActorContext(auth, trips, request);
+      if (context.kind === "visitor") {
+        throw new UnauthenticatedError();
+      }
+      if (context.kind === "guest" && !options.enableProgressiveIdentity) {
+        throw new UnauthenticatedError();
+      }
+      const trip =
+        context.kind === "user"
+          ? await trips.createPrivateTrip({ draft, user: context.actor.user })
+          : await trips.createGuestOwnedTrip({ actor: context.actor, draft });
       void reply.status(201);
       return summarizeTrip(trip, {
         phase: deriveTripPhase(trip, civilDateUtc(new Date())),

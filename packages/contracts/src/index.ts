@@ -36,6 +36,25 @@ const experienceOnboardingSchema = z.object({
   requiredSteps: z.array(z.string()),
 });
 
+export const experienceCapabilitySchema = z.object({
+  id: z.enum([
+    "CREATE_TRIP",
+    "JOIN_TRIP",
+    "MANUAL_PLANNING",
+    "PERSIST_FIRST_TRIP",
+    "RECOVERY_SYNC",
+    "USE_AMBLA",
+  ]),
+  reason: z
+    .enum([
+      "REGISTER_FOR_MORE_AMBLA",
+      "REGISTER_FOR_RECOVERY",
+      "REGISTER_TO_CREATE_ANOTHER_TRIP",
+    ])
+    .optional(),
+  state: z.enum(["AVAILABLE", "PREVIEW_ONLY", "REGISTRATION_REQUIRED"]),
+});
+
 export const entryIntentSchema = z.enum(["plan-trip", "accept-invite", "return-to-product"]);
 export type EntryIntentContract = z.infer<typeof entryIntentSchema>;
 export const completeOnboardingRequestSchema = z.object({
@@ -46,14 +65,14 @@ export const completeOnboardingRequestSchema = z.object({
 export const experienceContextSchema = z.discriminatedUnion("registration", [
   z.object({
     actor: z.object({ kind: z.literal("visitor") }),
-    capabilities: z.array(z.string()),
+    capabilities: z.array(experienceCapabilitySchema),
     destination: z.string(),
     onboarding: experienceOnboardingSchema,
     registration: z.literal("VISITOR"),
   }),
   z.object({
     actor: z.object({ guestIdentityId: z.string(), kind: z.literal("guest") }),
-    capabilities: z.array(z.string()),
+    capabilities: z.array(experienceCapabilitySchema),
     destination: z.string(),
     onboarding: experienceOnboardingSchema,
     registration: z.literal("GUEST"),
@@ -63,7 +82,7 @@ export const experienceContextSchema = z.discriminatedUnion("registration", [
       kind: z.literal("user"),
       user: currentUserSchema,
     }),
-    capabilities: z.array(z.string()),
+    capabilities: z.array(experienceCapabilitySchema),
     destination: z.string(),
     onboarding: experienceOnboardingSchema,
     registration: z.literal("REGISTERED"),

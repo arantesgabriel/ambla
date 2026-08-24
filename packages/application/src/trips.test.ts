@@ -1,7 +1,7 @@
 import { OwnerInvariantError, type User } from "@ambla/domain";
 import { describe, expect, it } from "vitest";
 
-import { ForbiddenError } from "./errors.js";
+import { ConflictError, ForbiddenError } from "./errors.js";
 import { MemoryTripWorkspace } from "./memory-trip-workspace.js";
 import {
   createFixtureAlongRouteAdapter,
@@ -186,6 +186,52 @@ describe("manual itinerary commands", () => {
 });
 
 describe("collaboration commands", () => {
+  it("does not count an invited Trip as the Guest creation slot and rejects a second owned Trip", async () => {
+    const { commands: trips, workspace } = commands();
+    const invitedTrip = await trips.createPrivateTrip({
+      draft: { defaultCurrency: "USD", name: "Friends in Rome" },
+      user: ana,
+    });
+    const share = await trips.createShareLink({ tripId: invitedTrip.id, user: ana });
+    const joined = await trips.joinTrip({
+      code: share.code,
+      displayName: "Mia",
+      ip: "127.0.0.1",
+    });
+    const actor = {
+      guestIdentityId: joined.participant.guestIdentityId ?? "",
+      kind: "guest" as const,
+    };
+    expect(await trips.getExperienceCapabilities({ actor, kind: "guest" })).toContainEqual({
+      id: "CREATE_TRIP",
+      state: "AVAILABLE",
+    });
+
+    const owned = await trips.createGuestOwnedTrip({
+      actor,
+      draft: { defaultCurrency: "USD", name: "Mia's trip" },
+    });
+
+    expect((await trips.listTrips({ actor })).map((trip) => trip.id)).toEqual(
+      expect.arrayContaining([invitedTrip.id, owned.id]),
+    );
+    await workspace.consumeGuestAi(actor.guestIdentityId, 2, new Date());
+    await workspace.consumeGuestAi(actor.guestIdentityId, 2, new Date());
+    await expect(
+      trips.createDay({ actor, title: "Manual day", tripId: owned.id }),
+    ).resolves.toMatchObject({ day: { title: "Manual day" } });
+    expect(await trips.getExperienceCapabilities({ actor, kind: "guest" })).toContainEqual({
+      id: "MANUAL_PLANNING",
+      state: "AVAILABLE",
+    });
+    await expect(
+      trips.createGuestOwnedTrip({
+        actor,
+        draft: { defaultCurrency: "USD", name: "Another trip" },
+      }),
+    ).rejects.toBeInstanceOf(ConflictError);
+  });
+
   it("refreshes GuestSession activity without writing Trip change history", async () => {
     const workspace = new MemoryTripWorkspace();
     let now = new Date("2026-08-20T12:00:00.000Z");

@@ -129,4 +129,46 @@ describe("new trip draft to account", () => {
     });
     expect(sessionStorage.getItem("ambla.trip-draft.v1")).toBeNull();
   });
+
+  it("explains the registration gate when the Guest-created Trip slot is occupied", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PROGRESSIVE_IDENTITY", "true");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo) => {
+        const url = String(input);
+        if (url.includes("/v1/experience")) {
+          return new Response(
+            JSON.stringify({
+              actor: { guestIdentityId: "guest-1", kind: "guest" },
+              capabilities: [
+                {
+                  id: "CREATE_TRIP",
+                  reason: "REGISTER_TO_CREATE_ANOTHER_TRIP",
+                  state: "REGISTRATION_REQUIRED",
+                },
+                { id: "MANUAL_PLANNING", state: "AVAILABLE" },
+              ],
+              destination: "/trips/new",
+              onboarding: { currentVersion: 1, required: false, requiredSteps: [] },
+              registration: "GUEST",
+            }),
+          );
+        }
+        if (url.includes("/v1/me")) {
+          return new Response(JSON.stringify({}), { status: 401 });
+        }
+        return new Response(JSON.stringify({ google: false, magicLink: true, password: false }));
+      }),
+    );
+
+    const user = userEvent.setup();
+    render(<NewTripPage />);
+    await user.type(screen.getByLabelText("Trip name"), "Another trip");
+    await waitFor(() => expect(screen.getByText(/manual planning/i)).toBeVisible());
+    await user.click(screen.getByRole("button", { name: "Save trip" }));
+
+    expect(screen.getByText(/register to create another trip/i)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Continue as guest" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/credit/i)).not.toBeInTheDocument();
+  });
 });

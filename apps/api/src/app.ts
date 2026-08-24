@@ -308,8 +308,23 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
         const query = request.query as { intent?: unknown };
         const parsedIntent = entryIntentSchema.safeParse(query.intent);
         const intent = parsedIntent.success ? parsedIntent.data : "return-to-product";
+        const capabilities = await options.trips!.getExperienceCapabilities({
+          kind: context.kind,
+          ...(context.kind === "visitor" ? {} : { actor: context.actor }),
+        });
+        request.log.info(
+          {
+            actorKind: context.kind,
+            available: capabilities.filter((capability) => capability.state === "AVAILABLE").length,
+            event: "experience_capabilities_resolved",
+            registrationRequired: capabilities.filter(
+              (capability) => capability.state === "REGISTRATION_REQUIRED",
+            ).length,
+          },
+          "Experience capabilities resolved",
+        );
         const common = {
-          capabilities: [] as string[],
+          capabilities,
           destination: "/home",
           onboarding: { currentVersion: 1, required: false, requiredSteps: [] as string[] },
         };

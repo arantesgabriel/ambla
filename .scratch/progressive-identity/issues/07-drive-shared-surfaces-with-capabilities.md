@@ -1,7 +1,7 @@
 # 07 — Drive shared surfaces with capabilities
 
 **Blocked by:** 05 — Persist the first Trip as Guest  
-**Status:** ready-for-agent
+**Status:** done
 
 **Goal:** Compose ExperiencePolicy with TripPolicy so Guest and User share product surfaces while
 product-scope limits are declared and enforced coherently.
@@ -54,11 +54,11 @@ bypass/stale snapshot; E2E shared surfaces, manual planning, invisible AI limit.
 
 **Acceptance criteria:**
 
-- [ ] Guest and User use the same surfaces with different declared product capabilities.
-- [ ] Every denied command remains denied when called manually.
-- [ ] Invited Trips do not occupy the Guest-created slot.
-- [ ] Guest manual planning remains available after AI allowance is unavailable.
-- [ ] No visible credit counter exists.
+- [x] Guest and User use the same surfaces with different declared product capabilities.
+- [x] Every denied command remains denied when called manually.
+- [x] Invited Trips do not occupy the Guest-created slot.
+- [x] Guest manual planning remains available after AI allowance is unavailable.
+- [x] No visible credit counter exists.
 
 **Rollback / rollout:** Snapshot is additive and UI consumption can be gated. Backend invariants must
 remain active once Guest creation is enabled.
@@ -66,4 +66,14 @@ remain active once Guest creation is enabled.
 **Definition of Done:** Matrix enforced/tested; contracts/UI/telemetry/docs complete; lint, typecheck,
 build, accessibility and regression checks green.
 
-**Status:** ready-for-agent
+**Implementation evidence (2026-08-23):** Added the pure reasoned `ExperiencePolicy` matrix and
+typed ExperienceContext capability contract while keeping `TripPolicy` authoritative inside Trips.
+Guest-owned Trip creation now reuses the shared Trip surface, is protected by the database slot
+constraint, and does not count invited Trips. A configurable internal Guest Ambla allowance is
+consumed atomically and degrades to manual/local planning without exposing credits. Capability
+resolution emits privacy-safe aggregate telemetry. PostgreSQL concurrent allowance and migration
+reconstruction pass; 59 Application tests, 12 Config tests, 13 API unit tests, 49 web tests, focused
+API/PostgreSQL integration, Chromium E2E (4/4), OpenAPI, lint, typecheck, and production web build are
+green.
+
+**Status:** done

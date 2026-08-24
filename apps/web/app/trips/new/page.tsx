@@ -1,17 +1,18 @@
 "use client";
 
+import type { ExperienceContextContract } from "@ambla/contracts";
 import { Button, Dialog, FormField, GlobalShell, Stack, StatusLabel, TextField } from "@ambla/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { AuthPanel } from "../../(public)/components/auth-panel";
+import { fetchExperienceContext, rememberEntryIntent } from "../../../lib/auth";
 import { requestJson } from "../../../lib/api";
 import {
   clearPendingGuestClaim,
   readPendingGuestClaim,
   rememberPendingGuestClaim,
 } from "../../../lib/guest-claim";
-import { rememberEntryIntent } from "../../../lib/auth";
 import {
   clearTripDraft,
   parseTripDraft,
@@ -36,6 +37,7 @@ export default function NewTripPage() {
   const [intent, setIntent] = useState("");
   const [guestName, setGuestName] = useState("");
   const [savingGuest, setSavingGuest] = useState(false);
+  const [experience, setExperience] = useState<ExperienceContextContract | undefined>();
   const [understanding, setUnderstanding] = useState<{
     destination?: string;
     questions?: string[];
@@ -75,6 +77,7 @@ export default function NewTripPage() {
   }, [draft]);
 
   useEffect(() => {
+    void fetchExperienceContext("plan-trip").then(setExperience);
     void requestJson<CurrentUser>("/v1/me")
       .then((result) => result.data)
       .then(async (user) => {
@@ -139,16 +142,23 @@ export default function NewTripPage() {
 
   async function saveGuestTrip() {
     const next = persistDraft();
-    if (!next || !guestName.trim() || savingGuest) {
-      if (!guestName.trim()) setError("Add your name to continue as a guest.");
+    const isExistingGuest = experience?.registration === "GUEST";
+    if (!next || (!isExistingGuest && !guestName.trim()) || savingGuest) {
+      if (!isExistingGuest && !guestName.trim()) setError("Add your name to continue as a guest.");
       return;
     }
     setSavingGuest(true);
-    const result = await requestJson<{ id?: string; detail?: string }>("/v1/guest/trips", {
-      body: JSON.stringify({ ...next, displayName: guestName.trim() }),
-      headers: { "idempotency-key": crypto.randomUUID() },
-      method: "POST",
-    });
+    const result = await requestJson<{ id?: string; detail?: string }>(
+      isExistingGuest ? "/v1/trips" : "/v1/guest/trips",
+      {
+        body: JSON.stringify({
+          ...next,
+          ...(isExistingGuest ? {} : { displayName: guestName.trim() }),
+        }),
+        headers: { "idempotency-key": crypto.randomUUID() },
+        method: "POST",
+      },
+    );
     if (result.ok && result.data.id) {
       clearTripDraft();
       router.push(`/trips/${result.data.id}/itinerary`);
@@ -242,6 +252,12 @@ export default function NewTripPage() {
             <Button type="submit" variant="secondary">
               Plan with Ambla
             </Button>
+            {experience?.registration === "GUEST" ? (
+              <p className={styles.previewCopy}>
+                Manual planning stays available, including when Ambla asks you to register for more
+                suggestions.
+              </p>
+            ) : null}
           </form>
           {understanding ? (
             <section aria-labelledby="ambla-intent" className={styles.preview}>
@@ -298,23 +314,53 @@ export default function NewTripPage() {
             >
               <Stack gap={4}>
                 {process.env.NEXT_PUBLIC_PROGRESSIVE_IDENTITY === "true" ? (
-                  <>
-                    <p>Keep this private Trip in this browser. You can register later without starting over.</p>
-                    <TextField
-                      label="Your name"
-                      name="guest-name"
-                      onChange={setGuestName}
-                      value={guestName}
-                    />
-                    <Button
-                      isDisabled={savingGuest}
-                      onPress={() => void saveGuestTrip()}
-                      type="button"
-                    >
-                      {savingGuest ? "Saving…" : "Continue as guest"}
-                    </Button>
-                    <p className={styles.divider}>Or sign in now</p>
-                  </>
+                  experience?.capabilities.some(
+                    (capability) =>
+                      capability.id === "CREATE_TRIP" &&
+                      capability.state === "REGISTRATION_REQUIRED",
+                  ) ? (
+                    <>
+                      <p>
+                        Register to create another Trip. Your current Trip and this draft stay in
+                        place.
+                      </p>
+                    </>
+                  ) : experience?.registration === "GUEST" ? (
+                    <>
+                      <p>
+                        Create your recoverable Guest Trip with the identity already in this browser.
+                      </p>
+                      <Button
+                        isDisabled={savingGuest}
+                        onPress={() => void saveGuestTrip()}
+                        type="button"
+                      >
+                        {savingGuest ? "Saving…" : "Create guest trip"}
+                      </Button>
+                      <p className={styles.divider}>Or register now</p>
+                    </>
+                  ) : (
+                    <>
+                      <p>
+                        Keep this private Trip in this browser. You can register later without
+                        starting over.
+                      </p>
+                      <TextField
+                        label="Your name"
+                        name="guest-name"
+                        onChange={setGuestName}
+                        value={guestName}
+                      />
+                      <Button
+                        isDisabled={savingGuest}
+                        onPress={() => void saveGuestTrip()}
+                        type="button"
+                      >
+                        {savingGuest ? "Saving…" : "Continue as guest"}
+                      </Button>
+                      <p className={styles.divider}>Or sign in now</p>
+                    </>
+                  )
                 ) : (
                   <p>Your draft stays right here — sign in and it becomes a private trip.</p>
                 )}

@@ -32,8 +32,10 @@ import type {
   TripWorkspace,
 } from "./trip-workspace.js";
 import { completeOnboardingProgress } from "./onboarding-policy.js";
+import { ConflictError } from "./errors.js";
 
 export class MemoryTripWorkspace implements TripWorkspace {
+  private readonly guestAiUsed = new Map<string, number>();
   public readonly bookings: Booking[] = [];
   public readonly changes: ChangeRecord[] = [];
   public readonly constraints: TravelConstraint[] = [];
@@ -147,6 +149,22 @@ export class MemoryTripWorkspace implements TripWorkspace {
     );
     this.replace(this.guestIdentities, { ...guest, onboardingProgress: progress });
     return progress;
+  }
+
+  public async guestAiAvailable(guestIdentityId: string, allowance: number): Promise<boolean> {
+    return (this.guestAiUsed.get(guestIdentityId) ?? 0) < allowance;
+  }
+
+  public async consumeGuestAi(
+    guestIdentityId: string,
+    allowance: number,
+    at: Date,
+  ): Promise<boolean> {
+    void at;
+    const used = this.guestAiUsed.get(guestIdentityId) ?? 0;
+    if (used >= allowance) return false;
+    this.guestAiUsed.set(guestIdentityId, used + 1);
+    return true;
   }
 
   public async findBooking(tripId: string, bookingId: string): Promise<Booking | undefined> {
@@ -370,6 +388,28 @@ export class MemoryTripWorkspace implements TripWorkspace {
 
   public async saveGuestSession(session: GuestSession): Promise<void> {
     this.replace(this.guestSessions, session);
+  }
+
+  public async saveGuestOwnedTrip(input: {
+    change: ChangeRecord;
+    destination?: TripDestination;
+    owner: TripParticipant;
+    trip: Trip;
+  }): Promise<void> {
+    if (
+      this.trips.some(
+        (trip) =>
+          trip.guestCreatedByIdentityId === input.trip.guestCreatedByIdentityId &&
+          trip.guestClaimable,
+      )
+    ) {
+      throw new ConflictError("Register to create another Trip.");
+    }
+    this.replace(this.trips, input.trip);
+    this.replace(this.participants, input.owner);
+    this.changes.push(input.change);
+    if (input.destination) this.destinations.push(input.destination);
+    this.replaceTripProfile({ interests: [], transportPreferences: [], tripId: input.trip.id });
   }
 
   public async saveJob(job: AmblaJob): Promise<void> {

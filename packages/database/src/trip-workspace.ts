@@ -574,6 +574,21 @@ export function createPrismaTripWorkspace(client: PrismaClient): TripWorkspace {
       const record = await client.guestSession.findUnique({ where: { tokenHash } });
       return record ? toSession(record) : undefined;
     },
+    async guestAiAvailable(guestIdentityId, allowance) {
+      const record = await client.guestAiAllowance.findUnique({ where: { guestIdentityId } });
+      return (record?.used ?? 0) < allowance;
+    },
+    async consumeGuestAi(guestIdentityId, allowance, at) {
+      const rows = await client.$queryRaw<Array<{ used: number }>>`
+        INSERT INTO "guest_ai_allowances" ("guestIdentityId", "used", "updatedAt")
+        VALUES (${guestIdentityId}, 1, ${at})
+        ON CONFLICT ("guestIdentityId") DO UPDATE
+        SET "used" = "guest_ai_allowances"."used" + 1, "updatedAt" = ${at}
+        WHERE "guest_ai_allowances"."used" < ${allowance}
+        RETURNING "used"
+      `;
+      return rows.length === 1 && (rows[0]?.used ?? allowance + 1) <= allowance;
+    },
     async findIdempotency(participantId, key) {
       const record = await client.commandIdempotency.findUnique({
         where: { participantId_key: { key, participantId } },
@@ -793,6 +808,67 @@ export function createPrismaTripWorkspace(client: PrismaClient): TripWorkspace {
         data: { lastActiveAt: session.lastActiveAt, revokedAt: session.revokedAt ?? null },
         where: { id: session.id },
       });
+    },
+    async saveGuestOwnedTrip(input) {
+      const endDate = dateFromCivil(input.trip.endDate);
+      const guestCreatedByIdentityId = input.trip.guestCreatedByIdentityId;
+      const guestIdentityId = input.owner.guestIdentityId;
+      const startDate = dateFromCivil(input.trip.startDate);
+      if (!guestIdentityId || !guestCreatedByIdentityId) {
+        throw new Error("Guest-owned Trip requires a GuestIdentity owner");
+      }
+      try {
+        await client.$transaction(async (tx) => {
+          await tx.trip.create({
+            data: {
+              administrativeState: input.trip.administrativeState,
+              createdAt: input.trip.createdAt,
+              creationOrigin: "GUEST",
+              defaultCurrency: input.trip.defaultCurrency,
+              guestClaimable: true,
+              guestCreatedByIdentityId,
+              id: input.trip.id,
+              name: input.trip.name,
+              ownerParticipantId: input.owner.id,
+              revision: input.trip.revision,
+              updatedAt: input.trip.updatedAt,
+              ...(endDate ? { endDate } : {}),
+              ...(startDate ? { startDate } : {}),
+            },
+          });
+          await tx.tripParticipant.create({
+            data: {
+              accessLevel: "EDIT",
+              displayName: input.owner.displayName,
+              guestIdentityId,
+              id: input.owner.id,
+              isOwner: true,
+              joinedAt: input.owner.joinedAt,
+              state: "ACTIVE",
+              tripId: input.trip.id,
+            },
+          });
+          await tx.tripProfile.create({
+            data: { interests: [], transportPreferences: [], tripId: input.trip.id },
+          });
+          if (input.destination) {
+            await tx.tripDestination.create({
+              data: {
+                id: input.destination.id,
+                name: input.destination.name,
+                order: input.destination.order,
+                tripId: input.destination.tripId,
+              },
+            });
+          }
+          await tx.changeRecord.create({ data: input.change });
+        });
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+          throw new ConflictError("Register to create another Trip.");
+        }
+        throw error;
+      }
     },
     async saveJob(job) {
       await persistJob(client, job);

@@ -236,6 +236,24 @@ describe("private trip authorization", () => {
       method: "GET",
       url: "/v1/experience?intent=accept-invite",
     });
+    const deniedSecondTrip = await api.inject({
+      headers: { cookie },
+      method: "POST",
+      payload: { name: "Second guest trip" },
+      url: "/v1/trips",
+    });
+    const guestIdentity = await database.client.guestIdentity.findFirstOrThrow();
+    const aiWorkspace = createPrismaTripWorkspace(database.client);
+    const aiDecisions = await Promise.all([
+      aiWorkspace.consumeGuestAi(guestIdentity.id, 2, new Date()),
+      aiWorkspace.consumeGuestAi(guestIdentity.id, 2, new Date()),
+      aiWorkspace.consumeGuestAi(guestIdentity.id, 2, new Date()),
+    ]);
+    const exhaustedContext = await api.inject({
+      headers: { cookie },
+      method: "GET",
+      url: "/v1/experience?intent=plan-trip",
+    });
 
     expect(first.statusCode).toBe(201);
     expect(replay.statusCode).toBe(201);
@@ -248,6 +266,23 @@ describe("private trip authorization", () => {
     expect(completedReplay.json()).toEqual(completed.json());
     expect(planContext.json().onboarding.required).toBe(false);
     expect(inviteContext.json().onboarding.requiredSteps).toEqual(["shared-trip-basics"]);
+    expect(planContext.json().capabilities).toContainEqual({
+      id: "CREATE_TRIP",
+      reason: "REGISTER_TO_CREATE_ANOTHER_TRIP",
+      state: "REGISTRATION_REQUIRED",
+    });
+    expect(planContext.json().capabilities).toContainEqual({
+      id: "MANUAL_PLANNING",
+      state: "AVAILABLE",
+    });
+    expect(deniedSecondTrip.statusCode).toBe(409);
+    expect(aiDecisions.filter(Boolean)).toHaveLength(2);
+    expect(exhaustedContext.json().capabilities).toContainEqual({
+      id: "USE_AMBLA",
+      reason: "REGISTER_FOR_MORE_AMBLA",
+      state: "REGISTRATION_REQUIRED",
+    });
+    expect(JSON.stringify(exhaustedContext.json())).not.toMatch(/credits|remaining/i);
     expect(await database.client.guestIdentity.count()).toBe(1);
     expect(await database.client.guestSession.count()).toBe(1);
     expect(await database.client.tripParticipant.count()).toBe(1);

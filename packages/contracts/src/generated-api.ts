@@ -6459,7 +6459,41 @@ export const openApiDocument = {
               "capabilities": {
                 "type": "array",
                 "items": {
-                  "type": "string"
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "enum": [
+                        "CREATE_TRIP",
+                        "JOIN_TRIP",
+                        "MANUAL_PLANNING",
+                        "PERSIST_FIRST_TRIP",
+                        "RECOVERY_SYNC",
+                        "USE_AMBLA"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "REGISTER_FOR_MORE_AMBLA",
+                        "REGISTER_FOR_RECOVERY",
+                        "REGISTER_TO_CREATE_ANOTHER_TRIP"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "AVAILABLE",
+                        "PREVIEW_ONLY",
+                        "REGISTRATION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "state"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "destination": {
@@ -6532,7 +6566,41 @@ export const openApiDocument = {
               "capabilities": {
                 "type": "array",
                 "items": {
-                  "type": "string"
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "enum": [
+                        "CREATE_TRIP",
+                        "JOIN_TRIP",
+                        "MANUAL_PLANNING",
+                        "PERSIST_FIRST_TRIP",
+                        "RECOVERY_SYNC",
+                        "USE_AMBLA"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "REGISTER_FOR_MORE_AMBLA",
+                        "REGISTER_FOR_RECOVERY",
+                        "REGISTER_TO_CREATE_ANOTHER_TRIP"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "AVAILABLE",
+                        "PREVIEW_ONLY",
+                        "REGISTRATION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "state"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "destination": {
@@ -6624,7 +6692,41 @@ export const openApiDocument = {
               "capabilities": {
                 "type": "array",
                 "items": {
-                  "type": "string"
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "enum": [
+                        "CREATE_TRIP",
+                        "JOIN_TRIP",
+                        "MANUAL_PLANNING",
+                        "PERSIST_FIRST_TRIP",
+                        "RECOVERY_SYNC",
+                        "USE_AMBLA"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "REGISTER_FOR_MORE_AMBLA",
+                        "REGISTER_FOR_RECOVERY",
+                        "REGISTER_TO_CREATE_ANOTHER_TRIP"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "AVAILABLE",
+                        "PREVIEW_ONLY",
+                        "REGISTRATION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "state"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "destination": {

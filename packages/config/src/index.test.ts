@@ -16,6 +16,7 @@ describe("runtime configuration", () => {
         authenticatedApiRateLimitPerMinute: 300,
         databaseUrl,
         databaseReadinessTimeoutMs: 1_000,
+        guestAiAllowance: 2,
         host: "0.0.0.0",
         logRetentionDays: 30,
         nodeEnv: "development",
@@ -26,6 +27,15 @@ describe("runtime configuration", () => {
         trustedProxyCidrs: [],
       }),
     );
+  });
+
+  it("parses the internal Guest AI allowance without exposing credits to the web", () => {
+    expect(
+      parseApiConfig({ DATABASE_URL: databaseUrl, GUEST_AI_ALLOWANCE: "3" }),
+    ).toEqual(expect.objectContaining({ guestAiAllowance: 3 }));
+    expect(() =>
+      parseApiConfig({ DATABASE_URL: databaseUrl, GUEST_AI_ALLOWANCE: "0" }),
+    ).toThrow(/GUEST_AI_ALLOWANCE/);
   });
 
   it("requires explicit trusted proxy CIDRs in production", () => {

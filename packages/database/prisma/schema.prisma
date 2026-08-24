@@ -267,9 +267,19 @@ model GuestIdentity {
   participants   TripParticipant[]
   sessions       GuestSession[]
   createdTrips   Trip[]            @relation("GuestCreatedTrips")
+  aiAllowance    GuestAiAllowance?
 
   @@index([claimedByUserId])
   @@map("guest_identities")
+}
+
+model GuestAiAllowance {
+  guestIdentityId String        @id
+  guestIdentity   GuestIdentity @relation(fields: [guestIdentityId], references: [id], onDelete: Cascade)
+  used             Int           @default(0)
+  updatedAt        DateTime      @db.Timestamptz(6)
+
+  @@map("guest_ai_allowances")
 }
 
 model TripParticipant {

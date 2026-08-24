@@ -163,6 +163,7 @@ import type {
 } from "./provider-ports.js";
 import { convertAmount, unavailableFuelPrice } from "./provider-ports.js";
 import { CURRENT_ONBOARDING_VERSION, resolveOnboarding } from "./onboarding-policy.js";
+import { evaluateExperiencePolicy } from "./experience-policy.js";
 
 export const JOIN_IP_LIMIT = JOIN_SHARE_LIMIT;
 export const JOIN_IP_WINDOW_MS = JOIN_SHARE_WINDOW_MS;
@@ -194,6 +195,7 @@ export interface CreateTripCommandsOptions {
   readonly enableSmartStopEnrichment?: boolean;
   readonly enableWeatherEnrichment?: boolean;
   readonly fuel?: FuelPriceProvider;
+  readonly guestAiAllowance?: number;
   readonly fx?: FxProvider;
   readonly inbox?: InboxUrlFetcher;
   readonly jobs?: AmblaJobQueue;
@@ -248,6 +250,7 @@ function purposesFromCategory(category?: string): RouteStopPurpose[] {
 export function createTripCommands(options: CreateTripCommandsOptions) {
   const clock = options.clock ?? { now: () => new Date() };
   const { workspace } = options;
+  const guestAiAllowance = options.guestAiAllowance ?? 2;
   const joinLimiter = createFixedWindowRateLimiter({
     limit: JOIN_IP_LIMIT,
     windowMs: JOIN_IP_WINDOW_MS,
@@ -618,6 +621,32 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
   }
 
   return {
+    async getExperienceCapabilities(actorContext: {
+      actor?: Actor;
+      kind: "guest" | "user" | "visitor";
+    }) {
+      if (actorContext.kind === "visitor") {
+        return evaluateExperiencePolicy({ actorKind: "visitor" });
+      }
+      const actor = actorContext.actor;
+      if (!actor) throw new Error("ActorContext is incomplete.");
+      if (actor.kind === "user") {
+        return evaluateExperiencePolicy({ actorKind: "user" });
+      }
+      const trips = await workspace.listTripsForGuest(actor.guestIdentityId);
+      return evaluateExperiencePolicy({
+        actorKind: "guest",
+        guestAiAvailable: await workspace.guestAiAvailable(
+          actor.guestIdentityId,
+          guestAiAllowance,
+        ),
+        guestCreatedTripOccupied: trips.some(
+          (trip) =>
+            trip.guestCreatedByIdentityId === actor.guestIdentityId && trip.guestClaimable === true,
+        ),
+      });
+    },
+
     async getOnboarding(input: { actor: Actor; intent: EntryIntent }) {
       const progress =
         input.actor.kind === "user"
@@ -1340,6 +1369,62 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         throw new ConflictError("That guest Trip creation intent belongs to another browser.");
       }
       return { ...saved, guestSessionToken: input.sessionToken };
+    },
+
+    async createGuestOwnedTrip(input: {
+      actor: Extract<Actor, { kind: "guest" }>;
+      draft: TripDraft;
+    }) {
+      const guest = await workspace.findGuestIdentity(input.actor.guestIdentityId);
+      if (!guest) throw new NotFoundError("That GuestIdentity was not found.");
+      const draft = createTripDraft(input.draft);
+      const now = clock.now();
+      const tripId = createOpaqueId(now.getTime());
+      const owner = createTripParticipant({
+        accessLevel: "EDIT",
+        displayName: guest.displayName,
+        guestIdentityId: guest.id,
+        id: createOpaqueId(now.getTime() + 1),
+        isOwner: true,
+        joinedAt: now,
+        tripId,
+      });
+      const trip: Trip = {
+        ...openPrivateTrip({
+          createdAt: now,
+          defaultCurrency: draft.defaultCurrency,
+          id: tripId,
+          name: draft.name,
+          ownerParticipantId: owner.id,
+          ...(draft.endDate ? { endDate: draft.endDate } : {}),
+          ...(draft.startDate ? { startDate: draft.startDate } : {}),
+        }),
+        creationOrigin: "GUEST",
+        guestClaimable: true,
+        guestCreatedByIdentityId: guest.id,
+      };
+      const destination = draft.destination
+        ? createTripDestination({
+            id: createOpaqueId(now.getTime() + 2),
+            name: draft.destination,
+            order: 1,
+            tripId,
+          })
+        : undefined;
+      await workspace.saveGuestOwnedTrip({
+        change: createChangeRecord({
+          actorParticipantId: owner.id,
+          createdAt: now,
+          id: createOpaqueId(now.getTime() + 3),
+          revision: trip.revision,
+          summary: "Created the trip as a guest",
+          tripId,
+        }),
+        ...(destination ? { destination } : {}),
+        owner,
+        trip,
+      });
+      return trip;
     },
 
     async createShareLink(input: {
@@ -2603,11 +2688,20 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
       }
       const insight = /\b(why|insight|conflict|risk|notice)\b/i.test(input.question);
       const amblaAllowed = await providerAllowed("ambla_quick");
+      const guestAiAllowed =
+        access.actor.kind === "user" ||
+        (options.ambla && amblaAllowed
+          ? await workspace.consumeGuestAi(
+              access.actor.guestIdentityId,
+              guestAiAllowance,
+              clock.now(),
+            )
+          : false);
       const asked = await completeStructuredAmbla({
         capability: insight ? "insight" : "answer",
         instructions: contextInstructions(facts.context, input.question),
         schemaName: insight ? "INSIGHT" : "ANSWER",
-        ...(options.ambla && amblaAllowed ? { model: options.ambla } : {}),
+        ...(options.ambla && amblaAllowed && guestAiAllowed ? { model: options.ambla } : {}),
       });
       if (asked.telemetry) {
         options.onAmblaUsage?.(asked.telemetry);
