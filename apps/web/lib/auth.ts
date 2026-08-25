@@ -85,7 +85,12 @@ export async function signOutCurrentGuestDevice(): Promise<boolean> {
 
 export function navigateToIdentityRecovery(returnTo: string): void {
   const safeDestination = sanitizeReturnTo(returnTo);
-  window.location.assign(`/login?returnTo=${encodeURIComponent(safeDestination)}`);
+  window.location.assign(`/recover?returnTo=${encodeURIComponent(safeDestination)}`);
+}
+
+export async function recoverGuestIdentity(): Promise<boolean> {
+  const result = await requestJson("/v1/identity/guest/recover", { method: "POST" });
+  return result.ok;
 }
 
 export function fetchAuthMethods(): Promise<AuthMethods> {

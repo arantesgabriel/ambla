@@ -13,7 +13,7 @@ export interface ExperienceCapability {
 }
 
 export function evaluateExperiencePolicy(input:
-  | { readonly actorKind: "visitor" }
+  | { readonly actorKind: "visitor"; readonly progressiveIdentityEnabled?: boolean }
   | {
       readonly actorKind: "guest";
       readonly guestAiAvailable: boolean;
@@ -23,7 +23,12 @@ export function evaluateExperiencePolicy(input:
 ): readonly ExperienceCapability[] {
   if (input.actorKind === "visitor") {
     return [
-      { id: "PERSIST_FIRST_TRIP", state: "AVAILABLE" },
+      {
+        id: "PERSIST_FIRST_TRIP",
+        ...(input.progressiveIdentityEnabled === false
+          ? { state: "REGISTRATION_REQUIRED" as const }
+          : { state: "AVAILABLE" as const }),
+      },
       { id: "JOIN_TRIP", state: "AVAILABLE" },
       { id: "MANUAL_PLANNING", state: "PREVIEW_ONLY" },
     ];

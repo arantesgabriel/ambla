@@ -273,9 +273,42 @@ model GuestIdentity {
   aiAllowance    GuestAiAllowance?
   entryIntents   ResumableEntryIntent[]
   identityUpgrade IdentityUpgrade?
+  recoveryCredentials GuestRecoveryCredential[]
 
   @@index([claimedByUserId])
   @@map("guest_identities")
+}
+
+model GuestRecoveryCredential {
+  id              String        @id
+  secretHash      String        @unique
+  guestIdentityId String
+  guestIdentity   GuestIdentity @relation(fields: [guestIdentityId], references: [id], onDelete: Cascade)
+  purpose         String
+  issuedAt        DateTime      @db.Timestamptz(6)
+  expiresAt       DateTime      @db.Timestamptz(6)
+  usedAt          DateTime?     @db.Timestamptz(6)
+  revokedAt       DateTime?     @db.Timestamptz(6)
+
+  @@index([guestIdentityId, usedAt, revokedAt, expiresAt])
+  @@map("guest_recovery_credentials")
+}
+
+model GuestLifecycleReport {
+  id                         String   @id
+  guestIdentityId            String
+  phase                      String
+  wouldAnonymizeSharedHistory Boolean
+  wouldPreserveSharedHistory Boolean
+  wouldReleaseQuota          Boolean  @default(false)
+  lastSessionEndedAt         DateTime? @db.Timestamptz(6)
+  recoveryUntil              DateTime? @db.Timestamptz(6)
+  softExpiryUntil            DateTime? @db.Timestamptz(6)
+  reportedAt                 DateTime  @db.Timestamptz(6)
+
+  @@index([reportedAt])
+  @@index([phase, reportedAt])
+  @@map("guest_lifecycle_reports")
 }
 
 /// Browser-bound continuation state. It is data, never authorization.

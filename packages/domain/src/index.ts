@@ -5,6 +5,8 @@ export * from "./civil-date.js";
 export * from "./errors.js";
 export * from "./flexibility.js";
 export * from "./guest-identity.js";
+export * from "./guest-lifecycle.js";
+export * from "./guest-recovery-credential.js";
 export * from "./guest-session.js";
 export * from "./onboarding.js";
 export * from "./home.js";

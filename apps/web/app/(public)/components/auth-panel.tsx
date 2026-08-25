@@ -142,7 +142,7 @@ export function AuthPanel({ returnTo }: AuthPanelProps) {
       <form className={styles.form} onSubmit={(event) => void submitMagicLink(event)}>
         <TextField
           autoComplete="email"
-          description="We'll send you a secure sign-in link. No password needed."
+          description="We'll send a sign-in link. Continuing creates or continues your account — no password."
           isRequired
           label="Email"
           name="email"

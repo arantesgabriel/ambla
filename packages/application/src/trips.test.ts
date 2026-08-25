@@ -36,6 +36,44 @@ function commands(workspace = new MemoryTripWorkspace()) {
 }
 
 describe("private trip workspace", () => {
+  it("restores the same GuestIdentity from a recovery credential and refuses nickname or replay", async () => {
+    const { commands: trips, workspace } = commands();
+    const created = await trips.createFirstGuestTrip({
+      displayName: "Mia",
+      draft: { defaultCurrency: "USD", name: "Lisbon" },
+      idempotencyKey: "recover-guest-intent",
+      sessionToken: "recover-guest-session-secret",
+    });
+    await trips.signOutCurrentGuest(created.guestSessionToken);
+    const recovered = await trips.recoverGuestIdentity({
+      ip: "127.0.0.1",
+      recoveryToken: created.guestRecoveryToken ?? "",
+    });
+    const resolved = await trips.resolveGuestSession(recovered.guestSessionToken);
+    expect(resolved.ok).toBe(true);
+    if (resolved.ok && resolved.actor.kind === "guest") {
+      expect(resolved.actor.guestIdentityId).toBe(created.guestIdentity.id);
+    }
+    await expect(
+      trips.recoverGuestIdentity({ ip: "127.0.0.1", recoveryToken: created.guestRecoveryToken ?? "" }),
+    ).rejects.toThrow(/could not be completed/i);
+    expect(workspace.guestIdentities).toHaveLength(1);
+  });
+
+  it("reports Guest lifecycle candidates without deleting anything", async () => {
+    const { commands: trips, workspace } = commands();
+    await trips.createFirstGuestTrip({
+      displayName: "Mia",
+      draft: { defaultCurrency: "USD", name: "Lisbon" },
+      idempotencyKey: "lifecycle-guest-intent",
+      sessionToken: "lifecycle-guest-session-secret",
+    });
+    const report = await trips.reportGuestLifecycleCandidates();
+    expect(report).toEqual({ candidates: 1, mutated: false });
+    expect(workspace.lifecycleReports[0]?.wouldReleaseQuota).toBe(false);
+    expect(workspace.guestIdentities).toHaveLength(1);
+    expect(workspace.trips).toHaveLength(1);
+  });
   it("persists and replays one atomic Guest-created Trip graph without creating a User", async () => {
     const { commands: trips, workspace } = commands();
     const input = {
@@ -61,6 +99,7 @@ describe("private trip workspace", () => {
       isOwner: true,
     });
     expect(workspace.participants[0]).not.toHaveProperty("userId");
+    expect(first.guestRecoveryToken).toEqual(expect.any(String));
     expect(first.trip).toMatchObject({
       creationOrigin: "GUEST",
       guestCreatedByIdentityId: first.guestIdentity.id,

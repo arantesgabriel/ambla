@@ -133,6 +133,17 @@ describe("new trip draft to account", () => {
         if (url.includes("/v1/me")) {
           return new Response(JSON.stringify({}), { status: 401 });
         }
+        if (url.includes("/v1/experience")) {
+          return new Response(
+            JSON.stringify({
+              actor: { kind: "visitor" },
+              capabilities: [{ id: "PERSIST_FIRST_TRIP", state: "AVAILABLE" }],
+              destination: "/home",
+              onboarding: { currentVersion: 1, required: false, requiredSteps: [] },
+              registration: "VISITOR",
+            }),
+          );
+        }
         if (url.includes("/v1/guest/trips")) {
           const idempotencyKey = new Headers(init?.headers).get("idempotency-key") ?? undefined;
           requests.push({
@@ -147,6 +158,7 @@ describe("new trip draft to account", () => {
     const user = userEvent.setup();
     render(<NewTripPage />);
     await user.type(screen.getByLabelText("Trip name"), "Lisbon together");
+    await screen.findByText(/save it as a guest in this browser/i);
     await user.click(screen.getByRole("button", { name: "Save trip" }));
     await user.type(screen.getByLabelText("Your name"), "Mia");
     await user.click(screen.getByRole("button", { name: "Continue as guest" }));
@@ -274,5 +286,38 @@ describe("new trip draft to account", () => {
     await waitFor(() => expect(screen.getByLabelText("Trip name")).toHaveValue("Japan together"));
     expect(screen.getByLabelText("Destination")).toHaveValue("Osaka");
     expect(screen.getByText(/signed in as ana/i)).toBeVisible();
+  });
+
+  it("does not offer Continue as guest when first-Trip persist is off", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PROGRESSIVE_IDENTITY", "true");
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo) => {
+        const url = String(input);
+        if (url.includes("/v1/experience")) {
+          return new Response(
+            JSON.stringify({
+              actor: { kind: "visitor" },
+              capabilities: [{ id: "PERSIST_FIRST_TRIP", state: "REGISTRATION_REQUIRED" }],
+              destination: "/home",
+              onboarding: { currentVersion: 1, required: false, requiredSteps: [] },
+              registration: "VISITOR",
+            }),
+          );
+        }
+        if (url.includes("/v1/me")) {
+          return new Response("{}", { status: 401 });
+        }
+        return new Response(JSON.stringify({ google: true, magicLink: true, password: false }));
+      }),
+    );
+
+    render(<NewTripPage />);
+    await user.type(screen.getByLabelText("Trip name"), "Lisbon");
+    await screen.findByText(/sign in or create an account to save it/i);
+    await user.click(screen.getByRole("button", { name: "Save trip" }));
+    expect(await screen.findByText(/sign in or create an account to save this trip/i)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Continue as guest" })).not.toBeInTheDocument();
   });
 });

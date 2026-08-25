@@ -1,7 +1,7 @@
 # 15 — Report Guest lifecycle cleanup candidates
 
 **Blocked by:** 05 — Persist the first Trip as Guest; 14 — Recover GuestIdentity securely  
-**Status:** ready-for-agent
+**Status:** done
 
 **Goal:** Calculate GuestSession expiry, 90-day recovery, 30-day soft-expiry, and cleanup eligibility,
 then run scheduled cleanup strictly in report-only mode.
@@ -55,11 +55,11 @@ worker schedule/idempotency; API projection; E2E expiry/recovery messages.
 
 **Acceptance criteria:**
 
-- [ ] Idle, absolute, recovery and soft-expiry boundaries are independently deterministic.
-- [ ] Report-only job performs no purge/anonymization/deletion.
-- [ ] Claimed and shared historical data are classified according to spec.
-- [ ] Archive/cancel/PAST alone never releases the slot.
-- [ ] Repeated reports are stable and privacy-safe.
+- [x] Idle, absolute, recovery and soft-expiry boundaries are independently deterministic.
+- [x] Report-only job performs no purge/anonymization/deletion.
+- [x] Claimed and shared historical data are classified according to spec.
+- [x] Archive/cancel/PAST alone never releases the slot.
+- [x] Repeated reports are stable and privacy-safe.
 
 **Rollback / rollout:** Deploy scheduler disabled, run one-shot/report-only in staging, review outputs,
 then schedule. Disabling job leaves data untouched. Material purge requires a future approved ticket.
@@ -67,4 +67,4 @@ then schedule. Disabling job leaves data untouched. Material purge requires a fu
 **Definition of Done:** Policy/schema/report worker implemented; tests/lint/typecheck/build green;
 candidate evidence reviewed; telemetry/runbook/docs complete; zero destructive operations.
 
-**Status:** ready-for-agent
+**Status:** done

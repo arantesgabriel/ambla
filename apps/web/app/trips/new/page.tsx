@@ -149,6 +149,11 @@ export default function NewTripPage() {
         capability.id === "CREATE_TRIP" && capability.state === "REGISTRATION_REQUIRED",
     ),
   );
+  const guestPersistAvailable = Boolean(
+    experience?.capabilities?.some(
+      (capability) => capability.id === "PERSIST_FIRST_TRIP" && capability.state === "AVAILABLE",
+    ),
+  );
 
   async function prepareSave() {
     const next = persistDraft();
@@ -222,8 +227,11 @@ export default function NewTripPage() {
           <div>
             <StatusLabel tone="neutral">Private draft</StatusLabel>
             <p className={styles.lede}>
-              Name the trip, add a destination if you have one, and keep dates optional. You will
-              save it as a guest, then register later only when it helps.
+              Name the trip, add a destination if you have one, and keep dates optional.
+              {process.env.NEXT_PUBLIC_PROGRESSIVE_IDENTITY === "true" &&
+              (guestPersistAvailable || experience?.registration === "GUEST")
+                ? " You can save it as a guest in this browser, then register later when it helps."
+                : " Sign in or create an account to save it — guest save is not offered unless that capability is available."}
             </p>
           </div>
 
@@ -355,7 +363,8 @@ export default function NewTripPage() {
               }
             >
               <Stack gap={4}>
-                {process.env.NEXT_PUBLIC_PROGRESSIVE_IDENTITY === "true" ? (
+                {process.env.NEXT_PUBLIC_PROGRESSIVE_IDENTITY === "true" &&
+                (guestPersistAvailable || experience?.registration === "GUEST") ? (
                   additionalTripGateRequired ? (
                     <>
                       <p>
@@ -415,7 +424,10 @@ export default function NewTripPage() {
                     </>
                   )
                 ) : (
-                  <p>Your draft stays right here — sign in and it becomes a private trip.</p>
+                  <p>
+                    Sign in or create an account to save this trip. Saving as a guest is not
+                    available right now.
+                  </p>
                 )}
                 {!additionalTripGateRequired || gatePersistence === "ready" ? (
                   <AuthPanel

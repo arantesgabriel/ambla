@@ -8,6 +8,7 @@ import {
   completePendingGuestClaim,
   fetchExperienceContext,
   preserveAdditionalTripIntent,
+  recoverGuestIdentity,
   requestMagicLink,
   restoreAdditionalTripIntent,
   sanitizeReturnTo,
@@ -113,6 +114,14 @@ describe("Guest device logout", () => {
     await expect(signOutCurrentGuestDevice()).resolves.toBe(false);
     expect(assign).not.toHaveBeenCalled();
     expect(clearTripDraft).not.toHaveBeenCalled();
+  });
+});
+
+describe("Guest identity recovery", () => {
+  it("posts the recovery cookie without exposing a secret in the client", async () => {
+    vi.mocked(requestJson).mockResolvedValue({ data: {}, ok: true, status: 204 });
+    await expect(recoverGuestIdentity()).resolves.toBe(true);
+    expect(requestJson).toHaveBeenCalledWith("/v1/identity/guest/recover", { method: "POST" });
   });
 });
 

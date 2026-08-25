@@ -69,6 +69,7 @@ describe("HTTP security controls", () => {
     expect(cookieHasAmblaSession("theme=dark; ambla.session_token=abc")).toBe(true);
     expect(cookieHasAmblaSession("__Secure-ambla.session_token=production")).toBe(true);
     expect(cookieHasAmblaSession("ambla.guest_session=guest")).toBe(true);
+    expect(cookieHasAmblaSession("ambla.guest_recovery=opaque")).toBe(true);
     expect(cookieHasAmblaSession("theme=dark")).toBe(false);
   });
 

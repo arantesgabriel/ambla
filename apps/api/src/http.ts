@@ -4,6 +4,7 @@ import {
   EntryIntentExpiredError,
   EntryIntentNotFoundError,
   ForbiddenError,
+  GUEST_RECOVERY_COOKIE,
   GUEST_SESSION_COOKIE,
   InvitationCapacityError,
   NotFoundError,
@@ -97,6 +98,26 @@ export function guestSessionCookie(token: string, secure: boolean): string {
 
 export function expiredGuestSessionCookie(secure: boolean): string {
   const parts = [`${GUEST_SESSION_COOKIE}=`, "Path=/", "HttpOnly", "SameSite=Lax", "Max-Age=0"];
+  if (secure) parts.push("Secure");
+  return parts.join("; ");
+}
+
+export function guestRecoveryCookie(token: string, secure: boolean): string {
+  const parts = [
+    `${GUEST_RECOVERY_COOKIE}=${encodeURIComponent(token)}`,
+    "Path=/",
+    "HttpOnly",
+    "SameSite=Lax",
+    `Max-Age=${90 * 24 * 60 * 60}`,
+  ];
+  if (secure) {
+    parts.push("Secure");
+  }
+  return parts.join("; ");
+}
+
+export function expiredGuestRecoveryCookie(secure: boolean): string {
+  const parts = [`${GUEST_RECOVERY_COOKIE}=`, "Path=/", "HttpOnly", "SameSite=Lax", "Max-Age=0"];
   if (secure) parts.push("Secure");
   return parts.join("; ");
 }

@@ -47,7 +47,7 @@ export function cookieHasAmblaSession(cookie: string | undefined): boolean {
   if (!cookie) {
     return false;
   }
-  return /(?:^|;\s*)(?:__Secure-)?ambla\.(?:session_token|guest_session)=/.test(cookie);
+  return /(?:^|;\s*)(?:__Secure-)?ambla\.(?:session_token|guest_session|guest_recovery)=/.test(cookie);
 }
 
 export function requestOrigin(headers: {

@@ -4,6 +4,7 @@ import type {
   Booking,
   ChangeRecord,
   GuestIdentity,
+  GuestRecoveryCredential,
   GuestSession,
   InboxEntry,
   ParticipantItemPriority,
@@ -76,6 +77,7 @@ export interface TripChangeSignal {
 export interface FirstGuestTripGraph {
   readonly guestIdentity: GuestIdentity;
   readonly owner: TripParticipant;
+  readonly recoveryCredential?: GuestRecoveryCredential;
   readonly session: GuestSession;
   readonly trip: Trip;
 }
@@ -104,6 +106,25 @@ export interface TripWorkspace {
   findBooking(tripId: string, bookingId: string): Promise<Booking | undefined>;
   findGuestIdentity(id: string): Promise<GuestIdentity | undefined>;
   findGuestSessionByTokenHash(tokenHash: string): Promise<GuestSession | undefined>;
+  consumeUnusedRecoveryCredential(
+    secretHash: string,
+    at: Date,
+  ): Promise<GuestRecoveryCredential | undefined>;
+  listActiveParticipantsForGuest(guestIdentityId: string): Promise<TripParticipant[]>;
+  listGuestIdentities(): Promise<GuestIdentity[]>;
+  saveGuestLifecycleReport(report: {
+    readonly guestIdentityId: string;
+    readonly id: string;
+    readonly lastSessionEndedAt?: Date;
+    readonly phase: string;
+    readonly recoveryUntil?: Date;
+    readonly reportedAt: Date;
+    readonly softExpiryUntil?: Date;
+    readonly wouldAnonymizeSharedHistory: boolean;
+    readonly wouldPreserveSharedHistory: boolean;
+    readonly wouldReleaseQuota: boolean;
+  }): Promise<void>;
+  saveRecoveryCredential(credential: GuestRecoveryCredential): Promise<void>;
   guestAiAvailable(guestIdentityId: string, allowance: number): Promise<boolean>;
   consumeGuestAi(guestIdentityId: string, allowance: number, at: Date): Promise<boolean>;
   findIdempotency(participantId: string, key: string): Promise<IdempotencyRecord | undefined>;

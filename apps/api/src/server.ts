@@ -202,7 +202,7 @@ async function start(): Promise<void> {
     trustedProxyCidrs: config.trustedProxyCidrs,
     trips: createTripCommands({
       budget,
-      enableAmblaComplex: config.enableAmblaComplex,
+      enableProgressiveIdentity: config.enableProgressiveIdentity,
       enableFuelPriceEnrichment: config.enableFuelPriceEnrichment,
       enableSmartStopEnrichment: config.enableSmartStopEnrichment,
       enableWeatherEnrichment: config.enableWeatherEnrichment,

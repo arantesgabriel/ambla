@@ -322,7 +322,9 @@ test("a Visitor persists the first Trip as Guest and reload sends the GuestSessi
     await route.fulfill({
       body: JSON.stringify({
         actor: guest ? { guestIdentityId: "guest-1", kind: "guest" } : { kind: "visitor" },
-        capabilities: [],
+        capabilities: guest
+          ? []
+          : [{ id: "PERSIST_FIRST_TRIP", state: "AVAILABLE" }],
         destination: "/home",
         onboarding: {
           currentVersion: 1,
@@ -340,7 +342,12 @@ test("a Visitor persists the first Trip as Guest and reload sends the GuestSessi
     await route.fulfill({
       body: JSON.stringify({ id: "trip-guest-1" }),
       contentType: "application/json",
-      headers: { "set-cookie": "ambla.guest_session=guest-secret; Path=/; HttpOnly; SameSite=Lax" },
+      headers: {
+        "set-cookie": [
+          "ambla.guest_session=guest-secret; Path=/; HttpOnly; SameSite=Lax",
+          "ambla.guest_recovery=recovery-secret; Path=/; HttpOnly; SameSite=Lax",
+        ].join("\n"),
+      },
       status: 201,
     });
   });
@@ -363,6 +370,7 @@ test("a Visitor persists the first Trip as Guest and reload sends the GuestSessi
   });
 
   await page.goto("/trips/new");
+  await expect(page.getByText(/save it as a guest in this browser/i)).toBeVisible();
   await page.getByLabel("Trip name").fill("Lisbon together");
   await page.getByRole("button", { name: "Save trip" }).click();
   await page.getByLabel("Your name").fill("Mia");
@@ -375,4 +383,86 @@ test("a Visitor persists the first Trip as Guest and reload sends the GuestSessi
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("Guest recovery restores the session without showing the secret", async ({ page }) => {
+  await page.route("**/v1/me", async (route) => {
+    await route.fulfill({ body: "{}", contentType: "application/json", status: 401 });
+  });
+  await page.route("**/v1/experience**", async (route) => {
+    const recovered = (await route.request().headerValue("cookie"))?.includes(
+      "ambla.guest_session=session-2",
+    );
+    await route.fulfill({
+      body: JSON.stringify({
+        actor: recovered
+          ? { guestIdentityId: "guest-1", kind: "guest" }
+          : { kind: "visitor" },
+        capabilities: recovered ? [] : [{ id: "PERSIST_FIRST_TRIP", state: "AVAILABLE" }],
+        destination: "/home",
+        onboarding: { currentVersion: 1, required: false, requiredSteps: [] },
+        registration: recovered ? "GUEST" : "VISITOR",
+      }),
+      contentType: "application/json",
+    });
+  });
+  await page.route("**/v1/identity/guest/recover", async (route) => {
+    await route.fulfill({
+      body: "",
+      headers: {
+        "set-cookie":
+          "ambla.guest_session=session-2; Path=/; HttpOnly; SameSite=Lax\nambla.guest_recovery=rotated; Path=/; HttpOnly; SameSite=Lax",
+      },
+      status: 204,
+    });
+  });
+  await page.goto("/recover?returnTo=/trips/new");
+  await expect(page).toHaveURL(/\/trips\/new/);
+  await expect(page.getByText(/recovery-secret|rotated/i)).toHaveCount(0);
+});
+
+test("failed Guest recovery is generic and offers account creation", async ({ page }) => {
+  await page.route("**/v1/identity/guest/recover", async (route) => {
+    await route.fulfill({
+      body: JSON.stringify({
+        detail: "This recovery request could not be completed.",
+      }),
+      contentType: "application/json",
+      status: 401,
+    });
+  });
+  await page.goto("/recover?returnTo=/home");
+  await expect(page.getByRole("alert")).toContainText(/couldn.t restore a guest session/i);
+  await expect(page.getByRole("link", { name: "Sign in or create an account" })).toBeVisible();
+  await expect(page.getByText(/guest-1|Mia/i)).toHaveCount(0);
+});
+
+test("Visitor cannot save as guest when first-Trip persist is off", async ({ page }) => {
+  await page.route("**/v1/me", async (route) => {
+    await route.fulfill({ body: "{}", contentType: "application/json", status: 401 });
+  });
+  await page.route("**/v1/auth/methods", async (route) => {
+    await route.fulfill({
+      body: JSON.stringify({ google: true, magicLink: true, password: false }),
+      contentType: "application/json",
+    });
+  });
+  await page.route("**/v1/experience**", async (route) => {
+    await route.fulfill({
+      body: JSON.stringify({
+        actor: { kind: "visitor" },
+        capabilities: [{ id: "PERSIST_FIRST_TRIP", state: "REGISTRATION_REQUIRED" }],
+        destination: "/home",
+        onboarding: { currentVersion: 1, required: false, requiredSteps: [] },
+        registration: "VISITOR",
+      }),
+      contentType: "application/json",
+    });
+  });
+  await page.goto("/trips/new");
+  await expect(page.getByText(/guest save is not offered/i)).toBeVisible();
+  await page.getByLabel("Trip name").fill("Lisbon together");
+  await page.getByRole("button", { name: "Save trip" }).click();
+  await expect(page.getByText(/sign in or create an account to save this trip/i)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue as guest" })).toHaveCount(0);
 });

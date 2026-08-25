@@ -12,6 +12,7 @@ import {
   createDatabase,
   createPrismaPrivacyCommands,
   createPrismaTripWorkspace,
+  registerGuestLifecycleReportWorker,
   registerPrivacyPurgeWorker,
   startAmblaJobBoss,
   type DatabaseTracer,
@@ -83,6 +84,14 @@ async function start(): Promise<void> {
     await registerPrivacyPurgeWorker(boss, async () => {
       const purged = await privacy.completeDuePurges();
       logger.info({ purgedUsers: purged.length }, "Privacy purge completed");
+    });
+    await registerGuestLifecycleReportWorker(boss, async () => {
+      const report = await trips.reportGuestLifecycleCandidates();
+      logger.info(
+        { candidates: report.candidates, mutated: report.mutated },
+        "Guest lifecycle report-only pass",
+      );
+      return report;
     });
     await boss.work(
       AMBLA_COMPLEX_QUEUE,

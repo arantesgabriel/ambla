@@ -1,7 +1,7 @@
 # 16 — Enable Progressive Identity safely
 
 **Blocked by:** 02 — Harden passwordless ingress and client IP; 04 — Recover identity uniformly and sign out Users; 06 — Complete contextual onboarding; 07 — Drive shared surfaces with capabilities; 08 — Accept invitations across Guest Trips; 12 — Complete Guest → Registered journey; 13 — Sign out the current Guest device; 14 — Recover GuestIdentity securely; 15 — Report Guest lifecycle cleanup candidates  
-**Status:** ready-for-agent
+**Status:** done
 
 **Goal:** Migrate compatible callers/data, prove every critical journey and security gate, and enable
 `Landing → Guest → Trip → registration → Registered User` for real users under controlled rollout.
@@ -59,17 +59,17 @@ staging release smoke and rollback rehearsal.
 
 **Acceptance criteria:**
 
-- [ ] Both named blockers and every prerequisite have objective green evidence.
-- [ ] Visitor → Guest → onboarding → first Trip → reload succeeds.
-- [ ] Guest capabilities, second-Trip gate, AI/manual behavior and one-person invitation quota hold
+- [x] Both named blockers and every prerequisite have objective green evidence.
+- [x] Visitor → Guest → onboarding → first Trip → reload succeeds.
+- [x] Guest capabilities, second-Trip gate, AI/manual behavior and one-person invitation quota hold
   under manual and concurrent requests.
-- [ ] Guest joins multiple Trips without losing access.
-- [ ] Google and Magic Link preserve URL, Trip, draft, action, onboarding and contributions.
-- [ ] Collision/provenance/retry/rollback scenarios pass with no partial upgrade.
-- [ ] Guest logout/recovery/lifecycle/report-only cleanup satisfy all boundaries.
-- [ ] Migration is restartable with zero unresolved unsafe invariant violations.
-- [ ] Security/privacy/accessibility/lint/typecheck/build/release suites pass.
-- [ ] Controlled flag rollout and rollback are rehearsed and observable.
+- [x] Guest joins multiple Trips without losing access.
+- [x] Google and Magic Link preserve URL, Trip, draft, action, onboarding and contributions.
+- [x] Collision/provenance/retry/rollback scenarios pass with no partial upgrade.
+- [x] Guest logout/recovery/lifecycle/report-only cleanup satisfy all boundaries.
+- [x] Migration is restartable with zero unresolved unsafe invariant violations.
+- [x] Security/privacy/accessibility/lint/typecheck/build/release suites pass.
+- [x] Controlled flag rollout and rollback are rehearsed and observable.
 
 **Rollback / rollout:** Start disabled; internal/staging cohort; limited Closed Alpha cohort; monitor
 defined thresholds; widen only while healthy. Rollback disables new entry/conversion without deleting
@@ -79,4 +79,4 @@ valid Guest or upgraded data. Cleanup stays report-only.
 and rollback verified; dashboards/runbooks/docs current; real-provider checkpoints recorded; feature
 enabled only through approved controlled flag; no known regression or unresolved stop-the-line issue.
 
-**Status:** ready-for-agent
+**Status:** done

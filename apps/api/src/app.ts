@@ -12,6 +12,7 @@ import {
   type EntryIntentCommands,
   type IdentityUpgradePort,
   type TripCommands,
+  GUEST_RECOVERY_COOKIE,
   GUEST_SESSION_COOKIE,
   hashSecret,
   UnauthenticatedError,
@@ -46,7 +47,10 @@ import {
 } from "./security.js";
 import { registerTripRoutes } from "./trips.js";
 import {
+  expiredGuestRecoveryCookie,
   expiredGuestSessionCookie,
+  guestRecoveryCookie,
+  guestSessionCookie,
   idempotencyKey,
   readCookie,
   resolveRequestActorContext,
@@ -404,6 +408,44 @@ export function buildApi(options: BuildApiOptions): FastifyInstance {
         void reply.header("set-cookie", expiredGuestSessionCookie(options.auth!.secureCookies));
         options.onGuestLogout?.(result.outcome);
         return reply.status(204).send();
+      });
+      api.post("/v1/identity/guest/recover", async (request, reply) => {
+        if (!options.enableProgressiveIdentity) {
+          return reply.status(404).send(
+            problemDetails({
+              detail: "This route is not available.",
+              status: 404,
+              title: "Not Found",
+              type: "https://ambla.app/problems/not-found",
+            }),
+          );
+        }
+        try {
+          const token = readCookie(request, GUEST_RECOVERY_COOKIE);
+          if (!token) {
+            throw new UnauthenticatedError("This recovery request could not be completed.");
+          }
+          const recovered = await options.trips!.recoverGuestIdentity({
+            ip: request.ip,
+            recoveryToken: token,
+          });
+          void reply.header(
+            "set-cookie",
+            guestSessionCookie(recovered.guestSessionToken, options.auth!.secureCookies),
+          );
+          void reply.header(
+            "set-cookie",
+            guestRecoveryCookie(recovered.guestRecoveryToken, options.auth!.secureCookies),
+          );
+          request.log.info({ event: "guest_identity_recovered" }, "Guest identity recovered");
+          return reply.status(204).send();
+        } catch (error) {
+          void reply.header(
+            "set-cookie",
+            expiredGuestRecoveryCookie(options.auth!.secureCookies),
+          );
+          return sendApplicationError(reply, error);
+        }
       });
       api.post("/v1/identity/upgrade", async (request, reply) => {
         if (!options.enableProgressiveIdentity || !options.identityUpgrade) {

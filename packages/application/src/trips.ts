@@ -6,6 +6,7 @@ import {
   canPerform,
   cancelTrip,
   claimGuestIdentity,
+  classifyGuestLifecycle,
   claimParticipant,
   changeParticipantAccess,
   civilDateUtc,
@@ -14,6 +15,7 @@ import {
   createChangeRecord,
   createAmblaProposal,
   createGuestIdentity,
+  createGuestRecoveryCredential,
   createGuestSession,
   createInboxEntry,
   createOpaqueId,
@@ -142,6 +144,7 @@ import {
   InvitationCapacityError,
   NotFoundError,
   RateLimitedError,
+  UnauthenticatedError,
 } from "./errors.js";
 import type { Clock } from "./identity.js";
 import {
@@ -175,6 +178,9 @@ import { evaluateInvitationAcceptance } from "./invitation-acceptance.js";
 export const JOIN_IP_LIMIT = JOIN_SHARE_LIMIT;
 export const JOIN_IP_WINDOW_MS = JOIN_SHARE_WINDOW_MS;
 export const GUEST_SESSION_COOKIE = "ambla.guest_session";
+export const GUEST_RECOVERY_COOKIE = "ambla.guest_recovery";
+export const GUEST_RECOVERY_IP_LIMIT = 10;
+export const GUEST_RECOVERY_IP_WINDOW_MS = 15 * 60 * 1000;
 export const AMBLA_QUICK_LIMIT = 20;
 export const AMBLA_QUICK_WINDOW_MS = 60 * 1000;
 export const AMBLA_PREAUTH_LIMIT = 20;
@@ -199,6 +205,7 @@ export interface CreateTripCommandsOptions {
   readonly clock?: Clock;
   readonly enableAmblaComplex?: boolean;
   readonly enableFuelPriceEnrichment?: boolean;
+  readonly enableProgressiveIdentity?: boolean;
   readonly enableSmartStopEnrichment?: boolean;
   readonly enableWeatherEnrichment?: boolean;
   readonly fuel?: FuelPriceProvider;
@@ -277,6 +284,10 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
   const locationLimiter = createFixedWindowRateLimiter({
     limit: LOCATION_LIMIT,
     windowMs: LOCATION_WINDOW_MS,
+  });
+  const recoveryLimiter = createFixedWindowRateLimiter({
+    limit: GUEST_RECOVERY_IP_LIMIT,
+    windowMs: GUEST_RECOVERY_IP_WINDOW_MS,
   });
   const featureGates = createFeatureGates({
     [FEATURE_GATES.amblaComplex]: options.enableAmblaComplex ?? false,
@@ -668,7 +679,10 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
       kind: "guest" | "user" | "visitor";
     }) {
       if (actorContext.kind === "visitor") {
-        return evaluateExperiencePolicy({ actorKind: "visitor" });
+        return evaluateExperiencePolicy({
+          actorKind: "visitor",
+          progressiveIdentityEnabled: options.enableProgressiveIdentity !== false,
+        });
       }
       const actor = actorContext.actor;
       if (!actor) throw new Error("ActorContext is incomplete.");
@@ -1392,6 +1406,13 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
             tripId,
           })
         : undefined;
+      const recoverySecret = generateSecretToken();
+      const recoveryCredential = createGuestRecoveryCredential({
+        guestIdentityId: guestIdentity.id,
+        id: createOpaqueId(now.getTime() + 6),
+        issuedAt: now,
+        secretHash: hashSecret(recoverySecret),
+      });
       const saved = await workspace.createFirstGuestTrip({
         change: createChangeRecord({
           actorParticipantId: owner.id,
@@ -1404,13 +1425,22 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
         ...(destination ? { destination } : {}),
         guestIdentity,
         owner,
+        recoveryCredential,
         session,
         trip,
       });
       if (saved.session.tokenHash !== hashSecret(input.sessionToken)) {
         throw new ConflictError("That guest Trip creation intent belongs to another browser.");
       }
-      return { ...saved, guestSessionToken: input.sessionToken };
+      const recoveryToken =
+        saved.recoveryCredential && saved.recoveryCredential.secretHash === hashSecret(recoverySecret)
+          ? recoverySecret
+          : undefined;
+      return {
+        ...saved,
+        guestSessionToken: input.sessionToken,
+        ...(recoveryToken ? { guestRecoveryToken: recoveryToken } : {}),
+      };
     },
 
     async createGuestOwnedTrip(input: {
@@ -2673,6 +2703,87 @@ export function createTripCommands(options: CreateTripCommandsOptions) {
       }
       await workspace.saveGuestSession(revokeGuestSession(session, clock.now()));
       return { outcome: "revoked" };
+    },
+
+    async recoverGuestIdentity(input: { ip: string; recoveryToken: string }): Promise<{
+      guestRecoveryToken: string;
+      guestSessionToken: string;
+    }> {
+      const limited = recoveryLimiter.take(input.ip);
+      if (!limited.allowed) {
+        throw new RateLimitedError("Too many requests. Try again shortly.", limited.retryAfterSeconds);
+      }
+      const consumed = await workspace.consumeUnusedRecoveryCredential(
+        hashSecret(input.recoveryToken),
+        clock.now(),
+      );
+      if (!consumed) {
+        throw new UnauthenticatedError("This recovery request could not be completed.");
+      }
+      const participants = await workspace.listActiveParticipantsForGuest(consumed.guestIdentityId);
+      const participant = participants[0];
+      if (!participant) {
+        throw new UnauthenticatedError("This recovery request could not be completed.");
+      }
+      const sessionToken = generateSecretToken();
+      const recoverySecret = generateSecretToken();
+      const now = clock.now();
+      await workspace.saveGuestSession(
+        createGuestSession({
+          createdAt: now,
+          guestIdentityId: consumed.guestIdentityId,
+          id: createOpaqueId(now.getTime()),
+          participantId: participant.id,
+          tokenHash: hashSecret(sessionToken),
+          tripId: participant.tripId,
+        }),
+      );
+      await workspace.saveRecoveryCredential(
+        createGuestRecoveryCredential({
+          guestIdentityId: consumed.guestIdentityId,
+          id: createOpaqueId(now.getTime() + 1),
+          issuedAt: now,
+          secretHash: hashSecret(recoverySecret),
+        }),
+      );
+      return { guestRecoveryToken: recoverySecret, guestSessionToken: sessionToken };
+    },
+
+    async reportGuestLifecycleCandidates(): Promise<{
+      readonly candidates: number;
+      readonly mutated: false;
+    }> {
+      const guests = await workspace.listGuestIdentities();
+      const now = clock.now();
+      for (const guest of guests) {
+        const [sessions, trips, participants] = await Promise.all([
+          workspace.listGuestSessionsByGuest(guest.id),
+          workspace.listTripsForGuest(guest.id),
+          workspace.listActiveParticipantsForGuest(guest.id),
+        ]);
+        const snapshot = classifyGuestLifecycle({
+          guest,
+          now,
+          participants,
+          sessions,
+          trips,
+        });
+        await workspace.saveGuestLifecycleReport({
+          guestIdentityId: guest.id,
+          id: createOpaqueId(),
+          phase: snapshot.phase,
+          reportedAt: now,
+          wouldAnonymizeSharedHistory: snapshot.wouldAnonymizeSharedHistory,
+          wouldPreserveSharedHistory: snapshot.wouldPreserveSharedHistory,
+          wouldReleaseQuota: snapshot.wouldReleaseQuota,
+          ...(snapshot.lastSessionEndedAt
+            ? { lastSessionEndedAt: snapshot.lastSessionEndedAt }
+            : {}),
+          ...(snapshot.recoveryUntil ? { recoveryUntil: snapshot.recoveryUntil } : {}),
+          ...(snapshot.softExpiryUntil ? { softExpiryUntil: snapshot.softExpiryUntil } : {}),
+        });
+      }
+      return { candidates: guests.length, mutated: false };
     },
 
     async revokeShareLink(input: {

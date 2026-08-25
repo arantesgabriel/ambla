@@ -44,6 +44,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 import type { AuthRuntime } from "./auth.js";
 import {
+  guestRecoveryCookie,
   guestSessionCookie,
   expiredGuestSessionCookie,
   idempotencyKey,
@@ -217,6 +218,12 @@ export function registerTripRoutes(
         "set-cookie",
         guestSessionCookie(created.guestSessionToken, auth.secureCookies),
       );
+      if (created.guestRecoveryToken) {
+        void reply.header(
+          "set-cookie",
+          guestRecoveryCookie(created.guestRecoveryToken, auth.secureCookies),
+        );
+      }
       void reply.status(201);
       return summarizeTrip(created.trip, {
         phase: deriveTripPhase(created.trip, civilDateUtc(new Date())),

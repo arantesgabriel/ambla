@@ -70,6 +70,62 @@ describe("API health boundary", () => {
     expect(signOutCurrentGuest).toHaveBeenNthCalledWith(1, "guest-secret");
   });
 
+  it("recovers a Guest from the recovery cookie and refuses CSRF and missing proof generically", async () => {
+    const recoverGuestIdentity = vi.fn().mockResolvedValue({
+      guestRecoveryToken: "rotated",
+      guestSessionToken: "session-2",
+    });
+    const options = {
+      auth: {
+        auth: { handler: async () => new Response(null, { status: 404 }) },
+        currentUser: async () => ({ ok: false as const }),
+        googleEnabled: false,
+        requestMagicLink: async () => ({ status: "accepted" as const }),
+        secureCookies: false,
+      } as never,
+      corsOrigins: ["https://allowed.example"],
+      enableProgressiveIdentity: true,
+      logger: false as const,
+      readiness: { check: async () => undefined },
+      trips: {
+        recoverGuestIdentity,
+        resolveGuestSession: async () => ({ ok: false as const }),
+      } as never,
+    };
+    const api = buildApi(options);
+    openApis.push(api);
+
+    const recovered = await api.inject({
+      headers: {
+        cookie: "ambla.guest_recovery=proof",
+        origin: "https://allowed.example",
+      },
+      method: "POST",
+      url: "/v1/identity/guest/recover",
+    });
+    expect(recovered.statusCode).toBe(204);
+    expect(JSON.stringify(recovered.headers)).not.toMatch(/proof/);
+    expect(recoverGuestIdentity).toHaveBeenCalledWith({ ip: expect.any(String), recoveryToken: "proof" });
+
+    expect(
+      await api.inject({
+        headers: { cookie: "ambla.guest_recovery=proof" },
+        method: "POST",
+        url: "/v1/identity/guest/recover",
+      }),
+    ).toMatchObject({ statusCode: 403 });
+
+    const missing = await api.inject({
+      headers: { origin: "https://allowed.example" },
+      method: "POST",
+      url: "/v1/identity/guest/recover",
+    });
+    expect(missing.statusCode).toBe(401);
+    expect(missing.json()).toMatchObject({
+      detail: "This recovery request could not be completed.",
+    });
+  });
+
   it("keeps Guest sign-out feature-gated and protected by trusted Origin", async () => {
     const options = {
       auth: {
@@ -91,6 +147,13 @@ describe("API health boundary", () => {
         headers: { cookie: "ambla.guest_session=secret", origin: "https://allowed.example" },
         method: "POST",
         url: "/v1/identity/guest/sign-out",
+      }),
+    ).toMatchObject({ statusCode: 404 });
+    expect(
+      await disabled.inject({
+        headers: { cookie: "ambla.guest_recovery=proof", origin: "https://allowed.example" },
+        method: "POST",
+        url: "/v1/identity/guest/recover",
       }),
     ).toMatchObject({ statusCode: 404 });
 

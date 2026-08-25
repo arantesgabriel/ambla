@@ -8,8 +8,11 @@ export { createPrismaPrivacyCommands } from "./privacy.js";
 export { PrismaClient } from "./generated/prisma/client.js";
 export {
   AMBLA_COMPLEX_QUEUE,
+  GUEST_LIFECYCLE_REPORT_CRON,
+  GUEST_LIFECYCLE_REPORT_QUEUE,
   PRIVACY_PURGE_CRON,
   PRIVACY_PURGE_QUEUE,
+  registerGuestLifecycleReportWorker,
   registerPrivacyPurgeWorker,
   startAmblaJobBoss,
 } from "./ambla-jobs.js";

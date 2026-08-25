@@ -11,6 +11,14 @@ describe("ExperiencePolicy capability matrix", () => {
     expect(snapshot.map((entry) => entry.id)).not.toContain("EDIT_TRIP");
   });
 
+  it("requires registration to persist a first Trip when Progressive Identity is off", () => {
+    const snapshot = evaluateExperiencePolicy({
+      actorKind: "visitor",
+      progressiveIdentityEnabled: false,
+    });
+    expect(snapshot).toContainEqual({ id: "PERSIST_FIRST_TRIP", state: "REGISTRATION_REQUIRED" });
+  });
+
   it("gates another Guest-created Trip but does not count invited Trips as the slot", () => {
     const occupied = evaluateExperiencePolicy({
       actorKind: "guest",

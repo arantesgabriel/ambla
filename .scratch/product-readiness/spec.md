@@ -79,11 +79,9 @@ Ambla never writes official Trip truth directly. Authorization is server-side.
 
 ## Frontier (start here when authorized)
 
-Ready immediately (no new-ticket blockers):
+Wave 1 product integrity is complete (PR-01–PR-04, PI-14–PI-16, PR-06).
 
-- **PI-14**, **PI-15** (`.scratch/progressive-identity/issues/`)
-
-Then **PI-16**, then **PR-06** (needs PR-01, PR-02, PI-16).
+Ready immediately: **PR-07** (Wave 2).
 
 ---
 
@@ -169,6 +167,7 @@ Visitor / Guest / User · auth boundaries · Progressive Identity · session/acc
 ## PI-14 — Recover GuestIdentity securely
 
 **Wave:** 1 (existing)  
+**Status:** done  
 **Do not rewrite.** Execute `.scratch/progressive-identity/issues/14-recover-guest-identity-securely.md`.
 
 ---
@@ -176,6 +175,7 @@ Visitor / Guest / User · auth boundaries · Progressive Identity · session/acc
 ## PI-15 — Report Guest lifecycle cleanup
 
 **Wave:** 1 (existing)  
+**Status:** done  
 **Do not rewrite.** Execute `.scratch/progressive-identity/issues/15-report-guest-lifecycle-cleanup.md`.  
 Blocks PI-16.
 
@@ -184,6 +184,7 @@ Blocks PI-16.
 ## PI-16 — Enable Progressive Identity safely
 
 **Wave:** 1 (existing)  
+**Status:** done  
 **Do not rewrite.** Execute `.scratch/progressive-identity/issues/16-enable-progressive-identity-safely.md` after its listed blockers including PI-14 and PI-15.
 
 ---
@@ -192,17 +193,17 @@ Blocks PI-16.
 
 **Wave:** 1  
 **Blocked by:** PR-01, PR-02, PI-16  
-**Status:** ready-for-agent (not ready until blockers are `done`)
+**Status:** done
 
 **What to build:** Passwordless Google and Magic Link copy that this **creates or continues an account**. Guest persist copy matches the live flag. Visitor→Guest→User preserves TripParticipant and EntryIntent. No marketing lie when Guest create is off.
 
 **Acceptance criteria:**
 
-- [ ] Login/create never looks like a second password product; it states account creation explicitly.
-- [ ] If Guest first-Trip persist is on, Continue as guest creates one recoverable Guest Trip and chrome says Guest.
-- [ ] If Guest persist is off, CTAs say sign in / create account to save — not “save as guest”.
-- [ ] Upgrade Guest→User keeps the same Trip and participant history (IdentityUpgrade).
-- [ ] Magic Link anti-enumeration and generic responses remain.
+- [x] Login/create never looks like a second password product; it states account creation explicitly.
+- [x] If Guest first-Trip persist is on, Continue as guest creates one recoverable Guest Trip and chrome says Guest.
+- [x] If Guest persist is off, CTAs say sign in / create account to save — not “save as guest”.
+- [x] Upgrade Guest→User keeps the same Trip and participant history (IdentityUpgrade).
+- [x] Magic Link anti-enumeration and generic responses remain.
 
 **Out of scope:** Cross-device Guest sync. Nickname-based recovery.
 

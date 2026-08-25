@@ -17,3 +17,7 @@ If a migration is the problem:
 3. Point the API at the recovered database only after auth, core entities, revisions, and a critical flow pass.
 
 Do not `prisma migrate down` in production.
+
+## Progressive Identity
+
+Disable `ENABLE_PROGRESSIVE_IDENTITY` and `NEXT_PUBLIC_PROGRESSIVE_IDENTITY` to stop new Guest entry. Leave Guest data and recovery cookies in place (`docs/ops/Guest_Lifecycle.md`).

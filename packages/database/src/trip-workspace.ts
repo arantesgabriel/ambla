@@ -14,6 +14,7 @@ import {
   type ChangeRecord,
   type FlexibilityProfile,
   type GuestIdentity,
+  type GuestRecoveryCredential,
   type GuestSession,
   type InboxCandidate,
   type InboxEntry,
@@ -266,6 +267,28 @@ function toGuest(record: {
       : {}),
     ...(record.claimedAt ? { claimedAt: record.claimedAt } : {}),
     ...(record.claimedByUserId ? { claimedByUserId: record.claimedByUserId } : {}),
+  };
+}
+
+function toRecovery(record: {
+  expiresAt: Date;
+  guestIdentityId: string;
+  id: string;
+  issuedAt: Date;
+  purpose: string;
+  revokedAt: Date | null;
+  secretHash: string;
+  usedAt: Date | null;
+}): GuestRecoveryCredential {
+  return {
+    expiresAt: record.expiresAt,
+    guestIdentityId: record.guestIdentityId,
+    id: record.id,
+    issuedAt: record.issuedAt,
+    purpose: "GUEST_IDENTITY",
+    secretHash: record.secretHash,
+    ...(record.revokedAt ? { revokedAt: record.revokedAt } : {}),
+    ...(record.usedAt ? { usedAt: record.usedAt } : {}),
   };
 }
 
@@ -534,6 +557,18 @@ export function createPrismaTripWorkspace(client: PrismaClient): TripWorkspace {
               tripId: graph.session.tripId,
             },
           });
+          if (graph.recoveryCredential) {
+            await tx.guestRecoveryCredential.create({
+              data: {
+                expiresAt: graph.recoveryCredential.expiresAt,
+                guestIdentityId: graph.recoveryCredential.guestIdentityId,
+                id: graph.recoveryCredential.id,
+                issuedAt: graph.recoveryCredential.issuedAt,
+                purpose: graph.recoveryCredential.purpose,
+                secretHash: graph.recoveryCredential.secretHash,
+              },
+            });
+          }
           if (graph.destination) {
             await tx.tripDestination.create({
               data: {
@@ -578,6 +613,58 @@ export function createPrismaTripWorkspace(client: PrismaClient): TripWorkspace {
     async findGuestSessionByTokenHash(tokenHash) {
       const record = await client.guestSession.findUnique({ where: { tokenHash } });
       return record ? toSession(record) : undefined;
+    },
+    async consumeUnusedRecoveryCredential(secretHash, at) {
+      const updated = await client.guestRecoveryCredential.updateMany({
+        data: { usedAt: at },
+        where: {
+          expiresAt: { gt: at },
+          revokedAt: null,
+          secretHash,
+          usedAt: null,
+        },
+      });
+      if (updated.count !== 1) return undefined;
+      const record = await client.guestRecoveryCredential.findUnique({ where: { secretHash } });
+      return record ? toRecovery(record) : undefined;
+    },
+    async listActiveParticipantsForGuest(guestIdentityId) {
+      const records = await client.tripParticipant.findMany({
+        where: { guestIdentityId, state: "ACTIVE" },
+      });
+      return records.map(toParticipant);
+    },
+    async listGuestIdentities() {
+      const records = await client.guestIdentity.findMany();
+      return records.map(toGuest);
+    },
+    async saveGuestLifecycleReport(report) {
+      await client.guestLifecycleReport.create({
+        data: {
+          guestIdentityId: report.guestIdentityId,
+          id: report.id,
+          phase: report.phase,
+          reportedAt: report.reportedAt,
+          wouldAnonymizeSharedHistory: report.wouldAnonymizeSharedHistory,
+          wouldPreserveSharedHistory: report.wouldPreserveSharedHistory,
+          wouldReleaseQuota: report.wouldReleaseQuota,
+          ...(report.lastSessionEndedAt ? { lastSessionEndedAt: report.lastSessionEndedAt } : {}),
+          ...(report.recoveryUntil ? { recoveryUntil: report.recoveryUntil } : {}),
+          ...(report.softExpiryUntil ? { softExpiryUntil: report.softExpiryUntil } : {}),
+        },
+      });
+    },
+    async saveRecoveryCredential(credential) {
+      await client.guestRecoveryCredential.create({
+        data: {
+          expiresAt: credential.expiresAt,
+          guestIdentityId: credential.guestIdentityId,
+          id: credential.id,
+          issuedAt: credential.issuedAt,
+          purpose: credential.purpose,
+          secretHash: credential.secretHash,
+        },
+      });
     },
     async guestAiAvailable(guestIdentityId, allowance) {
       const record = await client.guestAiAllowance.findUnique({ where: { guestIdentityId } });

@@ -1,7 +1,7 @@
 # 14 — Recover GuestIdentity securely
 
 **Blocked by:** 05 — Persist the first Trip as Guest; 13 — Sign out the current Guest device  
-**Status:** ready-for-agent
+**Status:** done
 
 **Goal:** Recover a browser-scoped GuestIdentity during its allowed window using a previously issued
 secure RecoveryCredential or a safely reconcilable valid invitation path.
@@ -53,10 +53,10 @@ cookie negatives; E2E recover/reload/failure/registration alternative/invitation
 
 **Acceptance criteria:**
 
-- [ ] Valid unused credential within recovery window restores the same GuestIdentity via new session.
-- [ ] Nickname, Trip ID and declared data alone never recover identity.
-- [ ] Concurrent/replayed/expired/revoked credentials fail safely without enumeration.
-- [ ] Restored Actor still needs active TripParticipant for each Trip.
+- [x] Valid unused credential within recovery window restores the same GuestIdentity via new session.
+- [x] Nickname, Trip ID and declared data alone never recover identity.
+- [x] Concurrent/replayed/expired/revoked credentials fail safely without enumeration.
+- [x] Restored Actor still needs active TripParticipant for each Trip.
 
 **Rollback / rollout:** Feature-gated additive table; disable issuance/consumption safely while existing
 Guest data remains; document treatment of outstanding credentials.
@@ -64,4 +64,4 @@ Guest data remains; document treatment of outstanding credentials.
 **Definition of Done:** Lifecycle/security behavior and migrations verified; unit/integration/API/E2E,
 lint/typecheck/build/accessibility green; telemetry/runbook/docs complete.
 
-**Status:** ready-for-agent
+**Status:** done

@@ -4,6 +4,7 @@ import type {
   Booking,
   ChangeRecord,
   GuestIdentity,
+  GuestRecoveryCredential,
   GuestSession,
   InboxEntry,
   ParticipantItemPriority,
@@ -44,6 +45,13 @@ export class MemoryTripWorkspace implements TripWorkspace {
   public readonly destinations: TripDestination[] = [];
   public readonly guestIdentities: GuestIdentity[] = [];
   public readonly guestSessions: GuestSession[] = [];
+  public readonly lifecycleReports: Array<{
+    guestIdentityId: string;
+    id: string;
+    phase: string;
+    wouldReleaseQuota: boolean;
+  }> = [];
+  public readonly recoveryCredentials: GuestRecoveryCredential[] = [];
   public readonly idempotency: IdempotencyRecord[] = [];
   public readonly inboxEntries: InboxEntry[] = [];
   public readonly invitationAcceptances: InvitationAcceptanceRecord[] = [];
@@ -127,6 +135,7 @@ export class MemoryTripWorkspace implements TripWorkspace {
     this.replace(this.trips, graph.trip);
     this.replace(this.guestIdentities, graph.guestIdentity);
     this.replace(this.guestSessions, graph.session);
+    if (graph.recoveryCredential) this.replace(this.recoveryCredentials, graph.recoveryCredential);
     this.replace(this.participants, graph.owner);
     this.changes.push(graph.change);
     if (graph.destination) this.destinations.push(graph.destination);
@@ -182,6 +191,56 @@ export class MemoryTripWorkspace implements TripWorkspace {
 
   public async findGuestSessionByTokenHash(tokenHash: string): Promise<GuestSession | undefined> {
     return this.guestSessions.find((session) => session.tokenHash === tokenHash);
+  }
+
+  public async consumeUnusedRecoveryCredential(
+    secretHash: string,
+    at: Date,
+  ): Promise<GuestRecoveryCredential | undefined> {
+    const credential = this.recoveryCredentials.find((entry) => entry.secretHash === secretHash);
+    if (!credential || credential.usedAt || credential.revokedAt || at >= credential.expiresAt) {
+      return undefined;
+    }
+    const used = { ...credential, usedAt: at };
+    this.replace(this.recoveryCredentials, used);
+    return used;
+  }
+
+  public async listActiveParticipantsForGuest(
+    guestIdentityId: string,
+  ): Promise<TripParticipant[]> {
+    return this.participants.filter(
+      (participant) =>
+        participant.guestIdentityId === guestIdentityId && participant.state === "ACTIVE",
+    );
+  }
+
+  public async listGuestIdentities(): Promise<GuestIdentity[]> {
+    return [...this.guestIdentities];
+  }
+
+  public async saveGuestLifecycleReport(report: {
+    readonly guestIdentityId: string;
+    readonly id: string;
+    readonly lastSessionEndedAt?: Date;
+    readonly phase: string;
+    readonly recoveryUntil?: Date;
+    readonly reportedAt: Date;
+    readonly softExpiryUntil?: Date;
+    readonly wouldAnonymizeSharedHistory: boolean;
+    readonly wouldPreserveSharedHistory: boolean;
+    readonly wouldReleaseQuota: boolean;
+  }): Promise<void> {
+    this.lifecycleReports.push({
+      guestIdentityId: report.guestIdentityId,
+      id: report.id,
+      phase: report.phase,
+      wouldReleaseQuota: report.wouldReleaseQuota,
+    });
+  }
+
+  public async saveRecoveryCredential(credential: GuestRecoveryCredential): Promise<void> {
+    this.replace(this.recoveryCredentials, credential);
   }
 
   public async findIdempotency(
