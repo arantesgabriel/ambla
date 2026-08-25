@@ -1,4 +1,5 @@
 declare const styles: Readonly<{
+  accountSession: string;
   desktopNavLink: string;
   desktopNavList: string;
   desktopNavigation: string;

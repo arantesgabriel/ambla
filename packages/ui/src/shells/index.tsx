@@ -1,10 +1,31 @@
 "use client";
 
 import { Home, Plus, Route } from "lucide-react";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { Link as AriaLink } from "react-aria-components";
 
 import styles from "./shells.module.css";
+
+const ShellSessionContext = createContext<ReactNode>(undefined);
+
+export function ShellSessionProvider({
+  children,
+  session,
+}: {
+  children: ReactNode;
+  session?: ReactNode;
+}) {
+  return <ShellSessionContext.Provider value={session}>{children}</ShellSessionContext.Provider>;
+}
+
+function AccountSession({ session }: { session: ReactNode }) {
+  if (!session) return null;
+  return (
+    <div aria-label="Account" className={styles.accountSession} role="group">
+      {session}
+    </div>
+  );
+}
 
 interface SkipLinkProps {
   targetId: string;
@@ -28,14 +49,16 @@ export interface GlobalShellProps {
   activeGlobal?: GlobalDestination;
   children?: ReactNode;
   headerActions?: ReactNode;
+  session?: ReactNode;
 }
 
 interface GlobalNavigationProps {
   activeGlobal: GlobalDestination | undefined;
   mode: "desktop" | "mobile";
+  session?: ReactNode;
 }
 
-function GlobalNavigation({ activeGlobal, mode }: GlobalNavigationProps) {
+function GlobalNavigation({ activeGlobal, mode, session }: GlobalNavigationProps) {
   const isMobile = mode === "mobile";
   const navigationClass = isMobile ? styles.mobileNavigation : styles.desktopNavigation;
   const linkClass = isMobile ? styles.mobileNavLink : styles.desktopNavLink;
@@ -66,7 +89,7 @@ function GlobalNavigation({ activeGlobal, mode }: GlobalNavigationProps) {
     <nav className={navigationClass} aria-label="Global navigation">
       {isMobile ? null : (
         <AriaLink className={styles.desktopWordmark} href="/home" aria-label="Ambla home">
-          a
+          ambla
         </AriaLink>
       )}
       {isMobile ? navigationLinks : <div className={styles.desktopNavList}>{navigationLinks}</div>}
@@ -74,21 +97,30 @@ function GlobalNavigation({ activeGlobal, mode }: GlobalNavigationProps) {
         <Plus aria-hidden="true" size={iconSize} strokeWidth={2} />
         <span>New Trip</span>
       </AriaLink>
+      {isMobile ? null : <AccountSession session={session} />}
     </nav>
   );
 }
 
-export function GlobalShell({ activeGlobal, children, headerActions }: GlobalShellProps) {
+export function GlobalShell({
+  activeGlobal,
+  children,
+  headerActions,
+  session,
+}: GlobalShellProps) {
+  const contextSession = useContext(ShellSessionContext);
+  const resolvedSession = session ?? contextSession;
   return (
     <div className={styles.globalShell}>
       <SkipLink targetId="main-content" />
-      <GlobalNavigation activeGlobal={activeGlobal} mode="desktop" />
+      <GlobalNavigation activeGlobal={activeGlobal} mode="desktop" session={resolvedSession} />
       <div>
         <header className={styles.mobileHeader}>
           <a className={styles.wordmark} href="/home">
             ambla
           </a>
           {headerActions}
+          <AccountSession session={resolvedSession} />
         </header>
         <main className={styles.globalMain} id="main-content" tabIndex={-1}>
           {children}

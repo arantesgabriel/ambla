@@ -1,9 +1,11 @@
+import { stubSignedInSession } from "./a11y";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 const requiredWidths = [320, 360, 390, 430, 768, 1024, 1280, 1440, 1600] as const;
 
 test("shell reflows without overflow at every canonical breakpoint", async ({ page }) => {
+  await stubSignedInSession(page);
   for (const width of requiredWidths) {
     await page.setViewportSize({ height: 900, width });
     await page.goto("/home");
@@ -20,6 +22,7 @@ test("shell reflows without overflow at every canonical breakpoint", async ({ pa
 });
 
 test("visible shell navigation is keyboard operable and named", async ({ page }) => {
+  await stubSignedInSession(page);
   await page.setViewportSize({ height: 844, width: 390 });
   await page.goto("/home");
 
@@ -36,6 +39,7 @@ test("visible shell navigation is keyboard operable and named", async ({ page })
     "page",
   );
   await expect(navigation.getByRole("link", { name: "New Trip" })).toHaveAccessibleName("New Trip");
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
 
   for (const link of await navigation.getByRole("link").all()) {
     const box = await link.boundingBox();
@@ -45,6 +49,7 @@ test("visible shell navigation is keyboard operable and named", async ({ page })
 });
 
 test("shell has no serious detectable accessibility violations", async ({ page }) => {
+  await stubSignedInSession(page);
   await page.setViewportSize({ height: 900, width: 1280 });
   await page.goto("/home");
 
@@ -57,7 +62,19 @@ test("shell has no serious detectable accessibility violations", async ({ page }
   ).toEqual([]);
 });
 
+test("compact desktop wordmark stays ambla and keeps sign-out reachable", async ({ page }) => {
+  await stubSignedInSession(page);
+  await page.setViewportSize({ height: 900, width: 1024 });
+  await page.goto("/home");
+
+  const wordmark = page.getByRole("link", { name: "Ambla home" });
+  await expect(wordmark).toBeVisible();
+  await expect(wordmark).toHaveText("ambla");
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+});
+
 test("reduced motion and the product font are active", async ({ page }) => {
+  await stubSignedInSession(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/home");
 

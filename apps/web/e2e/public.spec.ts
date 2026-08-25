@@ -13,6 +13,18 @@ async function stubAnonymous(page: Page) {
       contentType: "application/json",
     }),
   );
+  await page.route("**/v1/experience**", (route) =>
+    route.fulfill({
+      body: JSON.stringify({
+        actor: { kind: "visitor" },
+        capabilities: [],
+        destination: "/home",
+        onboarding: { currentVersion: 1, required: false, requiredSteps: [] },
+        registration: "VISITOR",
+      }),
+      contentType: "application/json",
+    }),
+  );
 }
 
 test("landing reflows without overflow at every canonical breakpoint", async ({ page }) => {
@@ -64,6 +76,22 @@ test("landing gives anonymous visitors public navigation and a working story", a
     .click();
   await expect(page).toHaveURL(/\/trips\/new/);
   await expect(page.getByLabel("Trip name")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Global navigation" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "New Trip" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
+});
+
+test("direct /home and /trips do not impersonate a signed-in product for visitors", async ({
+  page,
+}) => {
+  await stubAnonymous(page);
+  await page.goto("/home");
+  await expect(page.getByRole("navigation", { name: "Global navigation" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Plan a trip" }).first()).toBeVisible();
+
+  await page.goto("/trips");
+  await expect(page.getByRole("navigation", { name: "Global navigation" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Log in" }).first()).toBeVisible();
 });
 
 test("landing has no serious accessibility violations, including reduced motion", async ({
@@ -155,6 +183,25 @@ test("authenticated travelers are returned to the product from the landing", asy
   await page.route("**/v1/me", (route) =>
     route.fulfill({
       body: JSON.stringify({ displayName: "Ana", id: "user-1" }),
+      contentType: "application/json",
+    }),
+  );
+  await page.route("**/v1/experience**", (route) =>
+    route.fulfill({
+      body: JSON.stringify({
+        actor: {
+          kind: "user",
+          user: {
+            createdAt: "2026-08-20T12:00:00.000Z",
+            displayName: "Ana",
+            id: "user-1",
+          },
+        },
+        capabilities: [],
+        destination: "/home",
+        onboarding: { currentVersion: 1, required: false, requiredSteps: [] },
+        registration: "REGISTERED",
+      }),
       contentType: "application/json",
     }),
   );

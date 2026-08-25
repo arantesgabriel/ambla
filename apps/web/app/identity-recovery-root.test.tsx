@@ -2,6 +2,7 @@
 
 import "@testing-library/jest-dom/vitest";
 
+import { GlobalShell } from "@ambla/ui";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -68,12 +69,15 @@ describe("identity recovery root", () => {
     });
     render(
       <OfflineRoot>
-        <main>Trips</main>
+        <GlobalShell>
+          <main>Trips</main>
+        </GlobalShell>
       </OfflineRoot>,
     );
 
-    const button = await screen.findByRole("button", { name: "Sign out" });
-    await userEvent.setup().click(button);
+    const [button] = await screen.findAllByRole("button", { name: "Sign out" });
+    expect(button).toBeDefined();
+    await userEvent.setup().click(button!);
 
     expect(signOutRegisteredUser).toHaveBeenCalledOnce();
   });
@@ -107,13 +111,15 @@ describe("identity recovery root", () => {
     });
     render(
       <OfflineRoot>
-        <main>Trip</main>
+        <GlobalShell>
+          <main>Trip</main>
+        </GlobalShell>
       </OfflineRoot>,
     );
 
-    await userEvent.setup().click(
-      await screen.findByRole("button", { name: "Sign out of this device" }),
-    );
+    const [guestSignOut] = await screen.findAllByRole("button", { name: "Sign out of this device" });
+    expect(guestSignOut).toBeDefined();
+    await userEvent.setup().click(guestSignOut!);
 
     expect(signOutCurrentGuestDevice).toHaveBeenCalledOnce();
     expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();

@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import { stubSignedInSession } from "./a11y";
+
 const today = {
   civilDate: "2026-08-20",
   clockTime: "11:15",
@@ -57,22 +59,7 @@ const today = {
 test("Today shows Now, Next, change, Directions and stays usable without Ambla", async ({
   page,
 }) => {
-  await page.route("**/v1/me", async (route) => {
-    await route.fulfill({
-      body: JSON.stringify({
-        createdAt: "2026-08-20T12:00:00.000Z",
-        displayName: "Ana",
-        id: "user-1",
-      }),
-      contentType: "application/json",
-    });
-  });
-  await page.route("**/v1/auth/methods", async (route) => {
-    await route.fulfill({
-      body: JSON.stringify({ google: false, magicLink: true, password: false }),
-      contentType: "application/json",
-    });
-  });
+  await stubSignedInSession(page);
   await page.route("**/v1/home", async (route) => {
     await route.fulfill({
       body: JSON.stringify({

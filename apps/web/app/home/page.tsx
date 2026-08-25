@@ -1,9 +1,10 @@
 "use client";
 
-import { GlobalShell, Link, StatusLabel } from "@ambla/ui";
+import { Link, StatusLabel } from "@ambla/ui";
 import type { HomeContextContract } from "@ambla/contracts";
 import { useEffect, useState } from "react";
 
+import { ActorProductShell } from "../actor-product-shell";
 import { requestJson } from "../../lib/api";
 import styles from "./page.module.css";
 
@@ -21,7 +22,7 @@ export default function HomePage() {
   const trip = home.trip;
 
   return (
-    <GlobalShell activeGlobal="home">
+    <ActorProductShell activeGlobal="home" visitorTitle="Continue in this browser">
       <div className={styles.page}>
         {trip ? (
           <section className={styles.introduction} aria-labelledby="home-title">
@@ -80,6 +81,6 @@ export default function HomePage() {
           </section>
         )}
       </div>
-    </GlobalShell>
+    </ActorProductShell>
   );
 }

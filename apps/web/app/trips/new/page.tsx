@@ -1,7 +1,7 @@
 "use client";
 
 import type { ExperienceContextContract } from "@ambla/contracts";
-import { Button, Dialog, FormField, GlobalShell, Stack, StatusLabel, TextField } from "@ambla/ui";
+import { Button, Dialog, FocusShell, FormField, Stack, StatusLabel, TextField } from "@ambla/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
@@ -216,12 +216,11 @@ export default function NewTripPage() {
   }
 
   return (
-    <GlobalShell activeGlobal="home">
+    <FocusShell title="Start with what you already know">
       <div className={styles.page}>
         <Stack gap={6}>
           <div>
             <StatusLabel tone="neutral">Private draft</StatusLabel>
-            <h1 className={styles.title}>Start with what you already know</h1>
             <p className={styles.lede}>
               Name the trip, add a destination if you have one, and keep dates optional. You will
               save it as a guest, then register later only when it helps.
@@ -432,6 +431,6 @@ export default function NewTripPage() {
           )}
         </Stack>
       </div>
-    </GlobalShell>
+    </FocusShell>
   );
 }

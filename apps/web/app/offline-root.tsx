@@ -1,5 +1,6 @@
 "use client";
 
+import { ShellSessionProvider } from "@ambla/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { loadOfflineIdentity, TRIP_CONFLICT_DETAIL } from "../lib/api";
@@ -16,13 +17,17 @@ import {
   OFFLINE_MUTATION_DETAIL,
   OFFLINE_READ_DETAIL,
 } from "../lib/offline-cache";
+import { IdentityProvider } from "./identity-context";
 import styles from "./offline.module.css";
+import { SessionIdentity } from "./session-identity";
 
 export function OfflineRoot({ children }: { children: ReactNode }) {
   const [message, setMessage] = useState<string | undefined>();
   const [tripConflict, setTripConflict] = useState(false);
-  const [registered, setRegistered] = useState(false);
-  const [guest, setGuest] = useState(false);
+  const [registration, setRegistration] = useState<
+    "VISITOR" | "GUEST" | "REGISTERED" | "unknown"
+  >("unknown");
+  const [displayName, setDisplayName] = useState<string | undefined>();
   const [signingOut, setSigningOut] = useState(false);
   const [onboarding, setOnboarding] = useState<
     | { intent: ReturnType<typeof readEntryIntent>; steps: readonly string[]; version: number }
@@ -36,8 +41,10 @@ export function OfflineRoot({ children }: { children: ReactNode }) {
     const intent = readEntryIntent();
     function refreshExperience(nextIntent: ReturnType<typeof readEntryIntent>) {
       void fetchExperienceContext(nextIntent).then((context) => {
-        setRegistered(context?.registration === "REGISTERED");
-        setGuest(context?.registration === "GUEST");
+        setRegistration(context?.registration ?? "VISITOR");
+        setDisplayName(
+          context?.registration === "REGISTERED" ? context.actor.user.displayName : undefined,
+        );
         if (
           process.env.NEXT_PUBLIC_PROGRESSIVE_IDENTITY === "true" &&
           context?.registration !== "VISITOR" &&
@@ -92,7 +99,8 @@ export function OfflineRoot({ children }: { children: ReactNode }) {
 
     function recoverIdentity(event: Event) {
       const detail = (event as CustomEvent<{ returnTo?: unknown }>).detail;
-      setRegistered(false);
+      setRegistration("VISITOR");
+      setDisplayName(undefined);
       navigateToIdentityRecovery(typeof detail?.returnTo === "string" ? detail.returnTo : "/home");
     }
 
@@ -155,59 +163,65 @@ export function OfflineRoot({ children }: { children: ReactNode }) {
   }
 
   return (
-    <>
-      {message ? (
-        <div className={styles.banner} role={tripConflict ? "alert" : "status"}>
-          <span>{message}</span>
-          {tripConflict ? (
-            <button onClick={() => window.location.reload()} type="button">
-              Review latest trip
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-      {registered ? (
-        <div className={styles.sessionActions}>
-          <button disabled={signingOut} onClick={() => void signOut()} type="button">
-            {signingOut ? "Signing out…" : "Sign out"}
-          </button>
-        </div>
-      ) : guest && process.env.NEXT_PUBLIC_PROGRESSIVE_IDENTITY === "true" ? (
-        <div className={styles.sessionActions}>
-          <button disabled={signingOut} onClick={() => void signOutGuest()} type="button">
-            {signingOut ? "Signing out this device…" : "Sign out of this device"}
-          </button>
-        </div>
-      ) : null}
-      {onboarding ? (
-        <div className={styles.onboardingBackdrop}>
-          <section
-            aria-labelledby="contextual-onboarding-title"
-            aria-modal="true"
-            className={styles.onboardingDialog}
-            role="dialog"
-          >
-            <h2 id="contextual-onboarding-title" ref={onboardingHeading} tabIndex={-1}>
-              {onboarding.intent === "accept-invite"
-                ? "Plan together, in the same trip"
-                : "This trip stays with this browser"}
-            </h2>
-            {onboarding.steps.includes("identity-continuity") ? (
-              <p>You can plan now as a guest. Registering later keeps this work instead of restarting it.</p>
+    <IdentityProvider
+      value={{
+        displayName,
+        registration,
+        signOutGuest,
+        signOutUser: signOut,
+        signingOut,
+      }}
+    >
+      <ShellSessionProvider session={<SessionIdentity />}>
+        {message ? (
+          <div className={styles.banner} role={tripConflict ? "alert" : "status"}>
+            <span>{message}</span>
+            {tripConflict ? (
+              <button onClick={() => window.location.reload()} type="button">
+                Review latest trip
+              </button>
             ) : null}
-            {onboarding.steps.includes("guest-trip-basics") ? (
-              <p>This is your one recoverable guest-created Trip. Trips you join do not count toward it.</p>
-            ) : null}
-            {onboarding.steps.includes("shared-trip-basics") ? (
-              <p>Your nickname is how companions recognize you here; it is not an account credential.</p>
-            ) : null}
-            <button onClick={() => void continueFromOnboarding()} type="button">
-              Continue to trip
-            </button>
-          </section>
-        </div>
-      ) : null}
-      {children}
-    </>
+          </div>
+        ) : null}
+        {onboarding ? (
+          <div className={styles.onboardingBackdrop}>
+            <section
+              aria-labelledby="contextual-onboarding-title"
+              aria-modal="true"
+              className={styles.onboardingDialog}
+              role="dialog"
+            >
+              <h2 id="contextual-onboarding-title" ref={onboardingHeading} tabIndex={-1}>
+                {onboarding.intent === "accept-invite"
+                  ? "Plan together, in the same trip"
+                  : "This trip stays with this browser"}
+              </h2>
+              {onboarding.steps.includes("identity-continuity") ? (
+                <p>
+                  You can plan now as a guest. Registering later keeps this work instead of
+                  restarting it.
+                </p>
+              ) : null}
+              {onboarding.steps.includes("guest-trip-basics") ? (
+                <p>
+                  This is your one recoverable guest-created Trip. Trips you join do not count
+                  toward it.
+                </p>
+              ) : null}
+              {onboarding.steps.includes("shared-trip-basics") ? (
+                <p>
+                  Your nickname is how companions recognize you here; it is not an account
+                  credential.
+                </p>
+              ) : null}
+              <button onClick={() => void continueFromOnboarding()} type="button">
+                Continue to trip
+              </button>
+            </section>
+          </div>
+        ) : null}
+        {children}
+      </ShellSessionProvider>
+    </IdentityProvider>
   );
 }

@@ -112,6 +112,12 @@
   outline-offset: 2px;
 }
 
+.accountSession {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+
 .mobileNewTrip,
 .desktopNewTrip {
   background: var(--action-primary);
@@ -343,15 +349,25 @@
 
   .desktopWordmark {
     display: grid;
-    width: var(--control-md);
-    height: var(--control-md);
+    width: auto;
+    min-height: var(--control-md);
     place-items: center;
-    align-self: center;
+    align-self: stretch;
+    padding-inline: var(--space-1);
     border-radius: var(--radius-sm);
-    background: var(--action-primary-subtle);
-    color: var(--action-primary-pressed);
+    color: var(--charcoal-950);
+    font-size: 0.8125rem;
     font-weight: var(--font-weight-semibold);
+    letter-spacing: -0.04em;
+    line-height: 1;
+    text-align: center;
     text-decoration: none;
+  }
+
+  .accountSession {
+    display: grid;
+    margin-top: auto;
+    justify-items: stretch;
   }
 
   .desktopNavList {
@@ -407,17 +423,11 @@
   }
 
   .desktopWordmark {
-    width: auto;
     justify-content: start;
     padding-inline: var(--space-3);
-    background: transparent;
-    color: var(--charcoal-950);
     font-size: var(--title-sm-size);
     letter-spacing: -0.025em;
-  }
-
-  .desktopWordmark::after {
-    content: "mbla";
+    text-align: start;
   }
 
   .desktopNavLink,

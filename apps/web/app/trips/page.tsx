@@ -1,9 +1,10 @@
 "use client";
 
-import { GlobalShell, Link, StatusLabel } from "@ambla/ui";
+import { Link, StatusLabel } from "@ambla/ui";
 import type { TripSummary } from "@ambla/contracts";
 import { useEffect, useState } from "react";
 
+import { ActorProductShell } from "../actor-product-shell";
 import { requestJson } from "../../lib/api";
 import styles from "../home/page.module.css";
 
@@ -19,7 +20,7 @@ export default function TripsPage() {
   }, []);
 
   return (
-    <GlobalShell activeGlobal="trips">
+    <ActorProductShell activeGlobal="trips" visitorTitle="Your trips wait behind a session">
       <div className={styles.page}>
         <section className={styles.introduction} aria-labelledby="trips-title">
           <div className={styles.introCopy}>
@@ -59,6 +60,6 @@ export default function TripsPage() {
           </ul>
         )}
       </div>
-    </GlobalShell>
+    </ActorProductShell>
   );
 }

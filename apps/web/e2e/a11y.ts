@@ -34,6 +34,18 @@ export async function stubAnonymousSession(page: Page): Promise<void> {
       contentType: "application/json",
     });
   });
+  await page.route("**/v1/experience**", async (route) => {
+    await route.fulfill({
+      body: JSON.stringify({
+        actor: { kind: "visitor" },
+        capabilities: [],
+        destination: "/home",
+        onboarding: { currentVersion: 1, required: false, requiredSteps: [] },
+        registration: "VISITOR",
+      }),
+      contentType: "application/json",
+    });
+  });
 }
 
 export async function stubSignedInSession(page: Page): Promise<void> {
@@ -50,6 +62,31 @@ export async function stubSignedInSession(page: Page): Promise<void> {
   await page.route("**/v1/auth/methods", async (route) => {
     await route.fulfill({
       body: JSON.stringify({ google: false, magicLink: true, password: false }),
+      contentType: "application/json",
+    });
+  });
+  await page.route("**/v1/home", async (route) => {
+    await route.fulfill({
+      body: JSON.stringify({ context: "empty" }),
+      contentType: "application/json",
+    });
+  });
+  await page.route("**/v1/experience**", async (route) => {
+    await route.fulfill({
+      body: JSON.stringify({
+        actor: {
+          kind: "user",
+          user: {
+            createdAt: "2026-08-20T12:00:00.000Z",
+            displayName: "Ana",
+            id: "user-1",
+          },
+        },
+        capabilities: [],
+        destination: "/home",
+        onboarding: { currentVersion: 1, required: false, requiredSteps: [] },
+        registration: "REGISTERED",
+      }),
       contentType: "application/json",
     });
   });

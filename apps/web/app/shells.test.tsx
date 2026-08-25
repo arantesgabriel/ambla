@@ -37,12 +37,28 @@ describe("application shell contracts", () => {
     );
     expect(screen.getAllByRole("link", { name: "Trips" })).toHaveLength(2);
     expect(screen.getAllByRole("link", { name: "New Trip" })).toHaveLength(2);
+    expect(screen.getAllByRole("link", { name: "Ambla home" })[0]).toHaveTextContent("ambla");
     expect(screen.queryByRole("link", { name: "Ambla" })).not.toBeInTheDocument();
 
     await user.tab();
     expect(screen.getByRole("link", { name: "Skip to main content" })).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(screen.getByRole("main")).toHaveFocus();
+    await expectNoAccessibilityViolations(container);
+  });
+
+  it("places named session actions in the product chrome, not as a floating control", async () => {
+    const { container } = render(
+      <GlobalShell
+        activeGlobal="home"
+        session={<button type="button">Sign out</button>}
+      >
+        <h1>Upcoming trip</h1>
+      </GlobalShell>,
+    );
+
+    expect(screen.getAllByRole("button", { name: "Sign out" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("group", { name: "Account" }).length).toBeGreaterThan(0);
     await expectNoAccessibilityViolations(container);
   });
 

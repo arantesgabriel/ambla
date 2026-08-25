@@ -21,6 +21,37 @@ afterEach(() => {
 });
 
 describe("new trip draft to account", () => {
+  it("keeps a Visitor on Focus chrome without authenticated global destinations", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo) => {
+        const url = String(input);
+        if (url.includes("/v1/experience")) {
+          return new Response(
+            JSON.stringify({
+              actor: { kind: "visitor" },
+              capabilities: [],
+              destination: "/home",
+              onboarding: { currentVersion: 1, required: false, requiredSteps: [] },
+              registration: "VISITOR",
+            }),
+          );
+        }
+        if (url.includes("/v1/me")) {
+          return new Response("{}", { status: 401 });
+        }
+        return new Response(JSON.stringify({ google: true, magicLink: true, password: false }));
+      }),
+    );
+
+    render(<NewTripPage />);
+
+    expect(await screen.findByLabelText("Trip name")).toBeVisible();
+    expect(screen.queryByRole("navigation", { name: "Global navigation" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "New Trip" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
+  });
+
   it("shows structured draft value before asking for an account and has no password field", async () => {
     const user = userEvent.setup();
     vi.stubGlobal(
